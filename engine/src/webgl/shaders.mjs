@@ -85,7 +85,7 @@ ${optical ? `uniform highp sampler2D u_optical;
 flat out vec4 v_optical;
 flat out vec3 v_scatterTint, v_reflectTint;
 flat out float v_opticalFog;` : ''}
-uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4]; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
+uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
 uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
 uniform vec4 u_sh[16]; uniform int u_shn;
 uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -613,7 +613,8 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
     alpha >= 1.0 && v_depth >= 0.0, fogk);` : ''}
   // isla: estilo por clase de splat (admin → Estilo): 0 fondo (campo 12 = -71), 1 objeto, 2 personaje (u_styHero), 3 luz
   if (u_sty0.x > 0.5) {
-    float fi = float(a_index), cls = (flags & 2) != 0 ? 3.0 : t3.x == -71.0 ? 0.0 : 1.0;
+    bool wat = t3.x == -72.0;
+    float fi = float(a_index), cls = (flags & 2) != 0 ? 3.0 : t3.x == -71.0 || wat ? 0.0 : 1.0;
     for (int k = 0; k < 4; k++) { vec4 r = u_styHero[k]; if ((fi >= r.x && fi < r.y) || (fi >= r.z && fi < r.w)) cls = 2.0; }
     float l = dot(color, vec3(0.299, 0.587, 0.114));
     if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
@@ -622,6 +623,22 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
       color *= cls < 0.5 ? 1.0 - u_sty2.x : 1.0 + u_sty2.y;   // separación por brillo
       if (cls > 1.5 && cls < 2.5) color *= u_sty1.w;   // realce del personaje
       if (u_sty2.z > 0.0 && cls < 2.5) color *= mix(1.0 - u_sty2.z * (cls > 1.5 ? 0.45 : 1.0), 1.0, smoothstep(0.55, 0.95, l));   // noche: menos luz ambiente
+      // colores por material: el brillo de cada splat se agrupa en pocas bandas (manchas grandes, como el pixel art a mano)
+      if (u_styFx.w > 1.5 && cls < 2.5) { float l2 = max(dot(color, vec3(0.299, 0.587, 0.114)), 0.01), r2 = sqrt(l2), lq = (floor(r2 * u_styFx.w) + 0.5) / u_styFx.w; color *= mix(1.0, lq * lq / l2, 0.85); }
+      // iluminación nueva: luz ambiente del cielo + luces de verdad (farolillos, hogueras, velas, personaje) que tiñen lo que
+      // tocan y se apagan con la distancia; en lo mojado (agua, y el suelo con lluvia) dejan su reflejo, y el agua lleva cáusticas
+      if (u_styAmb.w > 0.5 && cls < 2.5) {
+        vec3 alb = color, lit = vec3(0.0), spec = vec3(0.0), V = normalize(u_styEye.xyz - pos);
+        float wet = wat ? 1.0 : cls < 0.5 ? u_styFx.y : u_styFx.y * 0.25;
+        for (int k = 0; k < 12; k++) { vec4 L = u_styL[k]; if (L.w <= 0.0) continue; vec3 d = L.xyz - pos; float dd = max(length(d), 0.05);
+          float f = clamp(1.0 - dd / L.w, 0.0, 1.0); lit += u_styLc[k].rgb * u_styLc[k].w * f * sqrt(f);
+          // reflejo: el punto del suelo (o del agua) donde la luz rebota hacia la cámara, como en un charco
+          if (wet > 0.0) { float f2 = clamp(1.0 - dd / (L.w * 2.6), 0.0, 1.0); vec3 Rf = reflect(-d / dd, vec3(0.0, 1.0, 0.0));
+            spec += u_styLc[k].rgb * u_styLc[k].w * pow(max(dot(Rf, V), 0.0), 90.0) * f2 * 1.6; } }
+        color = alb * u_styAmb.rgb + alb * min(lit, vec3(1.4)) + min(spec, vec3(1.2)) * wet * u_styFx.x;
+        if (u_styFx.z > 0.0 && (wat || (cls < 0.5 && pos.y < 0.1))) { float t = u_styEye.w, q = sin(pos.x * 9.0 + t * 1.7) + sin(pos.z * 8.3 - t * 1.3) + sin((pos.x + pos.z) * 6.1 + t * 2.1);
+          color += (u_styAmb.rgb + lit) * vec3(0.55, 0.85, 1.0) * pow(1.0 - abs(sin(q * 1.3)), 6.0) * u_styFx.z; }
+      }
     } }
   v_color = vec4(min(color, 1.0), alpha * dofK);
   v_gl = (flags & 16) != 0 ? 1.0 : 0.0;   // glass
@@ -1707,9 +1724,25 @@ ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, pixelNativ
 float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }
 // isla: estilo ajustable desde el juego, la parte de toda la imagen (brillo, contraste, calidez, pastel). La parte de cada
 // cosa (fondo, objetos, personaje, luces) va en los splats: islaColorV. Con u_sty0.x = 0 no hace nada
-uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3;
+uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styR[8], u_styRc, u_styB;
+vec3 islaRaw(ivec2 q) { ivec2 m = textureSize(${coloredResolve ? 'u_crispScene' : 'u_scene'}, 0) - 1; return texelFetch(${coloredResolve ? 'u_crispScene' : 'u_scene'}, clamp(q, ivec2(0), m), 0).rgb; }
 vec3 islaEstilo(vec3 c, ivec2 p) {
   if (u_sty0.x < 0.5 || u_sty3.w > 0.5) return c;
+  // contorno por objeto: donde lo de al lado queda claramente detrás (o es cielo), el borde toma un tono oscuro de su propio color
+  if (u_styB.y > 0.0) { float dc = depthAt(p); if (dc < 0.99) { float far = 0.0;
+      for (int k = 0; k < 4; k++) { ivec2 q = p + (k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : ivec2(0, -1)); float dq = depthAt(q); if (dq - dc > u_styB.z || dq >= 0.995) far = 1.0; }
+      c *= 1.0 - u_styB.y * far; } }
+  // brillo suave: lo muy luminoso de alrededor se derrama un poco (fuego, cristales, luces)
+  if (u_styB.x > 0.0) { vec3 g = vec3(0.0);
+    for (int k = 0; k < 12; k++) { float a = float(k) * 0.5236, r = k < 6 ? 2.0 : 4.0; vec3 s = islaRaw(p + ivec2(round(vec2(cos(a), sin(a)) * r)));
+      g += s * smoothstep(0.62, 0.95, dot(s, vec3(0.299, 0.587, 0.114))) * (k < 6 ? 1.0 : 0.6); }
+    c += g / 12.0 * u_styB.x; }
+  // haces de luz: un cono suave bajo cada farolillo (más con niebla o lluvia)
+  if (u_styRc.w > 0.0) { vec2 fp = vec2(p) + 0.5;
+    for (int k = 0; k < 8; k++) { vec4 R = u_styR[k]; if (R.w <= 0.0) continue; vec2 d = fp - R.xy; float down = -d.y;
+      if (down <= 0.0 || down > R.z) continue; float w = abs(d.x) / (2.0 + down * 0.55);
+      float f = (1.0 - smoothstep(0.55, 1.0, w)) * (1.0 - down / R.z) * smoothstep(0.0, 6.0, down);
+      c += u_styRc.rgb * f * R.w * u_styRc.w * (0.8 + 0.2 * sin(fp.x * 0.9 + fp.y * 0.13)); } }
   c = (c - 0.5) * u_sty1.y + 0.5;
   c *= u_sty1.x;
   c *= vec3(1.0 + u_sty1.z * 0.09, 1.0 + u_sty1.z * 0.015, 1.0 - u_sty1.z * 0.09);

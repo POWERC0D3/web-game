@@ -139,11 +139,7 @@ function setup() {
     }
   }
   G.capH = capH;
-  try {
-    G.litH = stage.add(K.light.system(stage, capH, [G.lamp]));
-  } catch (e) {
-    console.warn('farol', e);
-  }
+  G.litH = null; // (la luz del farol sobre la hierba se quitó: teñía de rojo la hierba al pasar)
   // base de la isla: los splats esculpidos por debajo del suelo no se ven nunca; se apagan para siempre
   for (let i = 0; i < G.staticEnd; i++) {
     const o = i * 16;

@@ -114,3 +114,4 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 /* sin barras de desplazamiento grises: se desplaza con la rueda */
 .mbox,#inv,#inv *,.mpanel,.mpanel *{scrollbar-width:none!important}.mbox::-webkit-scrollbar,#inv::-webkit-scrollbar,#inv *::-webkit-scrollbar,.mpanel *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
 #stats.perf{background:rgba(8,6,18,.82);color:#e6e0ff;padding:6px 9px;border-radius:7px;max-width:min(92vw,980px);line-height:1.45;font-size:11.5px}
+#accv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:none;z-index:1;pointer-events:none}

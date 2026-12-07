@@ -8,9 +8,12 @@ function applySky(t) {
   const k = skyAt(WX.day),
     dark = 1 - WX.rain * 0.25 - WX.fog * 0.1,
     m = k.mul.map(v => Math.round(v * dark));
+  G.tintM = m;
+  // iluminación nueva (admin → Estilo): la luz la ponen los shaders; aquí no se pinta tinte ni charcos de luz encima
+  const luzNueva = ESTILO.luz.on;
   {
     const nw = clamp(G.nightWas ?? 0, 0, 1),
-      lamp = nw > 0.15 && GFX.lights && MAP.e < 0.5,
+      lamp = nw > 0.15 && GFX.lights && MAP.e < 0.5 && !luzNueva,
       spots = [],
       glows = [];
     // de noche, farolillos, hogueras y velas del altar abren un charco de luz cálida en el tinte (se ve claramente lo que tienen alrededor)
@@ -54,14 +57,14 @@ function applySky(t) {
         `radial-gradient(circle ${R.toFixed(0)}px at ${(a[0] * innerWidth).toFixed(0)}px ${(a[1] * innerHeight).toFixed(0)}px, rgb(${w}) 0%, rgb(${w2}) 45%, rgb(${m}) 100%)`
       );
       tintEl.style.background = spots.join(',');
-    } else tintEl.style.background = `rgb(${m[0]},${m[1]},${m[2]})`;
+    } else tintEl.style.background = luzNueva ? '#fff' : `rgb(${m[0]},${m[1]},${m[2]})`;
     const gs = glows.join(',');
     if (gs !== G.glowBg) {
       G.glowBg = gs;
       glowEl.style.background = gs || 'none';
     }
   }
-  G.sky = k.bg.map(v => (v / 255) * (1 - WX.rain * 0.3));
+  G.sky = k.bg.map((v, i) => (v / 255) * (1 - WX.rain * 0.3) * (luzNueva ? m[i] / 255 : 1));
   const sunny = clamp(1 - Math.abs(WX.day - 0.3) / 0.16, 0, 1) * (1 - WX.rain) * (1 - WX.fog);
   canvas.style.filter = `brightness(${(k.lum * (1 - WX.rain * 0.12) * (1 + sunny * 0.06)).toFixed(3)}) saturate(${(1 - WX.fog * 0.35 + sunny * 0.08).toFixed(3)}) contrast(${(1 + sunny * 0.06).toFixed(3)})`;
   fogEl.style.opacity = (WX.fog * 0.55).toFixed(3);
