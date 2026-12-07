@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.1.2 — 7 de diciembre de 2026
+
+- Dos efectos de carga del mapa:
+  - **La isla en la que estás** aparece a tu alrededor según te mueves (el efecto de siempre, tipo Animal Crossing).
+  - **Las demás islas** (incluida la principal cuando estás en una islita) suben enteras desde abajo con un rebote en
+    0,8 s al entrar en la distancia de carga, y se hunden enteras al salir. La animación lleva su propio reloj: una vez
+    empieza termina, aunque te pares o des la vuelta (si vuelves a mitad de un hundimiento, termina de hundirse y
+    luego vuelve a subir).
+- Código: `game/mundo/carga-de-islas.js` (estado de cada isla) y el shader/recorte del motor leen ese estado.
+
 ## 0.1.1 — 7 de diciembre de 2026
 
 - Las islitas lejanas aparecen **en bloque**: toda la isla sube y se rellena a la vez cuando entra en la distancia de

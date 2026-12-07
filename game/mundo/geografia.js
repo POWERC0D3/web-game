@@ -161,9 +161,6 @@ const MUD = (() => {
 const inLagoon = (x, z) => Math.hypot((x - LAGOON.x) / LAGOON.r, (z - LAGOON.z) / (LAGOON.r * 0.85)) < 0.9;
 const inMud = (x, z) => MUD.pools.some(([px, pz, pr]) => Math.hypot(x - px, (z - pz) * 1.2) < pr * 0.9);
 const CRE = [];
-// las islitas para el shader (aparecen en bloque): x, z, radio, 0; hasta 8
-const ISLETS_U = new Float32Array(32);
-ISLETS.slice(0, 8).forEach(([x, z, r], k) => ISLETS_U.set([x, z, r, 0], k * 4));
 const ISLET_COLL = [];
 const G_CASC = { i0: 0, i1: 0 },
   G_CASC2 = { i0: 0, i1: 0 };

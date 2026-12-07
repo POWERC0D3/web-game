@@ -32,4 +32,5 @@
 //@include ui/grimorio.js
 //@include ui/menus.js
 //@include ui/ajustes-graficos.js
+//@include mundo/carga-de-islas.js
 //@include nucleo/bucle.js

@@ -101,6 +101,8 @@ function frame(now) {
   const p1 = performance.now();
   stepWeather(dt);
   updateWorld(t, dt, sp);
+  updateIslandLoad(dt, !G.islInit);
+  G.islInit = true;
   applySky(t);
   const p2 = performance.now();
   G.stage.update(dt, t);
@@ -115,7 +117,8 @@ function frame(now) {
       hx: hero.x,
       hz: hero.z,
       r2: R * R,
-      islets: ISLETS.map(([x, z, r]) => [x, z, r, (r * 1.35) ** 2]),
+      islets: ISL_CULL,
+      main: ISL_MAIN,
       ranges: [
         [0, G.staticEnd],
         [G.die0, G.moon0],
@@ -184,7 +187,8 @@ function frame(now) {
     f5: ABX.f5,
     f5d: ABX.f5d,
     base: [G.base0, G.base1, 0, 0],
-    islets: ISLETS_U,
+    islets: ISL_U,
+    main: ISL_MAIN,
     isle2: [G.die0, G.moon0, G.dyn0, G.star0],
     actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y]
   });
@@ -366,6 +370,7 @@ globalThis.__game = {
   MUS,
   setChar,
   ST,
+  ISL,
   ABIL,
   CHARS,
   MAP,
