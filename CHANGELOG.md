@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.1.11 — 7 de diciembre de 2026
+
+- Admin → Estilo → **Pixel art 3D (estilo t3ssel8r)**, aparte y apagado por defecto. Basado en el artículo de David
+  Holland ("3D Pixel Art Rendering"), el shader de contorno y brillos de godotshaders y el vídeo de Dylearn:
+  - **cámara pixel-perfect** (los píxeles no "nadan" al moverte; la imagen se desplaza la fracción que falta);
+  - **contorno** de un píxel en el borde exterior de cada cosa, en un tono oscuro de su color, y **brillos de borde** en
+    las aristas convexas del lado de la luz;
+  - **hierba en manchas**: cada brizna toma su verde según la zona (manchas grandes) mezclado con el suyo, en vez de al
+    azar (se deshace al apagarlo);
+  - **olas del agua**, **brillo del personaje**, **sombras de nubes** de día y **viñeta y grano** de noche.
+
 ## 0.1.10 — 7 de diciembre de 2026
 
 Segundo bloque del estilo visual (admin → Estilo). Todo opcional: con Original y los interruptores en viejo, como antes.
