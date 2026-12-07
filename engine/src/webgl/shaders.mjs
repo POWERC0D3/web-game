@@ -85,7 +85,7 @@ ${optical ? `uniform highp sampler2D u_optical;
 flat out vec4 v_optical;
 flat out vec3 v_scatterTint, v_reflectTint;
 flat out float v_opticalFog;` : ''}
-uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
+uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye, u_t3a, u_t3b; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
 uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
 uniform vec4 u_sh[16]; uniform int u_shn;
 uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -638,6 +638,20 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
         color = alb * u_styAmb.rgb + alb * min(lit, vec3(1.4)) + min(spec, vec3(1.2)) * wet * u_styFx.x;
         if (u_styFx.z > 0.0 && (wat || (cls < 0.5 && pos.y < 0.1))) { float t = u_styEye.w, q = sin(pos.x * 9.0 + t * 1.7) + sin(pos.z * 8.3 - t * 1.3) + sin((pos.x + pos.z) * 6.1 + t * 2.1);
           color += (u_styAmb.rgb + lit) * vec3(0.55, 0.85, 1.0) * pow(1.0 - abs(sin(q * 1.3)), 6.0) * u_styFx.z; }
+      }
+      // pixel art 3D (estilo t3ssel8r): sombras de nubes, olas del agua y brillo de borde del personaje
+      if (u_t3a.x > 0.5) {
+        float tt = u_styEye.w;
+        if (u_t3b.y > 0.0 && cls < 2.5) { vec2 cq = pos.xz * 0.075 + vec2(0.9, 0.38) * tt * 0.018;   // nubes: ruido suave que pasa con el viento
+          vec2 ci = floor(cq), cf = fract(cq); cf = cf * cf * (3.0 - 2.0 * cf);
+          float h00 = fract(sin(dot(ci, vec2(12.9898, 78.233))) * 43758.5453), h10 = fract(sin(dot(ci + vec2(1, 0), vec2(12.9898, 78.233))) * 43758.5453),
+                h01 = fract(sin(dot(ci + vec2(0, 1), vec2(12.9898, 78.233))) * 43758.5453), h11 = fract(sin(dot(ci + vec2(1, 1), vec2(12.9898, 78.233))) * 43758.5453);
+          float cn = mix(mix(h00, h10, cf.x), mix(h01, h11, cf.x), cf.y);
+          color *= 1.0 - u_t3b.y * smoothstep(0.52, 0.62, cn); }
+        if (u_t3b.z > 0.0 && wat) { vec3 fw = normalize(vec3(pos.x - u_styEye.x, 0.0, pos.z - u_styEye.z)), rt = vec3(fw.z, 0.0, -fw.x);   // olas: rayas horizontales en pantalla
+          float v = dot(pos, fw) * 7.0 + sin(dot(pos, rt) * 2.3 + tt * 0.6) * 0.6 - tt * 0.35, w = sin(dot(pos, rt) * 5.1 + floor(v) * 1.7);
+          color += vec3(0.75, 0.9, 1.0) * u_t3b.z * step(0.86, fract(v)) * step(0.1, w) * 0.35; }
+        if (u_t3b.w > 0.0 && cls > 1.5 && cls < 2.5) color = mix(color, color * 1.25 + 0.05, u_t3b.w);   // el personaje, un punto más claro
       }
     } }
   v_color = vec4(min(color, 1.0), alpha * dofK);
@@ -1724,7 +1738,7 @@ ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, pixelNativ
 float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }
 // isla: estilo ajustable desde el juego, la parte de toda la imagen (brillo, contraste, calidez, pastel). La parte de cada
 // cosa (fondo, objetos, personaje, luces) va en los splats: islaColorV. Con u_sty0.x = 0 no hace nada
-uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styR[8], u_styRc, u_styB;
+uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styR[8], u_styRc, u_styB, u_t3a, u_t3c;
 vec3 islaRaw(ivec2 q) { ivec2 m = textureSize(${coloredResolve ? 'u_crispScene' : 'u_scene'}, 0) - 1; return texelFetch(${coloredResolve ? 'u_crispScene' : 'u_scene'}, clamp(q, ivec2(0), m), 0).rgb; }
 vec3 islaEstilo(vec3 c, ivec2 p) {
   if (u_sty0.x < 0.5 || u_sty3.w > 0.5) return c;
@@ -1732,6 +1746,16 @@ vec3 islaEstilo(vec3 c, ivec2 p) {
   if (u_styB.y > 0.0) { float dc = depthAt(p); if (dc < 0.99) { float far = 0.0;
       for (int k = 0; k < 4; k++) { ivec2 q = p + (k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : ivec2(0, -1)); float dq = depthAt(q); if (dq - dc > u_styB.z || dq >= 0.995) far = 1.0; }
       c *= 1.0 - u_styB.y * far; } }
+  // pixel art 3D (estilo t3ssel8r): contorno de un píxel en el borde exterior de cada cosa, en un tono oscuro de su color,
+  // y brillo en las aristas convexas (donde la superficie se dobla hacia fuera), solo del lado de la luz (arriba e izquierda)
+  if (u_t3a.x > 0.5) { float dc = depthAt(p);
+    if (dc < 0.99) { float dl = depthAt(p - ivec2(1, 0)), dr = depthAt(p + ivec2(1, 0)), du = depthAt(p + ivec2(0, 1)), db = depthAt(p - ivec2(0, 1)), g = u_t3a.w;
+      float far = 0.0;
+      far += clamp((dl - dc) / g - 1.0, 0.0, 1.0); far += clamp((dr - dc) / g - 1.0, 0.0, 1.0); far += clamp((du - dc) / g - 1.0, 0.0, 1.0); far += clamp((db - dc) / g - 1.0, 0.0, 1.0);
+      far = smoothstep(0.2, 0.6, far);
+      float rx = dl + dr - 2.0 * dc, ry = du + db - 2.0 * dc, convex = (1.0 - far) * smoothstep(0.12, 0.4, max(rx, ry) / g) * step(0.0, (du - db) + (dl - dr));
+      c = mix(c, c * 1.3 + 0.035, convex * u_t3a.z);
+      c = mix(c, c * 0.42, far * u_t3a.y); } }
   // brillo suave: lo muy luminoso de alrededor se derrama un poco (fuego, cristales, luces)
   if (u_styB.x > 0.0) { vec3 g = vec3(0.0);
     for (int k = 0; k < 12; k++) { float a = float(k) * 0.5236, r = k < 6 ? 2.0 : 4.0; vec3 s = islaRaw(p + ivec2(round(vec2(cos(a), sin(a)) * r)));
@@ -1747,6 +1771,10 @@ vec3 islaEstilo(vec3 c, ivec2 p) {
   c *= u_sty1.x;
   c *= vec3(1.0 + u_sty1.z * 0.09, 1.0 + u_sty1.z * 0.015, 1.0 - u_sty1.z * 0.09);
   c = mix(c, u_sty3.rgb, u_sty2.w * (1.0 - dot(clamp(c, 0.0, 1.0), vec3(0.333))));
+  // noche (pixel art 3D): viñeta y grano suave
+  if (u_t3a.x > 0.5 && u_t3c.x > 0.0) { vec2 sz = vec2(textureSize(u_depth, 0)), uv = (vec2(p) + 0.5) / sz - 0.5;
+    c *= 1.0 - u_t3c.x * smoothstep(0.25, 0.75, length(uv * vec2(1.0, sz.y / sz.x) * 1.35));
+    c += (fract(sin(dot(vec2(p) + u_t3c.z * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * u_t3c.y; }
   return clamp(c, 0.0, 1.0);
 }
 void main(){
