@@ -204,7 +204,8 @@ function frame(now) {
     islets: ISL_U,
     main: ISL_MAIN,
     isle2: [G.die0, G.moon0, G.dyn0, G.star0],
-    actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y]
+    actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y],
+    grass: [GFX.wind ? 1 : 0, 0.7 + WX.wind, G.grassStart, G.staticEnd]
   });
   perfGpuEnd(gq);
   perfMark('render');

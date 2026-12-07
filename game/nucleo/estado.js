@@ -2,7 +2,10 @@
 const canvas = document.getElementById('v');
 let renderer;
 try {
-  renderer = createRenderer(canvas, { toolkit: { KIT: K, PixelLook: PL } });
+  renderer = createRenderer(canvas, {
+    toolkit: { KIT: K, PixelLook: PL },
+    contextAttributes: { powerPreference: 'high-performance' } // en portátiles con dos gráficas, la dedicada
+  });
 } catch (e) {
   document.getElementById('load').textContent =
     'Este navegador no tiene WebGL2 activo, y el motor lo necesita. Prueba en Chrome, Edge o Safari actualizados con la aceleración por hardware encendida.';

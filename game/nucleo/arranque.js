@@ -36,6 +36,8 @@ function setup() {
   for (let i = G.star0; i < G.sea0; i++) G.starA[i - G.star0] = D[i * 16 + 3];
   G.seaA = new Float32Array(G.sea1 - G.sea0);
   for (let i = G.sea0; i < G.sea1; i++) G.seaA[i - G.sea0] = D[i * 16 + 3];
+  // la hierba de la isla se mueve en la GPU (ver u_grass en el shader): cada splat lleva en rg (campo 14) cuánto se mece
+  for (let i = G.grassStart; i < G.staticEnd; i++) D[i * 16 + 14] = G.base[i * 16 + 14] = G.gwA[i - G.grassStart];
   G.treeIdx = [];
   for (let i = 0; i < G.grassStart; i++) {
     const o = i * 16,

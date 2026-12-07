@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.1.8 — 7 de diciembre de 2026
+
+Reparto de la carga entre todos los núcleos y la gráfica (guía: dosier "repartir la carga entre núcleos y gráfica").
+La imagen es la misma.
+
+- **La ordenación de splats va en todos los núcleos.** Un worker por núcleo libre (`núcleos − 2`, hasta 12), con un
+  coordinador que lleva las fases sin pasar por el hilo principal. El orden sale idéntico al de antes (comprobado con 4
+  cámaras y con cambios de posición y alfa). Código: `engine/src/webgl/parallel-sort*.mjs`.
+- El recorte por islas de la ordenación, reescrito: 57 → 32 ms en un solo núcleo, mismo resultado.
+- **El viento de la hierba lo calcula la gráfica** (uniforme `u_grass`) con las mismas cuentas que tenía la CPU: −3/4 ms
+  y −3 MB subidos por fotograma.
+- La luna solo se reescribe cuando gira o se mueve algo que se note (menos de un tercio de píxel), no cada fotograma.
+- Se pide la gráfica dedicada (`powerPreference: "high-performance"`), para portátiles con dos.
+- La prueba automática cuenta bien los fotogramas aunque vaya a más de 150 fps, y muestra la ordenación en paralelo.
+
 ## 0.1.7 — 7 de diciembre de 2026
 
 - Admin → Sistema → **Rendimiento**:
