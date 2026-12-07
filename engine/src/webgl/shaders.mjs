@@ -85,7 +85,7 @@ ${optical ? `uniform highp sampler2D u_optical;
 flat out vec4 v_optical;
 flat out vec3 v_scatterTint, v_reflectTint;
 flat out float v_opticalFog;` : ''}
-uniform vec4 u_islets[8], u_main; uniform vec4 u_actor, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
+uniform vec4 u_islets[8], u_main; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
 uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
 uniform vec4 u_sh[16]; uniform int u_shn;
 uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -347,6 +347,15 @@ void main(){
   else if (kind == 15) { float pr = fract(foliageTime * sp / rg + ph); pos.y -= pr * rg; pos.x += sin(pr * 11.0 + ph * 40.0) * ex; pos.z += cos(pr * 7.0 + ph * 23.0) * ex * 0.6;   // flutter down: a leaf or a flake, swinging as it falls
                          alpha *= smoothstep(0.0, 0.05, pr) * (1.0 - smoothstep(0.92, 1.0, pr)); }
   else if (kind == 14) { float hg = max(0.0, pos.y - ex); pos.x += rg * hg * sin(foliageTime * sp + ph); pos.z += rg * 0.6 * hg * sin(foliageTime * sp * 0.73 + ph * 1.7); }   // sways as a whole from its foot (a placed copy: ex is where its foot is)
+  // isla: la hierba de la isla principal (los splats [u_grass.z, u_grass.w)), que antes movía la CPU cerca del personaje:
+  // vaivén con ráfagas en la dirección del viento y se aparta a su paso. rg = cuánto se mueve (más arriba, más). Mismas
+  // cuentas que tenía la CPU; a más de ~6,5 u del personaje se queda quieta, como antes
+  if (u_grass.x > 0.0 && float(a_index) >= u_grass.z && float(a_index) < u_grass.w && rg > 0.0) {
+    vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = u_time;
+    float gon = u_grass.x * (1.0 - smoothstep(6.0, 6.8, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
+    float gsw = rg * (0.05 * sin(gt * 2.7 + gb.x * 1.7 + gb.y * 1.3) + 0.04 * sin(gt * 4.3 + gb.x * 3.1 - gb.y * 2.2) + 0.1 * gust * (0.6 + 0.4 * sin(gt * 1.1 + gb.x * 0.4)) * u_grass.y);
+    pos.xz += gon * gsw * vec2(0.92, 0.38);
+    if (gq < 0.55 && u_actor.w < 0.45) { float gp = gon * ((0.55 - gq) / 0.55) * rg * 0.22; pos.xz += gd / (gq + 1e-3) * gp; pos.y -= gp * 0.45; } }
   if ((flags & 2) != 0 && (kind == 1 || (kind == 7 && ex != -7.0))) alpha *= 1.0 - u_emissiveWind;
   if ((flags & 32) != 0) { float gt = (u_time - u_born.x) * u_born.y; if (u_born.w > 0.0) gt = mod(gt, u_born.w); float gs = clamp((gt - ex) / u_born.z, 0.0, 1.0);   // born: not there till its time, then it grows to its size
                            if (gs <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } sc *= gs * (2.0 - gs); }

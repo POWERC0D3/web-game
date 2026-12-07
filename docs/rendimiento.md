@@ -71,3 +71,9 @@ Ninguna cambia la imagen salvo donde se dice.
 
 Con 1 + 2 + 3 + 4, el hilo principal pasaría de ~28 ms a ~5 ms de media por fotograma en esta máquina, y desaparece el
 tirón periódico. En un PC actual eso debería dejar el juego limitado por la pantalla (vsync), no por la CPU.
+
+## Hecho en la 0.1.8
+
+Las propuestas 1 a 5 están aplicadas: recorte reescrito, ordenación en todos los núcleos, viento de la hierba en la
+gráfica, luna solo cuando cambia y gráfica dedicada. Siguiente candidato: los rigs del personaje y compañía siguen
+subiendo ~55 filas por fotograma (`rig.apply`), y el agua ~8.
