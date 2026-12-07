@@ -63,6 +63,7 @@ const GFX = {
   res: 350,
   radius: 14, // distancia de carga de la isla en la que estás (aparece a tu alrededor)
   pop: 18, // distancia a la que las demás islas suben enteras
+  outline: 60, // hasta qué distancia de la cámara se dibuja el contorno (el fondo de profundidad del motor)
   rain: true,
   wind: true,
   clouds: true,
@@ -82,6 +83,7 @@ if (+GFX.res === 200) GFX.res = 250;
 if (![250, 300, 350, 400].includes(+GFX.res)) GFX.res = 350;
 if (!(GFX.radius >= 4 && GFX.radius <= 20)) GFX.radius = 14;
 if (!(GFX.pop >= 6 && GFX.pop <= 32)) GFX.pop = 18;
+if (!(GFX.outline >= 14 && GFX.outline <= 120)) GFX.outline = 60;
 try {
   if (!localStorage.getItem('isla-rad14')) {
     GFX.radius = 14;

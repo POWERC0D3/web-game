@@ -36,7 +36,17 @@ gfxEl.querySelectorAll('[data-tog]').forEach(
     })
 );
 document.getElementById('mReset').onclick = () => {
-  Object.assign(GFX, { res: 350, radius: 14, pop: 18, rain: true, wind: true, clouds: true, lights: true, sort: 3 });
+  Object.assign(GFX, {
+    res: 350,
+    radius: 14,
+    pop: 18,
+    outline: 60,
+    rain: true,
+    wind: true,
+    clouds: true,
+    lights: true,
+    sort: 3
+  });
   try {
     localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
   } catch (e) {}
@@ -47,7 +57,8 @@ document.getElementById('mReset').onclick = () => {
 // las dos distancias de carga: la isla en la que estás (radius) y las demás islas (pop)
 const distShow = [
   ['vRad', 'radius'],
-  ['vPop', 'pop']
+  ['vPop', 'pop'],
+  ['vOut', 'outline']
 ].map(([id, k]) => {
   const vr = document.getElementById(id),
     vl = document.getElementById(id + 'L'),
