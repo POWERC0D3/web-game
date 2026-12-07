@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.1.4 — 7 de diciembre de 2026
+
+- El canto de las islas es sólido: volando o cayendo contra el lateral de una isla (por debajo de su suelo) chocas y
+  resbalas por él, y subiendo desde debajo te das con su panza. Desde arriba se sigue pudiendo saltar fuera.
+  (El vuelo libre de admin lo atraviesa.)
+- Admin → Sistema → Depuración: **Filtro píxel** (apagarlo dibuja a resolución casi completa y sin acabado pixel art)
+  y **Ver hitboxes** (colisiones en rojo, sólido de las islas en cian, el personaje en amarillo).
+
 ## 0.1.3 — 7 de diciembre de 2026
 
 - Dos distancias de carga en Ajustes → Imagen: **Carga a tu alrededor** (la isla principal cuando estás en ella) y

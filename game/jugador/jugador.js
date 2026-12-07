@@ -312,6 +312,7 @@ function stepHero(dt, t) {
       }
     }
   }
+  [nx, nz] = chocarCanto(nx, nz);
   hero.x = nx;
   hero.z = nz;
   // suelo, caída fuera del mapa y planeador
@@ -397,6 +398,7 @@ function stepHero(dt, t) {
     } else if (!ABX.grap) hero.vy -= MV.grav * dt;
     const py = hero.y;
     hero.y += hero.vy * dt;
+    chocarPanza(py);
     const f2 = groundAt(hero.x, hero.z, py);
     if (f2 !== null && hero.y <= f2) {
       hero.y = f2;

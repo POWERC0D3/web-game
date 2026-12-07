@@ -19,6 +19,7 @@ const navegador = [
   'clearTimeout',
   'setInterval',
   'clearInterval',
+  'devicePixelRatio',
   'AudioContext',
   'webkitAudioContext',
   'OffscreenCanvas',

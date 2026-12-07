@@ -23,6 +23,7 @@
 .mpanel .mbox{width:min(640px,94vw)!important}
 @media (max-width:560px){.opt{grid-template-columns:1fr}.keys{grid-template-columns:auto 1fr}}
 
+#hitv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;display:none}
 #zonep{position:fixed;left:50%;top:62%;transform:translate(-50%,8px);z-index:6;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;font-family:var(--pf);font-weight:700;font-size:15px;color:#3a1a0c;background:var(--tx-parch) 0 0/64px 64px;padding:8px 14px;box-shadow:inset 2px 2px 0 #f1e4c2,inset -2px -2px 0 #a98f66,0 0 0 2px #4a2e16,0 4px 0 2px rgba(0,0,0,.35)}
 #zonep.on{opacity:1;transform:translate(-50%,0);animation:zbob 1.6s ease-in-out infinite}
 #zonep kbd{font-family:var(--pf);color:#2a1406;background:linear-gradient(#f4dfb0,#d9b77c);padding:1px 8px;margin-right:8px;box-shadow:inset -2px -2px 0 #a8834a,inset 2px 2px 0 #fff3d0,0 0 0 2px #3a1a08,0 3px 0 #3a1a08}

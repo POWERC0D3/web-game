@@ -3,7 +3,7 @@ let AW = 384,
   AH = 240;
 function size() {
   const a = innerWidth / innerHeight,
-    r = GFX.res;
+    r = ADM.nopix ? Math.min(innerHeight * (devicePixelRatio || 1), 900) : GFX.res; // sin filtro: casi a resolución de pantalla
   if (a >= 1) {
     AH = r;
     AW = Math.round(r * a);
@@ -163,7 +163,9 @@ function frame(now) {
     }
     for (let r = G.mark0 >> 9; r <= (G.mark0 + 47) >> 9; r++) G.stage.rows[r] = 1;
   }
+  dibujarHitboxes();
   renderer.render(G.world, {
+    raw: ADM.nopix,
     width: AW,
     height: AH,
     time: t,

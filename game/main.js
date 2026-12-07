@@ -13,6 +13,7 @@
 //@include nucleo/estado.js
 //@include nucleo/arranque.js
 //@include jugador/suelo-y-colisiones.js
+//@include jugador/bordes-de-islas.js
 //@include mundo/dia-y-clima.js
 //@include jugador/movimiento-y-salpicaduras.js
 //@include combate/ataques.js
@@ -32,5 +33,6 @@
 //@include ui/grimorio.js
 //@include ui/menus.js
 //@include ui/ajustes-graficos.js
+//@include ui/hitboxes.js
 //@include mundo/carga-de-islas.js
 //@include nucleo/bucle.js

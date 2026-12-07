@@ -49,7 +49,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Cómo aparecen las islas (la principal alrededor tuyo; las demás suben enteras) y sus distancias (`GFX.radius`, `GFX.pop`) | `game/mundo/carga-de-islas.js` |
 | Personajes (datos), paletas del parapente | `game/personajes/` |
 | Movimiento, salto, parapente (física), cámara del jugador | `game/jugador/jugador.js` |
-| Suelo y colisiones | `game/jugador/suelo-y-colisiones.js` |
+| Suelo y colisiones | `game/jugador/suelo-y-colisiones.js`; el canto y la panza de las islas en `game/jugador/bordes-de-islas.js` |
+| Herramientas de admin para depurar (hitboxes) | `game/ui/hitboxes.js` |
 | Lista de habilidades (nombre, rareza, descripción) | `game/combate/catalogo-habilidades.js` |
 | Qué hace cada habilidad al lanzarla / mientras dura | `game/combate/lanzar-habilidades.js`, `efectos-de-habilidades.js` |
 | Púrpura hueco (rojo, azul, morado) | `game/combate/purpura-hueco.js` |

@@ -251,6 +251,16 @@ adminEl.querySelectorAll('[data-ts]').forEach(
       refreshMenu();
     })
 );
+document.getElementById('aPix').onclick = () => {
+  ADM.nopix = !ADM.nopix;
+  canvas.style.imageRendering = ADM.nopix ? 'auto' : 'pixelated';
+  size();
+  refreshMenu();
+};
+document.getElementById('aHit').onclick = () => {
+  ADM.hit = !ADM.hit;
+  refreshMenu();
+};
 document.getElementById('aProf').onclick = () => {
   GFX.prof = !GFX.prof;
   refreshMenu();
@@ -302,6 +312,8 @@ function refreshMenu() {
   gfxUI && gfxUI();
   document.getElementById('vStopDay').setAttribute('aria-pressed', !!WX.stopDay);
   document.getElementById('aProf').setAttribute('aria-pressed', !!GFX.prof);
+  document.getElementById('aPix').setAttribute('aria-pressed', !ADM.nopix);
+  document.getElementById('aHit').setAttribute('aria-pressed', !!ADM.hit);
   document.getElementById('mFull').setAttribute('aria-pressed', !!document.fullscreenElement);
   {
     const hr = ((WX.day - 0.3) * 24 + 12 + 48) % 24,

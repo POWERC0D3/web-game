@@ -1,5 +1,5 @@
 /* ciclo de día (4 min) y clima que va rotando */
-const ADM = { fly: false, fast: false, ts: 1 };
+const ADM = { fly: false, fast: false, ts: 1, nopix: false, hit: false };
 let started = false;
 const phintEl = document.getElementById('phint');
 const DAY_LEN = 600; // un día completo dura 10 minutos
