@@ -195,4 +195,3 @@ const DEAD_TIPS = [],
   SPAWN_POSTS = [];
 const inChapel = (x, z, m = 0) =>
   x > C[0] - 1.65 - m && x < C[0] + 1.65 + m && z > C[2] - 1.45 - m && z < C[2] + 1.2 + m;
-

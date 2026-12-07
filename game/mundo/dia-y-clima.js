@@ -1,5 +1,3 @@
-/* Movimiento al estilo Source: fricción en suelo, aceleración en aire con tope (air-strafe),
-   salto mantenido = bunny hop (sin fricción el fotograma en que tocas el suelo) y dash con Shift. */
 /* ciclo de día (4 min) y clima que va rotando */
 const ADM = { fly: false, fast: false, ts: 1 };
 let started = false;

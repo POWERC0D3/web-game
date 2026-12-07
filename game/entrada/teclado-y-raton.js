@@ -298,4 +298,3 @@ function startAudio() {
 }
 // sin pantalla de inicio: el primer clic o tecla enciende el sonido, pone pantalla completa y captura el ratón
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, startAudio, { capture: true });
-

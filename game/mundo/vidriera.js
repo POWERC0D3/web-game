@@ -13,4 +13,3 @@ function glassAt(r, th) {
   const lead = nearRing || fr < 0.08 || fr > 0.92 || r > 0.96;
   return { c: GLASS[(sec * 3 + ring * 5) % 8], lead };
 }
-

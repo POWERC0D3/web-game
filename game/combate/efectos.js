@@ -1,3 +1,4 @@
+/* efectos compartidos por las habilidades: partículas, pulsos de fuerza en la GPU, destellos, rayos y estallidos */
 function fx(p, v, life, cols, tier = 0, g = 0, drag = 0, dens = 2.6) {
   if (!FXP.life) fxInit();
   const [a, b] = FXP.tiers[tier];

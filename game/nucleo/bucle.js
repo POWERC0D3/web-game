@@ -343,6 +343,7 @@ try {
   globalThis.__ok = 'ERR ' + e.stack;
   console.error(e);
 }
+// gancho para las pruebas automáticas (tests/humo.py)
 globalThis.__game = {
   hero,
   cam,
@@ -361,7 +362,18 @@ globalThis.__game = {
   holdStart,
   holdEnd,
   MUS,
-  setChar
+  setChar,
+  ST,
+  ABIL,
+  CHARS,
+  MAP,
+  zoneAt,
+  get menuOpen() {
+    return menuOpen;
+  },
+  get invOpen() {
+    return invOpen;
+  }
 };
 globalThis.__setDay = d => {
   WX.day = d;

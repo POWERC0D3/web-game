@@ -110,4 +110,3 @@ const COLL = [
   { c: [T[0], T[2], 0.5], top: GY + 0.62 },
   ...TREES.map(([x, z]) => ({ c: [x, z, 0.22], top: 9 }))
 ];
-

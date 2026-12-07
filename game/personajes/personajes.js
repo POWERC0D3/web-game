@@ -1,5 +1,3 @@
-
-/* ======================= sonido ======================= */
 /* ---- personajes: solo cambian lo estético (forma, colores, animación, sonidos, estela y luz de la mano) ---- */
 const CHARS = [
   {

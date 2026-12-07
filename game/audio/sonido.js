@@ -1,3 +1,4 @@
+/* ======================= sonido: efectos y reproductor de canciones (WebAudio) ======================= */
 const SND = { master: 0.9, music: 0.5 };
 try {
   Object.assign(SND, JSON.parse(localStorage.getItem('isla-snd') || '{}'));
@@ -689,4 +690,3 @@ const Snd = {
     this.gRain.gain.setTargetAtTime((0.014 + 0.006 * Math.sin(t * 0.2)) * WX.rain, c, 0.5);
   }
 };
-

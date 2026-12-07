@@ -3,5 +3,6 @@ __pycache__/
 .DS_Store
 # generado por scripts/build.mjs
 game-app.mjs
+game-app.mjs.map
 tests/capturas/
 *.png

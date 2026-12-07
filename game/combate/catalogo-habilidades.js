@@ -1,4 +1,4 @@
-/* ---------------- grimorio (F): inventario de habilidades con iconos de vóxeles que giran ---------------- */
+/* ---------------- catálogo de habilidades: huecos del grimorio, rarezas, todas las habilidades y lo equipado ---------------- */
 const SLOTS = [
   { k: 'X', key: 'X', cap: 'Definitiva', sub: 'Tu golpe más fuerte. Se recarga solo.' },
   { k: 'Q', key: 'Q', cap: 'Magia · mano izquierda', sub: 'Técnicas que se cargan en la mano izquierda.' },

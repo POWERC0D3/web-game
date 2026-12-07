@@ -1,3 +1,4 @@
+/* arranque: construye el mundo, sube los splats a la gráfica y prepara las luces y el estado inicial */
 function setup() {
   G = buildWorld();
   for (const [x, z] of SPAWN_POSTS) COLL.push({ c: [x, z, 0.09], top: GY + 0.32 });
@@ -161,4 +162,3 @@ function setup() {
     }
   } // solo la cara de abajo del césped
 }
-

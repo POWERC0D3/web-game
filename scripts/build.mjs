@@ -1,35 +1,68 @@
-// Junta los archivos de game/ en game-app.mjs (lo que carga index.html).
+// Junta los archivos de game/ en game-app.mjs (lo que carga index.html) y genera game-app.mjs.map,
+// para que los errores del navegador señalen el archivo y la línea reales de game/.
 // Cada línea «//@include ruta» se sustituye por el contenido de ese archivo (ruta relativa al que la incluye).
 // Uso: node scripts/build.mjs          → genera una vez
 //      node scripts/build.mjs --watch  → vuelve a generar al guardar cualquier archivo de game/
 import { readFileSync, writeFileSync, watch } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRY = join(ROOT, 'game', 'main.js');
 const OUT = join(ROOT, 'game-app.mjs');
-const HEADER = '// GENERADO por scripts/build.mjs a partir de game/ — no edites este archivo, edita game/.\n';
+const HEADER = '// GENERADO por scripts/build.mjs a partir de game/ — no edites este archivo, edita game/.';
 
+// devuelve las líneas resultantes, cada una con su origen [archivo, línea]
 function expand(file, seen = []) {
   if (seen.includes(file)) throw new Error('Inclusión circular: ' + [...seen, file].join(' → '));
   const out = [];
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
+  const lines = readFileSync(file, 'utf8').replace(/\n$/, '').split('\n');
+  lines.forEach((line, i) => {
     const m = line.match(/^\s*\/\/@include\s+(\S+)\s*$/);
-    if (m) out.push(expand(join(dirname(file), m[1]), [...seen, file]).replace(/\n$/, ''));
-    else out.push(line);
-  }
-  return out.join('\n');
+    if (m) out.push(...expand(join(dirname(file), m[1]), [...seen, file]));
+    else out.push({ text: line, file, line: i });
+  });
+  return out;
 }
 
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const vlq = n => {
+  let v = n < 0 ? (-n << 1) | 1 : n << 1,
+    s = '';
+  do {
+    let d = v & 31;
+    v >>>= 5;
+    if (v) d |= 32;
+    s += B64[d];
+  } while (v);
+  return s;
+};
+
 export function build({ quiet = false } = {}) {
-  const body = expand(ENTRY)
-    .split('\n')
-    .filter((l, i) => !(i < 3 && l.startsWith('// ')))
-    .join('\n');
-  writeFileSync(OUT, HEADER + body);
-  if (!quiet) console.log(`game-app.mjs generado (${body.split('\n').length} líneas)`);
-  return body;
+  const lines = expand(ENTRY).filter(l => !(l.file === ENTRY && l.text.startsWith('// ')));
+  const sources = [...new Set(lines.map(l => l.file))];
+  let prevSrc = 0,
+    prevLine = 0;
+  const mappings = [''].concat(
+    lines.map(l => {
+      const s = sources.indexOf(l.file),
+        seg = vlq(0) + vlq(s - prevSrc) + vlq(l.line - prevLine) + vlq(0);
+      prevSrc = s;
+      prevLine = l.line;
+      return seg;
+    })
+  );
+  const map = {
+    version: 3,
+    file: 'game-app.mjs',
+    sources: sources.map(f => relative(ROOT, f)),
+    sourceRoot: './',
+    mappings: mappings.join(';')
+  };
+  writeFileSync(OUT, [HEADER, ...lines.map(l => l.text), '//# sourceMappingURL=game-app.mjs.map', ''].join('\n'));
+  writeFileSync(OUT + '.map', JSON.stringify(map));
+  if (!quiet) console.log(`game-app.mjs generado (${lines.length} líneas de ${sources.length} archivos)`);
+  return lines;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,3 +1,4 @@
+/* bioma bajo los pies, altura del suelo y colisiones con muros, columnas y objetos */
 function biomeAt(x, z) {
   for (const [ix, iz, r, iy, th] of ISLETS) if (Math.hypot(x - ix, z - iz) < r * 1.05) return ISLE_NAME[th];
   if (!inIsland(x, z, 1.0)) return 'Cielo abierto';
@@ -60,4 +61,3 @@ function collide(nx, nz) {
   }
   return [nx, nz];
 }
-

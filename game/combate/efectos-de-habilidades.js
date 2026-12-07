@@ -1,3 +1,4 @@
+/* lo que hace cada habilidad mientras dura (proyectiles, campos, estelas…), llamado cada fotograma */
 function updateAbilities(t, dt) {
   const D = G.D;
   // proyectiles arcanos

@@ -1,3 +1,4 @@
+/* grimorio y selector de personajes (se abren con F en su zona), zonas de interacción y avisos */
 const invEl = document.getElementById('inv');
 let invOpen = false,
   invSel = null,
@@ -203,4 +204,3 @@ document.getElementById('invClose').onclick = closeInv;
 invEl.addEventListener('pointerdown', e => {
   if (e.target === invEl) closeInv();
 });
-

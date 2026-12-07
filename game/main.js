@@ -14,7 +14,7 @@
 //@include nucleo/arranque.js
 //@include jugador/suelo-y-colisiones.js
 //@include mundo/dia-y-clima.js
-//@include jugador/estamina-y-salpicaduras.js
+//@include jugador/movimiento-y-salpicaduras.js
 //@include combate/ataques.js
 //@include combate/purpura-hueco.js
 //@include personajes/cambiar-personaje.js
