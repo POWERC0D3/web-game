@@ -101,6 +101,7 @@ function perfEnd(dt) {
     uploads: PERF.uploads,
     heap: performance.memory ? performance.memory.usedJSHeapSize : 0
   });
+  PERF.total = (PERF.total || 0) + 1;
   if (PERF.frames.length > PERF.max) {
     PERF.frames.shift();
     for (const g of PERF.gpu) g[1]--;
@@ -276,9 +277,10 @@ function benchStep() {
   const B = PERF.bench,
     el = (performance.now() - B.t) / 1000;
   if (el < BENCH_WARM) return;
-  if (B.n0 === null) B.n0 = PERF.frames.length;
+  if (B.n0 === null) B.n0 = PERF.total || 0;
   if (el < BENCH_WARM + BENCH_MEASURE) return;
-  const n = Math.max(1, PERF.frames.length - B.n0),
+  // fotogramas de esta fase, con el contador total (la lista guarda solo los últimos 600)
+  const n = Math.max(1, Math.min(PERF.frames.length, (PERF.total || 0) - B.n0)),
     s = perfSummary(n);
   B.results.push({ fase: BENCH_PHASES[B.i][0], ...s, splats: G.world.drawn ?? G.world.count, res: `${AW}×${AH}` });
   benchNext();
