@@ -85,7 +85,7 @@ ${optical ? `uniform highp sampler2D u_optical;
 flat out vec4 v_optical;
 flat out vec3 v_scatterTint, v_reflectTint;
 flat out float v_opticalFog;` : ''}
-uniform vec4 u_islets[8], u_main; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
+uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4]; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
 uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
 uniform vec4 u_sh[16]; uniform int u_shn;
 uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -611,6 +611,18 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
   v_pixelFog = fogk;` : ''}
   ${facingColors ? `facingVertex(color == colorF ? record : -1, FM, u_view,
     alpha >= 1.0 && v_depth >= 0.0, fogk);` : ''}
+  // isla: estilo por clase de splat (admin → Estilo): 0 fondo (campo 12 = -71), 1 objeto, 2 personaje (u_styHero), 3 luz
+  if (u_sty0.x > 0.5) {
+    float fi = float(a_index), cls = (flags & 2) != 0 ? 3.0 : t3.x == -71.0 ? 0.0 : 1.0;
+    for (int k = 0; k < 4; k++) { vec4 r = u_styHero[k]; if ((fi >= r.x && fi < r.y) || (fi >= r.z && fi < r.w)) cls = 2.0; }
+    float l = dot(color, vec3(0.299, 0.587, 0.114));
+    if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
+    else {
+      color = max(mix(vec3(l), color, cls < 0.5 ? u_sty0.y : cls > 1.5 && cls < 2.5 ? u_sty0.w : u_sty0.z), 0.0);   // saturación por clase
+      color *= cls < 0.5 ? 1.0 - u_sty2.x : 1.0 + u_sty2.y;   // separación por brillo
+      if (cls > 1.5 && cls < 2.5) color *= u_sty1.w;   // realce del personaje
+      if (u_sty2.z > 0.0 && cls < 2.5) color *= mix(1.0 - u_sty2.z * (cls > 1.5 ? 0.45 : 1.0), 1.0, smoothstep(0.55, 0.95, l));   // noche: menos luz ambiente
+    } }
   v_color = vec4(min(color, 1.0), alpha * dofK);
   v_gl = (flags & 16) != 0 ? 1.0 : 0.0;   // glass
   ${textMask}
@@ -1693,12 +1705,23 @@ ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, pixelNativ
   return plainAt(p);
 }
 float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }
+// isla: estilo ajustable desde el juego, la parte de toda la imagen (brillo, contraste, calidez, pastel). La parte de cada
+// cosa (fondo, objetos, personaje, luces) va en los splats: islaColorV. Con u_sty0.x = 0 no hace nada
+uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3;
+vec3 islaEstilo(vec3 c, ivec2 p) {
+  if (u_sty0.x < 0.5 || u_sty3.w > 0.5) return c;
+  c = (c - 0.5) * u_sty1.y + 0.5;
+  c *= u_sty1.x;
+  c *= vec3(1.0 + u_sty1.z * 0.09, 1.0 + u_sty1.z * 0.015, 1.0 - u_sty1.z * 0.09);
+  c = mix(c, u_sty3.rgb, u_sty2.w * (1.0 - dot(clamp(c, 0.0, 1.0), vec3(0.333))));
+  return clamp(c, 0.0, 1.0);
+}
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
   if (u_bars > 0.0 && abs(gl_FragCoord.y / float(textureSize(${coloredResolve ? 'u_crispScene' : 'u_scene'}, 0).y) - 0.5) > 0.5 - u_bars) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }   /* letterbox bars, when a diorama asks for them */
 ${water ? '  p = waterPixel(p);' : ''}
   if (u_bypass > 0.5) { o = vec4(texelFetch(u_scene, p, 0).rgb, 1.0); return; }
-  vec3 c0 = lookAt(p);
+  vec3 c0 = islaEstilo(lookAt(p), p);
   o = vec4(c0, (g_spr${paletteConstraints ? ' || g_constrained' : ''}) && u_markA > 0.5 ? 0.5 : 1.0);
 }`;
   const CLEAN_FS = `#version 300 es
