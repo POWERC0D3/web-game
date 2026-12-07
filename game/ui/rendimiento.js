@@ -185,12 +185,16 @@ function perfText() {
       .slice(0, 4)
       .map(([k, v]) => `${k.slice(2)} ${f(v)}`)
       .join(', ');
-  const renderSinOrden = (P.render || 0) - s.sort;
+  const renderSinOrden = (P.render || 0) - s.sort,
+    par = globalThis.__inkPerf && globalThis.__inkPerf.parallel,
+    orden = par
+      ? `ordenar en ${par.workers} núcleos ${f(par.lastMs)} ms (fuera del hilo principal)`
+      : `ordenar ${f(s.sortEach)} cada ${s.sortEvery ? s.sortEvery.toFixed(1) : '—'} fot.`;
   return (
     `${Math.round(s.fps)} fps · ${f(s.ms)} ms (peor 1 %: ${f(s.p99)} ms) · ${AW}×${AH} · ` +
     `${(G.world.drawn ?? G.world.count).toLocaleString('es-ES')} splats dibujados\n` +
     `CPU ${f(s.cpu)} ms → mundo ${f(mundo)} (${top}) · jugador ${f(P.jugador || 0)} · escena ${f(P.escena || 0)} · ` +
-    `cielo ${f(P.cielo || 0)} · ordenar ${f(s.sortEach)} cada ${s.sortEvery ? s.sortEvery.toFixed(1) : '—'} fot. · ` +
+    `cielo ${f(P.cielo || 0)} · ${orden} · ` +
     `render ${f(renderSinOrden)} · después ${f(P.despues || 0)}\n` +
     `GPU ${perfTq ? f(s.gpu) + ' ms' : 'no medible en este navegador'} · ${Math.round(s.draws)} dibujos · ` +
     `${Math.round(s.uploads)} subidas (${s.rowsMB.toFixed(1)} MB/fot.) · memoria JS ${s.heapMB ? s.heapMB.toFixed(0) + ' MB' : '—'}` +
@@ -282,7 +286,14 @@ function benchStep() {
   // fotogramas de esta fase, con el contador total (la lista guarda solo los últimos 600)
   const n = Math.max(1, Math.min(PERF.frames.length, (PERF.total || 0) - B.n0)),
     s = perfSummary(n);
-  B.results.push({ fase: BENCH_PHASES[B.i][0], ...s, splats: G.world.drawn ?? G.world.count, res: `${AW}×${AH}` });
+  const par = globalThis.__inkPerf && globalThis.__inkPerf.parallel;
+  B.results.push({
+    fase: BENCH_PHASES[B.i][0],
+    ...s,
+    splats: G.world.drawn ?? G.world.count,
+    res: `${AW}×${AH}`,
+    par: par ? { nucleos: par.workers, ms: +par.lastMs.toFixed(2) } : null
+  });
   benchNext();
 }
 function benchFinish() {
@@ -312,6 +323,7 @@ function benchFinish() {
       gpu: r.gpu === null ? null : +r.gpu.toFixed(2),
       ordenar: +r.sortEach.toFixed(2),
       ordenarCada: +r.sortEvery.toFixed(1),
+      ordenarParalelo: r.par,
       dibujos: Math.round(r.draws),
       splats: r.splats,
       res: r.res,
@@ -339,7 +351,7 @@ function benchTable(R) {
           num(f.peor1, 6) +
           num(f.cpu, 6) +
           num(f.gpu, 6) +
-          num(f.ordenar, 6)
+          num(f.ordenarParalelo ? f.ordenarParalelo.ms : f.ordenar, 6)
       )
       .join('\n')
   );

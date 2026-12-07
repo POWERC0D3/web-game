@@ -33,6 +33,7 @@ import { createTargets } from './targets.mjs';
 import { createSplatPipeline } from './pipeline.mjs';
 import { pixelShaderSources, scenePaletteSize } from './shaders.mjs';
 import { createDepthSorter, makeCamera, cameraPose, withCameraPose, captureStreamingCamera } from './view.mjs';
+import { createParallelSorter, parallelSortWorkers } from './parallel-sort.mjs';
 import { waterBackgroundShader } from './water-optics.mjs';
 import { createEnvironment } from './environment.mjs';
 import { environmentBackgroundShader } from './environment-shaders.mjs';
@@ -210,6 +211,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
     const rasterKeys = new WeakMap(), warnedPalettes = new WeakSet();
     let rasterKey = 0;
     const sort = createDepthSorter(), transparencyAPI = toolkit.KIT?.procedural?.splatOrder;
+    // isla: ordenación repartida entre núcleos (parallel-sort.mjs); se crea la primera vez que el mundo la admite
+    let parSort = null, parTried = false, parHeld = 0, parShown = false;
     const afterimagesAPI = toolkit.KIT?.afterimages;
     const previewPipelines = [];
     const surfacePipelines = [], brickPipelines=new Map();
@@ -260,6 +263,30 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
       }
       const moving = world.moving ?? [], back = world.back ?? [];
       const canReuse = reuseOrder && !world.anim?.bones?.length;
+      // isla: con varios núcleos, el orden lo calculan los workers y llega un fotograma o dos después (como cuando se
+      // reutilizaba). Solo para mundos como el nuestro: sin instancias, sin splats que se muevan solos ni huesos
+      if (world.cull && frame.parallelSort !== false && !plan && !tolerance && !moving.length && !back.length && canReuse &&
+          (rasterRows === undefined || rasterRows === world.data) && !(world.gaussianSort === 'cameraDistance' && !camera.ortho)) {
+        if (!parTried) { parTried = true; if (parallelSortWorkers() >= 2) parSort = createParallelSorter(); }
+        if (parSort && !parSort.failed) {
+          parSort.note(world, isNew ? null : frame.changedRows, isNew);
+          const done = parSort.take();
+          if (done) {
+            pipeline.setOrder(submitted(done.order, false), false);
+            world.drawn = done.drawn;
+            parShown = true;
+          }
+          if (!parSort.busy && (!parShown || ++parHeld >= (frame.sortHold || 1))) {
+            parHeld = 0;
+            parSort.start(world, camera.view, world.cull, rasterRows !== undefined);
+            const inkPerf = globalThis.__inkPerf;
+            if (inkPerf) inkPerf.parallel = parSort.stats;
+          }
+          sorted = null;
+          if (parShown) return;
+          // todavía no ha llegado el primero: este fotograma se ordena aquí, como siempre
+        }
+      }
       const clock = moving.length ? [time,...rainClocks,...rainWind] : [];
       const viewport = plan ? [width,height,scale,camera.tangent,camera.clipNear,+camera.ortho] : [];
       // isla: reutilizar el orden unos fotogramas aunque haya filas cambiadas (partículas, agua); se reordena cada frame.sortHold
