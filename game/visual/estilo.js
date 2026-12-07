@@ -101,7 +101,8 @@ const estiloL = new Float32Array(48),
   estiloR = new Float32Array(32);
 function estiloLuces(t, nw) {
   const L = ESTILO.luz,
-    fl = k => 0.86 + 0.1 * Math.sin(t * 9 + k * 2.3) + 0.05 * Math.sin(t * 23 + k),
+    // parpadeo lento y pequeño: si es rápido, la imagen con paleta y tramado salta de color en cada fotograma (puntos que parpadean)
+    fl = k => 0.95 + 0.05 * Math.sin(t * 1.3 + k * 2.3),
     src = [
       ...DEAD_TIPS.map((d, k) => [d[0], d[1] - 0.26, d[2], 4.2, [1, 0.74, 0.45], 1.6 * fl(k), true]),
       ...GEYSERS.map(([gx, gz, gy], k) =>
@@ -113,7 +114,7 @@ function estiloLuces(t, nw) {
     ].filter(Boolean);
   const hp = handPos(0.34),
     hc = (CH.glow || [255, 190, 140]).map(v => v / 255);
-  src.push([hp[0], hp[1], hp[2], 2.2, hc, L.personaje * (FL.v ?? 1), false]);
+  src.push([hp[0], hp[1], hp[2], 2.2, hc, L.personaje, false]);
   src.sort((a, b) => Math.hypot(a[0] - RC.tx, a[2] - RC.tz) - Math.hypot(b[0] - RC.tx, b[2] - RC.tz));
   estiloL.fill(0);
   estiloLc.fill(0);
@@ -374,7 +375,7 @@ estiloMenu();
      desplaza la fracción que falta, para que el movimiento siga siendo suave;
    - contorno de un píxel en el borde exterior de cada cosa (tono oscuro de su color) y brillo en las aristas convexas;
    - hierba con su color en manchas grandes por zonas (más clara en la punta) en vez de un verde al azar por brizna;
-   - olas del agua, brillo del personaje, sombras de nubes de día y, de noche, viñeta y grano. */
+   - olas del agua, brillo del personaje, sombras de nubes de día y, de noche, una viñeta suave. */
 const T3_BASE = {
   on: false,
   snap: true,
@@ -384,8 +385,7 @@ const T3_BASE = {
   nubes: 0.22,
   olas: 0.6,
   heroe: 0.2,
-  vineta: 0.35,
-  grano: 0.03
+  vin: 0
 };
 ESTILO.t3 = { ...T3_BASE, ...(ESTILO.t3 || {}) };
 try {
@@ -468,7 +468,8 @@ function t3Frame(st, t) {
   if (!E.on) return st;
   st.t3a = [1, E.contorno, E.brillos, 0];
   st.t3b = [0, E.nubes * (1 - nw) * (1 - WX.rain), E.olas, E.heroe];
-  st.t3c = [E.vineta * nw, E.grano * nw, t % 10, 0];
+  // (sin grano: parpadeaba en el suelo; la viñeta, suave y apagada por defecto)
+  st.t3c = [E.vin * nw, 0, 0, 0];
   return st;
 }
 function t3Menu() {
@@ -492,8 +493,7 @@ function t3Menu() {
     slider('olas', 'Olas del agua', 'Líneas horizontales que se mueven', 0, 1.5, 0.05) +
     slider('heroe', 'Brillo del personaje', '', 0, 0.8, 0.01) +
     slider('nubes', 'Sombras de nubes', 'De día, manchas de sombra que pasan por el suelo', 0, 0.6, 0.01) +
-    slider('vineta', 'Viñeta de noche', '', 0, 0.8, 0.01) +
-    slider('grano', 'Grano de noche', '', 0, 0.1, 0.005);
+    slider('vin', 'Viñeta de noche', 'Oscurece un poco los bordes de noche', 0, 0.3, 0.01);
   el.insertBefore(box, el.lastElementChild);
   const pinta = () => {
     const E = ESTILO.t3;

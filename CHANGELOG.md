@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.1.12 — 8 de diciembre de 2026
+
+- Pixel art 3D: fuera el **grano** de noche (eran los puntos que parpadeaban en el suelo); la **viñeta** pasa a ser suave
+  y apagada por defecto (máximo 0,3).
+- Iluminación nueva: el parpadeo de farolillos, hogueras y la luz del personaje es ahora lento y pequeño. Si era rápido,
+  la imagen con paleta y tramado saltaba de color en cada fotograma.
+- Las cáusticas van solo en el agua (antes también en el lecho del río) y los brillos de borde solo en aristas claras.
+
 ## 0.1.11 — 7 de diciembre de 2026
 
 - Admin → Estilo → **Pixel art 3D (estilo t3ssel8r)**, aparte y apagado por defecto. Basado en el artículo de David
