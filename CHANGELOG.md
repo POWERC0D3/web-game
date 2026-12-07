@@ -1,5 +1,23 @@
 # Cambios
 
+## 0.1.10 — 7 de diciembre de 2026
+
+Segundo bloque del estilo visual (admin → Estilo). Todo opcional: con Original y los interruptores en viejo, como antes.
+
+- **Fuera la luz roja del farol sobre la hierba**: al pasar por la hierba el personaje ya no la tiñe (se quitaron la luz
+  del farol sobre la hierba y el brillo pintado en el suelo).
+- **Shader nuevo**, ajustes añadidos:
+  - **Dureza del píxel**: quieto, la imagen se suaviza como cuando te mueves (la cámara se mueve una fracción de píxel en
+    cada fotograma y se mezclan los últimos 1–8). 1 = como siempre.
+  - **Colores por material**: agrupa los tonos de cada cosa en bandas (manchas más limpias). 0 = como siempre.
+  - **Contorno por objeto**: el borde de cada cosa en un tono oscuro de su propio color.
+- **Iluminación nueva**, ahora con luz de verdad en vez de manchas pintadas encima:
+  - la luz ambiente es la del cielo, aplicada en los shaders (ya no se pinta un tinte ni círculos de luz por encima);
+  - **luces que tiñen**: farolillos, hogueras, velas del altar y la luz del personaje iluminan lo que tienen alrededor
+    con su color y se apagan con la distancia;
+  - **reflejos**: las luces se reflejan en el agua y, con lluvia, en el suelo mojado;
+  - **cáusticas** en el agua, **haces de luz** bajo los farolillos (más con niebla o lluvia) y **brillo suave**.
+
 ## 0.1.9 — 7 de diciembre de 2026
 
 Primer bloque del estilo visual nuevo, todo **opcional**: con la paleta en Original y los interruptores en viejo, el

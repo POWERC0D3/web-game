@@ -1,21 +1,7 @@
-  /* brillo del farolillo pintado en el suelo (sustituye a la luz dinámica) */
+  /* (el brillo del farolillo pintado en el suelo y la luz del farol sobre la hierba se quitaron: teñían de rojo la hierba
+     al pasar. La luz del personaje la da ahora la iluminación nueva, si está activada) */
   {
-    const fl = flicker(t, dt),
-      hp = handPos(),
-      lx2 = hp[0],
-      lz2 = hp[2],
-      fy = groundAt(lx2, lz2, hero.y + 0.05),
-      on = GFX.lights && fy !== null ? clamp(1 - (hero.y - fy) / 1.5, 0, 1) : 0;
-    for (let n = 0; n < 20; n++) {
-      const o = (G.glow0 + n) * 16,
-        a = n * 2.39996,
-        r = 0.05 + Math.sqrt(n / 20) * 0.26;
-      D[o] = lx2 + Math.cos(a) * r;
-      D[o + 1] = (fy ?? -99) + 0.025;
-      D[o + 2] = lz2 + Math.sin(a) * r * 0.85;
-      D[o + 3] = on * (G.nightWas ?? 0) * (0.36 - r * 0.9) * (0.55 + 0.5 * fl) * (0.95 + 0.05 * Math.sin(t * 9 + n));
-    }
-    markRange(G.glow0, G.glow0 + 20);
+    const fl = flicker(t, dt);
     /* llamitas del candelabro: color y densidad bailan con el parpadeo */
     if (!FL.d) {
       FL.d = [];

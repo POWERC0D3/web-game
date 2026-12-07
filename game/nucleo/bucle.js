@@ -174,6 +174,7 @@ function frame(now) {
   // el motor guarda la profundidad en un margen de ±radius alrededor del objetivo de la cámara: más allá todo cuenta
   // como cielo y no lleva contorno. Este ajuste lo amplía (en el mapa, lo bastante para verlo todo)
   G.world.radius = Math.max(GFX.outline, lerp(0, 90, MAP.e));
+  estiloAntesDeDibujar();
   perfMark('prep');
   const gq = perfGpuBegin();
   renderer.render(G.world, {
@@ -206,9 +207,10 @@ function frame(now) {
     isle2: [G.die0, G.moon0, G.dyn0, G.star0],
     actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y],
     grass: [GFX.wind ? 1 : 0, 0.7 + WX.wind, G.grassStart, G.staticEnd],
-    style: estiloFrame()
+    style: estiloFrame(t)
   });
   perfGpuEnd(gq);
+  estiloDespuesDeDibujar();
   perfMark('render');
   // fotograma de impacto del púrpura: blanco, blanco y negro, negativo y vuelta al color
   {
