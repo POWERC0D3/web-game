@@ -46,7 +46,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Lo que se anima cada fotograma (agua, viento, luces, pose del personaje…) | `game/mundo/actualizar/NN-*.part.js` |
 | Cielo, tinte de noche, luces de farolillos y hogueras | `game/mundo/cielo.js` |
 | Ciclo de día y clima | `game/mundo/dia-y-clima.js` |
-| Cómo aparecen las islas (la tuya alrededor; las demás suben enteras) | `game/mundo/carga-de-islas.js` |
+| Cómo aparecen las islas (la principal alrededor tuyo; las demás suben enteras) y sus distancias (`GFX.radius`, `GFX.pop`) | `game/mundo/carga-de-islas.js` |
 | Personajes (datos), paletas del parapente | `game/personajes/` |
 | Movimiento, salto, parapente (física), cámara del jugador | `game/jugador/jugador.js` |
 | Suelo y colisiones | `game/jugador/suelo-y-colisiones.js` |

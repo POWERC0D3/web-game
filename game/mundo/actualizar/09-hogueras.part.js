@@ -1,8 +1,9 @@
   /* géiseres */
   {
     let id = G.gey0;
-    for (const [gx, gz, gy] of GEYSERS) {
-      const near = Math.hypot(gx - hx, gz - hz) < R1 + 2;
+    for (let gk = 0; gk < GEYSERS.length; gk++) {
+      const [gx, gz, gy] = GEYSERS[gk],
+        near = ISL[gk + 1].st !== 'hidden'; // la hoguera vive y desaparece con su isla
       for (let n = 0; n < 160; n++, id++) {
         const o = id * 16;
         if (!near) {

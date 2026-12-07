@@ -1,4 +1,4 @@
-# Isla flotante · v0.1.2
+# Isla flotante · v0.1.3
 
 Juego de navegador en pixel art 3D hecho con *splats* gaussianos sobre el motor Ink Studio.
 Vista cenital tipo Zelda, islas flotantes, habilidades, personajes y parapente.

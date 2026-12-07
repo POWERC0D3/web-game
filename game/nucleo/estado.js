@@ -61,7 +61,8 @@ const smooth01 = x => {
 const GFX = {
   dof: true,
   res: 350,
-  radius: 14,
+  radius: 14, // distancia de carga de la isla en la que estás (aparece a tu alrededor)
+  pop: 18, // distancia a la que las demás islas suben enteras
   rain: true,
   wind: true,
   clouds: true,
@@ -80,6 +81,7 @@ try {
 if (+GFX.res === 200) GFX.res = 250;
 if (![250, 300, 350, 400].includes(+GFX.res)) GFX.res = 350;
 if (!(GFX.radius >= 4 && GFX.radius <= 20)) GFX.radius = 14;
+if (!(GFX.pop >= 6 && GFX.pop <= 32)) GFX.pop = 18;
 try {
   if (!localStorage.getItem('isla-rad14')) {
     GFX.radius = 14;

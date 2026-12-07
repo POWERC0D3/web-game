@@ -13,6 +13,8 @@
       return [Math.cos(a) * r, Math.sin(a) * r, 0.08 + rnd() * 0.18];
     });
     rig.own('moon', () => {
+      // la luna es un disco plano de cara a la cámara (gira para mirarla siempre) pintado como una esfera:
+      // así no tiene escalones de profundidad dentro y el contorno solo rodea su borde
       for (let k = 0, n = 6500; k < n; k++) {
         const y = 1 - (k + 0.5) / n,
           r = Math.sqrt(1 - y * y),
@@ -33,7 +35,7 @@
           cb = P(BLUE[Math.round(v * (BLUE.length - 1))]);
         moonA.push(ca[0] + ca[1] * 256 + ca[2] * 65536);
         moonB.push(cb[0] + cb[1] * 256 + cb[2] * 65536);
-        B.disc(nv[0] * MR, nv[1] * MR, nv[2] * MR, nv, 0.16, 0.03, ca, 3, { em: true });
+        B.disc(nv[0] * MR, nv[1] * MR, 0, [0, 0, 1], 0.16, 0.03, ca, 3, { em: true });
       }
       for (let n = 0; n < 3600; n++) {
         const a = rnd() * TAU,
@@ -43,7 +45,7 @@
           hB = P(f < 0.25 ? 52 : f < 0.55 ? 42 : f < 0.8 ? 23 : 22);
         moonA.push(hA[0] + hA[1] * 256 + hA[2] * 65536);
         moonB.push(hB[0] + hB[1] * 256 + hB[2] * 65536);
-        B.iso(Math.cos(a) * rr, Math.sin(a) * rr, -0.6, 0.12, hA, clamp(1.9 - f * 1.6, 0.25, 2), {
+        B.iso(Math.cos(a) * rr, Math.sin(a) * rr, -3.0, 0.12, hA, clamp(1.9 - f * 1.6, 0.25, 2), {
           em: true,
           nd: true
         });

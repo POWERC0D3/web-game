@@ -56,7 +56,7 @@ function updateFauna(t, dt) {
   // cascadas: franjas que bajan
   if (G_CASC.i1 > G_CASC.i0 && (G.fr & 1) === 0) {
     const [ix, iz, ir] = ISLETS.find(i => i[4] === 'agua');
-    if (Math.hypot(hero.x - ix, hero.z - iz) < ir + GFX.radius + 3) {
+    if (Math.hypot(hero.x - ix, hero.z - iz) < ir + GFX.pop + 3) {
       const C = [PACK[39], PACK[57], PACK[56], PACK[52], PACK[56]];
       for (let i = G_CASC.i0; i < G_CASC.i1; i++) {
         const o = i * 16,
@@ -70,7 +70,7 @@ function updateFauna(t, dt) {
   // burbujas del barro
   if (Math.random() < dt * 4) {
     const pl = MUD.pools[(Math.random() * MUD.pools.length) | 0];
-    if (Math.hypot(hero.x - pl[0], hero.z - pl[1]) < GFX.radius + 2) {
+    if (Math.hypot(hero.x - pl[0], hero.z - pl[1]) < GFX.pop + 2) {
       const a = Math.random() * TAU,
         d = Math.random() * pl[2] * 0.7;
       fx(
@@ -87,7 +87,7 @@ function updateFauna(t, dt) {
   }
   for (const c of CRE) {
     const [ix, iz, ir, iy] = c.isl;
-    if (c.init && Math.hypot(hero.x - ix, hero.z - iz) > ir + GFX.radius + 3) continue;
+    if (c.init && Math.hypot(hero.x - ix, hero.z - iz) > ir + GFX.pop + 3) continue;
     c.init = true;
     const dh = Math.hypot(hero.x - c.pos[0], hero.z - c.pos[2]),
       scare = dh < 1.25 && Math.abs(hero.y - iy) < 1.3;

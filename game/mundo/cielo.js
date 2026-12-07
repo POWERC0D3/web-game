@@ -21,7 +21,8 @@ function applySky(t) {
         [C[0], GY + 0.7, C[2] - 0.9, 1.5, [255, 205, 140], 20]
       ];
       for (const [x, y, z, rad, col, k] of LS) {
-        if (Math.hypot(x - RC.tx, z - RC.tz) > GFX.radius + 2) continue;
+        // las hogueras alumbran mientras su isla esté cargada; lo de la isla principal, según la distancia
+        if (k >= 9 && k < 20 ? ISL[k - 8].st === 'hidden' : Math.hypot(x - RC.tx, z - RC.tz) > GFX.radius + 2) continue;
         const a = project([x, y, z]);
         if (!a[2] || a[0] < -0.4 || a[0] > 1.4 || a[1] < -0.4 || a[1] > 1.4) continue;
         const b = project([x, y + 0.75, z]),

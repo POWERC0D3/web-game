@@ -36,28 +36,32 @@ gfxEl.querySelectorAll('[data-tog]').forEach(
     })
 );
 document.getElementById('mReset').onclick = () => {
-  Object.assign(GFX, { res: 350, radius: 14, rain: true, wind: true, clouds: true, lights: true, sort: 3 });
+  Object.assign(GFX, { res: 350, radius: 14, pop: 18, rain: true, wind: true, clouds: true, lights: true, sort: 3 });
   try {
     localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
   } catch (e) {}
   size();
   gfxUI();
-  document.getElementById('vRad').oninput &&
-    ((document.getElementById('vRad').value = 14), document.getElementById('vRad').oninput());
+  for (const f of distShow) f();
 };
-{
-  const vr = document.getElementById('vRad'),
-    vl = document.getElementById('vRadL'),
+// las dos distancias de carga: la isla en la que estás (radius) y las demás islas (pop)
+const distShow = [
+  ['vRad', 'radius'],
+  ['vPop', 'pop']
+].map(([id, k]) => {
+  const vr = document.getElementById(id),
+    vl = document.getElementById(id + 'L'),
     show = () => {
-      vr.value = GFX.radius;
-      vl.textContent = (+GFX.radius).toFixed(2).replace(/\.?0+$/, '') + ' u';
+      vr.value = GFX[k];
+      vl.textContent = (+GFX[k]).toFixed(2).replace(/\.?0+$/, '') + ' u';
     };
   vr.oninput = () => {
-    GFX.radius = +vr.value;
+    GFX[k] = +vr.value;
     show();
     try {
       localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
     } catch (e) {}
   };
   show();
-}
+  return show;
+});

@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.1.3 — 7 de diciembre de 2026
+
+- Dos distancias de carga en Ajustes → Imagen: **Carga a tu alrededor** (la isla principal cuando estás en ella) y
+  **Carga de las demás islas** (a qué distancia suben enteras; por defecto 18).
+- Las islitas ya no se descargan a trozos: mientras estás en una, o te alejas de ella, se queda entera hasta que se
+  hunde de una pieza, así que el contorno la rodea siempre por completo.
+- Las hogueras (llamas, humo y su luz de noche) viven y desaparecen con su isla, no antes.
+- La luna/sol es ahora un disco plano de cara a la cámara pintado como una esfera: sin líneas de contorno dentro, solo
+  alrededor de su borde.
+
 ## 0.1.2 — 7 de diciembre de 2026
 
 - Dos efectos de carga del mapa:

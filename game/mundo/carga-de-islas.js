@@ -1,6 +1,6 @@
 /* carga de las islas: dos efectos distintos
-   - la isla en la que estás aparece a tu alrededor según te mueves (por distancia, en el shader)
-   - las demás, al entrar en la distancia de carga, suben enteras desde abajo con un rebote; al salir se hunden.
+   - la isla principal, cuando estás en ella, aparece a tu alrededor según te mueves (por distancia, en el shader)
+   - las islitas (y la principal cuando no estás en ella), al entrar en su distancia de carga (GFX.pop), suben enteras desde abajo con un rebote; al salir se hunden.
      La animación tiene su propio reloj: una vez empieza, termina aunque te pares o des la vuelta. */
 const CARGA = { dur: 0.8, hondo: 4.5, base: 5.0 }; // segundos, cuánto baja, y desplazamiento fijo que espera el shader
 const MAIN_REGION = [0, -0.6, 10.8]; // centro x, z y radio de la zona de la isla principal (en z se usa ×0.9)
@@ -32,15 +32,16 @@ function islaBajoElPersonaje() {
 }
 function updateIslandLoad(dt, primera) {
   islaActual = islaBajoElPersonaje();
-  const R = GFX.radius >= 99 ? 1e9 : lerp(GFX.radius, 40, MAP.e);
+  const R = lerp(GFX.pop, 40, MAP.e);
   for (let k = 0; k < ISL.length; k++) {
     const s = ISL[k],
       dentro = bordeIsla(k) < R;
     let v;
     if (k === islaActual) {
+      // la principal aparece a tu alrededor; una islita pequeña se queda entera mientras estás en ella
       s.st = 'shown';
       s.p = 1;
-      v = -1;
+      v = k === 0 ? -1 : CARGA.base;
     } else {
       if (primera) s.st = dentro ? 'shown' : 'hidden';
       if (s.st === 'hidden' && dentro) ((s.st = 'rising'), (s.p = 0));
