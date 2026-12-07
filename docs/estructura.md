@@ -23,9 +23,13 @@ su contenido, en ese orden, para generar `game-app.mjs`. Por eso:
 - **El orden importa.** Un archivo puede usar lo que definen los anteriores (y las funciones de cualquiera,
   porque se elevan). No cambies el orden de `main.js` sin motivo.
 - **`game-app.mjs` es generado.** No se edita a mano y no se sube a Git; se crea con `npm run build`.
-- Los `*.part.js` de `game/mundo/construir/` son **trozos de dentro** de la función `buildWorld()`
-  (`construir-mundo.js` los incluye). Usan sus variables locales (`B`, `S`, `P`, `rig`, `stone`…), así que
-  no se pueden ejecutar sueltos.
+- Los `*.part.js` son **trozos de dentro de una función**: los de `game/mundo/construir/` (y `construir/islitas/`)
+  van dentro de `buildWorld()`, y los de `game/mundo/actualizar/` dentro de `updateWorld()`. Usan las variables
+  locales de esa función (`B`, `S`, `P`, `rig`, `stone`… / `D`, `t`, `dt`…), así que no se ejecutan sueltos.
+- `npm run build` también crea `game-app.mjs.map`: en las herramientas del navegador, los errores y los puntos de
+  parada aparecen en el archivo y la línea reales de `game/`.
+- `npm run check` junta el juego y lo pasa por ESLint: detecta nombres sin definir o declarados dos veces en
+  archivos distintos (el error típico de este sistema).
 
 Este reparto es fiel al original: al juntarlos sale exactamente el mismo programa que la copia de seguridad
 (`v0-respaldo`), solo que formateado con Prettier.
@@ -38,7 +42,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Colores de la paleta | `game/mundo/paleta.js` |
 | Forma de la isla, río, islitas, posiciones de capilla/dado/árboles | `game/mundo/geografia.js` |
 | Cómo se construye cada parte del mundo | `game/mundo/construir/NN-*.part.js` |
-| Lo que se anima cada fotograma (agua, viento, luces, pose del personaje…) | `game/mundo/actualizar-mundo.js` |
+| Decoración de cada islita | `game/mundo/construir/islitas/<tema>.part.js` |
+| Lo que se anima cada fotograma (agua, viento, luces, pose del personaje…) | `game/mundo/actualizar/NN-*.part.js` |
 | Cielo, tinte de noche, luces de farolillos y hogueras | `game/mundo/cielo.js` |
 | Ciclo de día y clima | `game/mundo/dia-y-clima.js` |
 | Personajes (datos), paletas del parapente | `game/personajes/` |
@@ -53,6 +58,24 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Grimorio y zonas de interacción (F) | `game/ui/grimorio.js` (iconos: `ui/iconos-voxel.js`) |
 | Menús de ajustes, admin y música | `game/ui/menus.js`, `game/ui/ajustes-graficos.js` |
 | Arranque, estado global, bucle principal | `game/nucleo/` |
+
+## Recetas
+
+**Añadir una islita nueva** (por ejemplo, `volcan`):
+1. `game/mundo/geografia.js`: una entrada en `ISLETS` (`[x, z, radio, altura, 'volcan']`), su nombre en `ISLE_NAME` y su descripción en `ISLE_DESC`.
+2. `game/mundo/construir/01-terreno-e-islitas.part.js`: el color del suelo en `TH`, y una línea `//@include islitas/volcan.part.js`.
+3. `game/mundo/construir/islitas/volcan.part.js`: `if (th === 'volcan') { … }` con su decoración.
+4. `game/mundo/construir/10-base-de-las-islas.part.js`: su borde en `THEME_EDGE` (lo que cuelga por los lados).
+5. Si lleva animales: `game/mundo/construir/08-fauna-modelos.part.js` (dónde y cuáles).
+La hoguera, el teletransporte de admin y el nombre en el mapa salen solos de `ISLETS`.
+
+**Añadir una habilidad**: su ficha en `game/combate/catalogo-habilidades.js` (`ABIL`), su icono en
+`game/ui/iconos-voxel.js` (`VOX`), lo que pasa al lanzarla en `game/combate/lanzar-habilidades.js` y, si dura en el
+tiempo, lo que hace cada fotograma en `game/combate/efectos-de-habilidades.js`.
+
+**Añadir un personaje**: su modelo en `game/mundo/construir/16-otros-personajes.part.js` (sufijo `@N`), su ficha en
+`CHARS` (`game/personajes/personajes.js`), su retrato en `game/ui/iconos-voxel.js`, su paleta de parapente en
+`game/personajes/parapente-formas.js` y sus sonidos en `game/audio/sonido.js`.
 
 ## Siguiente paso posible
 

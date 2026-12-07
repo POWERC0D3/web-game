@@ -1,4 +1,4 @@
-# Isla flotante
+# Isla flotante · v0.1
 
 Juego de navegador en pixel art 3D hecho con *splats* gaussianos sobre el motor Ink Studio.
 Vista cenital tipo Zelda, islas flotantes, habilidades, personajes y parapente.
@@ -14,6 +14,8 @@ python3 -m http.server 8000   # y abre http://localhost:8000/
 
 (o `npm run build` y `npm run serve`). Los módulos no cargan desde `file://`, hace falta servirlo.
 
+Antes de subir cambios: `npm run check` (build + ESLint + Prettier) y `npm test` (prueba de humo).
+
 ## Organización
 
 | Carpeta | Qué hay |
@@ -23,7 +25,7 @@ python3 -m http.server 8000   # y abre http://localhost:8000/
 | `engine/` | La parte del motor Ink Studio que usamos (MIT) y el parche con nuestros cambios |
 | `scripts/` | `build.mjs` genera `game-app.mjs` |
 | `tests/` | Prueba de humo con capturas (`npm test`) |
-| `docs/` | Estructura, flujo de trabajo (ramas y worktrees) y rendimiento |
+| `docs/` | Estructura y recetas, flujo de trabajo (ramas y worktrees), arte y sonido, rendimiento |
 
 Detalles en [docs/estructura.md](docs/estructura.md) y [docs/flujo-de-trabajo.md](docs/flujo-de-trabajo.md).
 La copia tal cual, antes de reorganizar, está en la etiqueta `v0-respaldo`.

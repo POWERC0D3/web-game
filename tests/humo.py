@@ -53,6 +53,16 @@ async def main():
         async def ir(x, z, y=1.5):
             await ev(f"(()=>{{const h=__game.hero;h.x={x};h.z={z};h.y={y};h.vx=h.vz=h.vy=0}})()")
 
+        # parapente: en el aire, manteniendo Espacio (lo primero, antes de que las habilidades cambien el estado)
+        await ir(0.4, 2.2, 5.0); await pg.wait_for_timeout(200)
+        await pg.keyboard.down('Space')
+        try:  # en un navegador sin gráfica va a pocos fotogramas por segundo: se espera a que ocurra
+            await pg.wait_for_function('() => __game.hero.gliding', timeout=30000); planea = True
+        except Exception:
+            planea = False
+        await pg.keyboard.up('Space')
+        ok(planea, 'el parapente se abre al mantener Espacio en el aire')
+        await pg.wait_for_timeout(1500)
         # habilidades: todas las del catálogo, por hueco
         n = await ev("""(()=>{const g=__game; let n=0;
           for (const [id, a] of Object.entries(g.ABIL)) { n++;
@@ -97,14 +107,6 @@ async def main():
             await pg.mouse.wheel(0, -400); await pg.wait_for_timeout(120)
         await pg.wait_for_timeout(800)
         ok(en_mapa and not await ev("__game.MAP.on"), 'el mapa se abre al alejar del todo y se cierra al acercar')
-        # parapente: en el aire, manteniendo Espacio
-        await ev('__game.ST.v = __game.ST.max')  # las habilidades de antes gastan la estamina
-        await ir(0.4, 2.2, 5.0); await pg.wait_for_timeout(200)
-        await pg.keyboard.down('Space'); await pg.wait_for_timeout(2500)
-        planea = await ev("__game.hero.gliding || (__game.hero.glideK || 0) > 0.1")
-        await pg.keyboard.up('Space')
-        ok(planea, 'el parapente se abre al mantener Espacio en el aire')
-        await pg.wait_for_timeout(1500)
         # capturas
         for nombre, x, z, giro, zoom, hora in SITIOS:
             await ev(f"""(()=>{{const g=__game,h=g.hero;h.x={x};h.z={z};h.y=1.5;h.vx=h.vz=h.vy=0;g.cam.tx=h.x;g.cam.tz=h.z;

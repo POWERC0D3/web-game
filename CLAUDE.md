@@ -1,0 +1,13 @@
+# Isla flotante — notas para trabajar en este repositorio
+
+- El usuario escribe en español (a veces por dictado); responde en español y de forma breve.
+- El juego se edita en `game/` y se junta con `npm run build` en `game-app.mjs` (generado: no editarlo, no subirlo).
+- Todo `game/` comparte un mismo ámbito; el orden está en `game/main.js`. Los `*.part.js` son trozos de dentro de
+  `buildWorld()` o `updateWorld()` y no se ejecutan solos. Ver `docs/estructura.md` (incluye recetas para añadir
+  islitas, habilidades y personajes).
+- Antes de dar algo por terminado: `npm run check` (build + ESLint + Prettier) y `python3 tests/humo.py`
+  (prueba de humo con capturas en `tests/capturas/`).
+- `engine/` es el motor Ink Studio (MIT). Solo se toca si hace falta; cualquier cambio se añade también a
+  `engine/cambios-nuestros.patch`.
+- La demo pública es un artifact de claude.ai: se publica la raíz (`index.html`, `game-app.mjs`, `styles/`, `engine/`).
+- Ramas: `main` es la versión buena; las variaciones van en ramas propias (ver `docs/flujo-de-trabajo.md`).
