@@ -50,22 +50,41 @@ function updateWorld(t, dt, sp) {
     wdz = 0.38,
     WS = 0.7 + WX.wind;
   //@include actualizar/01-chispas-al-aparecer.part.js
+  perfMark('m:chispas');
   //@include actualizar/02-viento.part.js
+  perfMark('m:viento');
   //@include actualizar/03-agua.part.js
+  perfMark('m:agua');
   //@include actualizar/04-cascada.part.js
+  perfMark('m:cascada');
   //@include actualizar/05-sombra.part.js
+  perfMark('m:sombra');
   //@include actualizar/06-brillo-del-farolillo.part.js
+  perfMark('m:farolillo');
   //@include actualizar/07-anillos-de-gotas.part.js
+  perfMark('m:gotas');
   //@include actualizar/08-ataques-y-wall-jump.part.js
+  perfMark('m:ataques');
   //@include actualizar/09-hogueras.part.js
+  perfMark('m:hogueras');
   //@include actualizar/10-huellas.part.js
+  perfMark('m:huellas');
   //@include actualizar/11-niebla.part.js
+  perfMark('m:niebla');
   //@include actualizar/12-lluvia.part.js
+  perfMark('m:lluvia');
   //@include actualizar/13-nubes.part.js
+  perfMark('m:nubes');
   //@include actualizar/14-motas-y-luciernagas.part.js
+  perfMark('m:motas');
   //@include actualizar/15-isla-teseracto.part.js
+  perfMark('m:teseracto');
   //@include actualizar/16-personaje.part.js
+  perfMark('m:personaje');
   //@include actualizar/17-estela-del-dash.part.js
+  perfMark('m:estela');
   //@include actualizar/18-sol-luna.part.js
+  perfMark('m:sol y luna');
   //@include actualizar/19-luces.part.js
+  perfMark('m:luces');
 }

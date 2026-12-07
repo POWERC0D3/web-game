@@ -1,6 +1,8 @@
 // Se revisa el juego ya juntado (game-app.mjs): como todo comparte el mismo ámbito, así se detectan
 // nombres sin definir o repetidos entre archivos distintos de game/.
 const navegador = [
+  'PerformanceObserver',
+  'screen',
   'window',
   'document',
   'navigator',

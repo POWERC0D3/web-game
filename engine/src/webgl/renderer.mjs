@@ -281,8 +281,12 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         data: source.data, layout: frame.instances, view: camera.view, time: sceneTime, tolerance, depthAt: i => depths[i],
         transparentAt: i => transparencyAPI.isTransparent(data, i, data[i * 16 + 3], opticalSplats?.[i * 12 + 3], backRows)
       }) : undefined;
+      const sortT0 = performance.now();
       const order = sort(world, camera.view, time, visible, plan?.rows, stabilize, rainClocks, rainWind,
         camera.ortho ? undefined : camera.eye, rasterRows);
+      // isla: tiempo de la ordenación para el panel de rendimiento del juego (globalThis.__inkPerf, si existe)
+      const inkPerf = globalThis.__inkPerf;
+      if (inkPerf) { inkPerf.sortMs += performance.now() - sortT0; inkPerf.sorts++; inkPerf.sorted = order.length; }
       pipeline.setOrder(submitted(order,!!plan), !!plan);
       sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
         clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;

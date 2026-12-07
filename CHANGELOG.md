@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.1.7 — 7 de diciembre de 2026
+
+- Admin → Sistema → **Rendimiento**:
+  - **Perfil**: FPS, el peor 1 %, la CPU por partes (cada trozo del mundo, la ordenación de splats, el render…), la GPU,
+    los dibujos, los MB subidos a la GPU por fotograma, la memoria y qué limita los FPS.
+  - **Prueba automática**: ~50 s quitando un efecto cada vez, con un informe para copiar.
+- `docs/rendimiento.md`: qué roba FPS, por qué el juego no usa todo el PC y las optimizaciones propuestas.
+
 ## 0.1.6 — 7 de diciembre de 2026
 
 - Fuera unos 71.000 splats que no se veían desde ningún ángulo (de 762.327 a 691.191, un 9 % menos): la panza de la bola

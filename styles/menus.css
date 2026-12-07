@@ -29,3 +29,4 @@
 #zonep kbd{font-family:var(--pf);color:#2a1406;background:linear-gradient(#f4dfb0,#d9b77c);padding:1px 8px;margin-right:8px;box-shadow:inset -2px -2px 0 #a8834a,inset 2px 2px 0 #fff3d0,0 0 0 2px #3a1a08,0 3px 0 #3a1a08}
 @keyframes zbob{50%{transform:translate(-50%,-4px)}}
 #glowl{position:fixed;inset:0;mix-blend-mode:screen;pointer-events:none;z-index:2}
+.benchout{margin:6px 0 2px;padding:8px 10px;max-height:240px;overflow:auto;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#d9d2ff;background:rgba(10,8,22,.75);border:1px solid rgba(170,150,255,.25);border-radius:8px;white-space:pre}

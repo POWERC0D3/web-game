@@ -1,47 +1,73 @@
-# Rendimiento de la isla: qué consume y qué hacer
+# Rendimiento: qué roba FPS y cómo recuperarlos
 
-6 de diciembre de 2026 · Power
+Medido el 7 de diciembre de 2026 (versión 0.1.7). Estas medidas son de la máquina de desarrollo en la nube: un núcleo
+Xeon a 2,1 GHz y GPU por software. Por eso **los tiempos de CPU son reales** (y algo pesimistas: un procesador de
+escritorio actual va ~2–2,5× más rápido), pero **los de GPU no valen**. Los de GPU se miden con la prueba automática en
+el PC de cada uno.
 
-> Copia de la auditoría hecha en Claude Docs. Es una foto de ese día: parte de lo que dice ya se cambió después (por ejemplo, la roca de debajo de la isla ahora son losas con muy pocos splats).
+## Cómo medir
 
-Auditoría sin cambios en el juego. Datos medidos sobre la versión publicada: 316.825 splats en total.
+Admin → Sistema → **Rendimiento**:
 
-## De dónde salen los splats
+- **Perfil**: arriba a la izquierda, cada medio segundo:
+  - FPS y ms por fotograma, con el peor 1 %;
+  - CPU por partes: cada trozo de `updateWorld`, el jugador, la escena del motor, la ordenación de splats y el envío del
+    render;
+  - GPU del render entero (con `EXT_disjoint_timer_query_webgl2`, si el navegador lo da);
+  - llamadas de dibujo, subidas a la GPU (MB por fotograma), memoria de JS, limpiezas de memoria y tareas largas;
+  - **qué limita**: la CPU, la GPU o la pantalla (vsync).
+- **Prueba automática**: ~50 s con la escena fija (mediodía, plaza de inicio). Repite la medida quitando un efecto cada
+  vez y luego deja una tabla y **Copiar informe**, un JSON con el equipo, el navegador y todas las fases.
 
-| Parte | Splats | % |
-| --- | --- | --- |
-| Roca de debajo de la isla (casi nunca se ve) | 77.600 | 25 % |
-| Suelo bajo la hierba, caminos y suelos | 87.300 | 28 % |
-| Pinos | 52.500 | 17 % |
-| Capilla, pedestal y troncos (resto de estructuras) | 36.400 | 11 % |
-| Briznas de hierba | 32.100 | 10 % |
-| Disco del agujero negro | 12.800 | 4 % |
-| Agua y charcos | 6.100 | 2 % |
-| Lluvia, nubes, cascada, niebla y partículas | 12.000 | 4 % |
+Código: `game/ui/rendimiento.js`. Las marcas `perfMark('…')` están en `game/nucleo/bucle.js` y en
+`game/mundo/actualizar-mundo.js`. El motor suma el tiempo de ordenar en `globalThis.__inkPerf` (cambio en
+`engine/src/webgl/renderer.mjs`, anotado en `engine/cambios-nuestros.patch`). Con el perfil apagado no se mide nada.
 
-## Qué consume, ordenado por coste
+## Lo que más cuesta (CPU, por fotograma)
 
-| # | Qué | Coste | Importancia visual | Por qué cuesta | Alternativa | Calidad que se pierde |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Aparición/desaparición del mapa | Muy alto | Alta | Al andar se reenvían a la gráfica 160–250 de las 619 filas de datos (5–8 MB por fotograma), porque los splats de cada zona están desperdigados por la memoria. | Activar la versión de este efecto que ya trae el shader del motor (u\_reveal), o reordenar los splats por zona tras construir el mundo. | Ninguna. |
-| 2 | Roca de debajo de la isla | Alto | Baja | El 25 % de los splats se ordenan y se dibujan aunque la isla los tape casi siempre. | Resolución 2–3 veces más gruesa abajo, o facetarla con K.facets. | Muy baja: solo se ve en el borde o al caer. |
-| 3 | Suelo bajo la hierba | Alto | Media | Otro 28 % de los splats, la mitad cubiertos por las briznas. | Resolución más gruesa (de 0,085 a unos 0,12) donde hay hierba encima. | Baja. |
-| 4 | Luces dinámicas (K.light) | Alto a ratos | Alta | Sigue 223.000 splats y, al moverse el farolillo, recalcula todas las lámparas a la vez: picos de 4–14 ms. | Dejar fijas las lámparas fijas y cambiar la luz del farolillo por un brillo pintado bajo el personaje. | Baja: el farolillo deja de teñir la piedra. |
-| 5 | Ordenar los splats por profundidad | Medio | Imprescindible | 4,2 ms por cada ordenación con 317.000 splats; ahora se hace cada 3 fotogramas. | Bajar el número de splats (puntos 2, 3 y 6) o hacerlo en un proceso aparte. | Ninguna. |
-| 6 | Pinos | Medio | Alta | El 17 % de los splats, en pisos muy finos. | Resolución algo más gruesa o pisos facetados. | Baja. |
-| 7 | Disco del agujero negro | Medio | Baja (está lejos) | 12.800 splats girados en la CPU y reenviados cada 3 fotogramas. | Reducirlo a unos 4.000 splats o simplificarlo como pediste. | Muy baja. |
-| 8 | Lluvia | Bajo-medio | Alta | 900 splats movidos en la CPU en cada fotograma. | El motor tiene lluvia que cae en la propia gráfica (tipo 2). | Ninguna. |
-| 9 | Animación del agua | Bajo | Alta | 6.100 colores recalculados cada 2 fotogramas, con todas las ondas. | Dejarla así. | — |
-| 10 | Filtro pixel art (paleta, tramado, bordes) | Bajo, fijo | Imprescindible | Se aplica a cada píxel de 480×300. | Bajar a 240–300 píxeles solo en el móvil. | Baja en el móvil. |
+| Qué | Coste aquí | Notas |
+|---|---|---|
+| **Ordenar los splats** (y recortar los que no se ven) | **57 ms cada 3 fotogramas** (~19 ms/fot. de media) | Se hace en el hilo principal sobre los 691.000 splats. 35 de esos ms son nuestro recorte por islas, escrito con iteradores dentro del bucle. Provoca un tirón cada 3 fotogramas |
+| **Viento en la hierba** | 3–4 ms | Mueve en la CPU la hierba a 6,5 u del personaje y sube 48 filas (3 MB) a la GPU cada fotograma |
+| **Sol y luna (y rigs)** | 1,3 ms | `rig.apply()` reescribe la luna (10.100 splats) para que mire a la cámara: 21 de las 77 filas que sube |
+| Agua | 1,2 ms | 9 filas |
+| Teseracto | 0,6 ms | 14 filas |
+| Resto de `updateWorld` | < 1 ms en total | |
+| Envío del render | ~1,5–3 ms | 3 llamadas de dibujo, 18 subidas |
+| **Subidas a la GPU** | **≈ 5,5 MB por fotograma** | ~176 filas de 512 splats (32 KB cada una). A 60 fps son ~330 MB/s |
 
-## Lo que ya no consume
+## Por qué no usa todo el PC
 
-| Qué | Por qué |
-| --- | --- |
-| Viento en hierba y pinos, hojas cayendo | Ya se calcula en la gráfica, sin reenviar datos. |
-| Lógica del personaje | Menos de 0,2 ms por fotograma. |
-| Nubes, niebla y cascada | Menos de 5.000 splats y actualizados a ritmo reducido. |
+1. **Todo el juego corre en un solo hilo.** JavaScript va en el hilo principal: la lógica, la ordenación de splats y la
+   preparación del render se suman ahí. El resto de núcleos y la GPU esperan a ese hilo.
+2. **La GPU tiene poco trabajo.** El juego dibuja a 622×350 y lo escala con píxeles grandes. Con 3 llamadas de dibujo y
+   unos 430.000 splats pequeños, una GPU dedicada va sobrada. Por eso la GPU no pasa de un uso bajo.
+3. **El navegador puede elegir la GPU integrada.** El contexto WebGL se crea con `powerPreference: "default"`, y en un
+   portátil con dos GPU eso suele ser la integrada. El informe dice cuál se está usando.
+4. **Vsync:** los FPS no pasan del refresco de la pantalla (60/144 Hz). El perfil lo detecta y lo dice.
+5. **Los tirones de la ordenación** suben el peor 1 % aunque la media parezca buena.
 
-## Nota sobre las medidas
+## Optimizaciones propuestas (por ganancia)
 
-Los tiempos de CPU y el recuento de filas se midieron aquí, en un entorno sin tarjeta gráfica. El coste real de la tarjeta gráfica solo se puede ver en tu dispositivo, con "Gráficos → Perfil de rendimiento".
+Ninguna cambia la imagen salvo donde se dice.
+
+1. **Recorte de la ordenación reescrito.** Ya preparado en la rama `optimizaciones`, con el orden y el recorte idénticos
+   al original (comprobado con 4 cámaras). Ahorro medido: 57 → 32 ms por ordenación (−43 %).
+   - Primero, sin iteradores ni desestructuración en el bucle: 57 → 37 ms.
+   - Después, guardando a qué isla pertenece cada splat fijo: 37 → 32 ms.
+2. **Ordenar en un Web Worker** (otro núcleo). Quita del hilo principal los ~30 ms y, con ellos, el tirón cada 3
+   fotogramas. Usa el orden del fotograma anterior, que ya es lo que pasa hoy 2 de cada 3 fotogramas. Trabajo medio:
+   pasar posiciones al worker y recibir el orden.
+3. **Viento de la hierba en el shader** en vez de en la CPU. El motor ya tiene viento de follaje. Ahorra 3–4 ms y 3 MB
+   por fotograma. Hay que igualar el aspecto del vaivén y del apartarse al pasar; lo compruebo con capturas antes de
+   proponerlo como hecho.
+4. **Luna:** reorientarla solo cuando cambie más de ~0,5°, en vez de cada fotograma. Es invisible y ahorra 1,3 MB por
+   fotograma y parte de 1,3 ms.
+5. **Pedir la GPU dedicada** (`powerPreference: "high-performance"`). Una línea, sin cambio visual. Solo se nota en
+   portátiles con dos GPU.
+6. **Subir solo lo que cambia** dentro de cada fila, o agrupar mejor los splats animados en filas propias, para que
+   mover 20 splats no suba 512.
+7. Menores: crear menos objetos por fotograma (4 limpiezas de memoria/s) y agua o teseracto en el shader.
+
+Con 1 + 2 + 3 + 4, el hilo principal pasaría de ~28 ms a ~5 ms de media por fotograma en esta máquina, y desaparece el
+tirón periódico. En un PC actual eso debería dejar el juego limitado por la pantalla (vsync), no por la CPU.

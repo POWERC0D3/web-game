@@ -59,7 +59,17 @@ export function build({ quiet = false } = {}) {
     sourceRoot: './',
     mappings: mappings.join(';')
   };
-  writeFileSync(OUT, [HEADER, ...lines.map(l => l.text), '//# sourceMappingURL=game-app.mjs.map', ''].join('\n'));
+  const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+  // la primera línea lleva también la versión del juego (VERSION_JUEGO), así el mapa de fuentes no se mueve
+  writeFileSync(
+    OUT,
+    [
+      `const VERSION_JUEGO = '${version}'; ${HEADER}`,
+      ...lines.map(l => l.text),
+      '//# sourceMappingURL=game-app.mjs.map',
+      ''
+    ].join('\n')
+  );
   writeFileSync(OUT + '.map', JSON.stringify(map));
   if (!quiet) console.log(`game-app.mjs generado (${lines.length} líneas de ${sources.length} archivos)`);
   return lines;
