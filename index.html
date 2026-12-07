@@ -73,7 +73,7 @@
 </div></div>
 <div id="admin" class="mpanel"><div class="mbox">
 <div class="mhead"><b>Admin</b><span class="asub">herramientas para probar el juego</span><button id="aClose">Cerrar · P</button></div>
-<nav class="mtabs" data-tabs="admin"><button data-tab="world" aria-pressed="true">Mundo</button><button data-tab="tp">Viajar</button><button data-tab="pl">Jugador</button><button data-tab="sys">Sistema</button></nav>
+<nav class="mtabs" data-tabs="admin"><button data-tab="world" aria-pressed="true">Mundo</button><button data-tab="tp">Viajar</button><button data-tab="pl">Jugador</button><button data-tab="sys">Sistema</button><button data-tab="est">Estilo</button></nav>
 <section class="pane" data-pane="world">
 <div class="opt"><div class="ol"><b>Hora del día</b><i id="aTime">—</i></div><div class="sl"><input type="range" id="vDay" min="0" max="1000"><button class="tog" id="vStopDay">Parar</button></div></div>
 <div class="opt"><div class="ol"><b>Saltar a</b><i>Momentos del día</i></div><div class="seg"><button data-hr="0.12">Amanecer</button><button data-hr="0.3">Mediodía</button><button data-hr="0.53">Atardecer</button><button data-hr="0.8">Noche</button></div></div>
@@ -85,6 +85,7 @@
 <div class="opt"><div class="ol"><b>Trucos</b><i>Vuelo: Espacio sube, C baja</i></div><div class="chips"><button class="tog" id="mStam">Estamina infinita</button><button class="tog" id="aFly">Vuelo libre</button><button class="tog" id="aFast">Supervelocidad</button></div></div>
 <div class="opt"><div class="ol"><b>Acciones</b><i>Se aplican al momento</i></div><div class="chips"><button id="aSpawn">Volver al inicio</button><button id="aInv">Reiniciar grimorio</button></div></div>
 </section>
+<section class="pane" data-pane="est"><div id="estilo"></div></section>
 <section class="pane" data-pane="sys">
 <div class="opt"><div class="ol"><b>Rendimiento</b><i>Perfil: tiempos de CPU por partes, GPU, dibujos y qué limita los FPS (arriba a la izquierda). Prueba automática: ~55 s con la escena fija, quitando un efecto cada vez; luego copia el informe y pégamelo</i></div><div class="chips"><button class="tog" id="aProf">Perfil</button><button id="aBench">Prueba automática</button><button id="aBenchCopy" disabled>Copiar informe</button></div></div>
 <pre id="aBenchOut" class="benchout" style="display:none"></pre>

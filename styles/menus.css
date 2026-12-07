@@ -30,3 +30,4 @@
 @keyframes zbob{50%{transform:translate(-50%,-4px)}}
 #glowl{position:fixed;inset:0;mix-blend-mode:screen;pointer-events:none;z-index:2}
 .benchout{margin:6px 0 2px;padding:8px 10px;max-height:240px;overflow:auto;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#d9d2ff;background:rgba(10,8,22,.75);border:1px solid rgba(170,150,255,.25);border-radius:8px;white-space:pre}
+.esth{margin:14px 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#bcb3f0}.esth:first-child{margin-top:2px}.opt.off{opacity:.45}

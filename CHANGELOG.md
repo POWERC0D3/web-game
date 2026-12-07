@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.1.9 — 7 de diciembre de 2026
+
+Primer bloque del estilo visual nuevo, todo **opcional**: con la paleta en Original y los interruptores en viejo, el
+juego se ve exactamente como antes. Admin → **Estilo** (se guarda en el navegador):
+
+- **Paleta**: saturación del fondo (suelo, hierba, base de las islas), de los objetos y del personaje; brillo,
+  contraste, calidez y pastel. Paletas para probar de un clic: Original, Apagada, Pastel, Cálida, Fría, Cine y Alto
+  contraste.
+- **Shader de píxel** viejo/nuevo: separación por brillo (el fondo baja, los objetos suben) y realce del personaje.
+- **Iluminación** vieja/nueva: oscuridad de la noche (menos luz ambiente; luces y personaje se respetan).
+- **Ver capas**: pinta cada cosa según su clase (fondo, objeto, personaje, luz) para comprobar qué toca cada ajuste.
+- Código: `game/visual/estilo.js`; en el motor, `islaColorV` (splats) e `islaEstilo` (imagen), en `shaders.mjs`.
+
 ## 0.1.8 — 7 de diciembre de 2026
 
 Reparto de la carga entre todos los núcleos y la gráfica (guía: dosier "repartir la carga entre núcleos y gráfica").

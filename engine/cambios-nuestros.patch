@@ -65,16 +65,18 @@
        pipeline.setOrder(submitted(order,!!plan), !!plan);
        sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
          clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;
-@@ -1633,7 +1666,7 @@
+@@ -1633,7 +1666,9 @@
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
 -        u_proj: camera.projection, u_time: time, u_scale: scale, u_ortho: +camera.ortho,
-+        u_proj: camera.projection, u_time: time, u_actor: frame.actor || [0, 0, 0, 0], u_grass: frame.grass || [0, 0, 0, 0], u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
++        u_proj: camera.projection, u_time: time, u_actor: frame.actor || [0, 0, 0, 0], u_grass: frame.grass || [0, 0, 0, 0],
++        u_sty0: frame.style?.s0 || [0, 1, 1, 1], u_sty1: frame.style?.s1 || [1, 1, 0, 1], u_sty2: frame.style?.s2 || [0, 0, 0, 0],
++        u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16), u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
          u_motionCadence: hasCadence, u_rainWind:rainWind,
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
-@@ -1662,7 +1695,7 @@
+@@ -1662,7 +1697,7 @@
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
        const captureSplatCoverage = world.gaussianHarmonics && frame[gaussianCoverageFrame];
@@ -83,6 +85,16 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
+@@ -1966,6 +2001,9 @@
+           u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
+         u_idxTex: 9,
+         ...(protectResolve && { u_detailFlags: detailResolveUnit }),
++        // isla: estilo ajustable (shaders.mjs, islaEstilo); sin frame.style no hace nada
++        u_sty0: frame.style?.s0 || [0, 1, 1, 1], u_sty1: frame.style?.s1 || [1, 1, 0, 1], u_sty2: frame.style?.s2 || [0, 0, 0, 0],
++        u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16),
+         u_sprLayer: 13, u_markA: +(cleaning || !!clusters), u_pal: pal, u_n: palCount, u_luma: 0,
+         u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1),
+         u_line: rgb(world.pal[lineIndex] ?? 0),
 --- a/src/webgl/shaders.mjs
 +++ b/src/webgl/shaders.mjs
 @@ -85,7 +85,7 @@
@@ -90,7 +102,7 @@
  flat out vec3 v_scatterTint, v_reflectTint;
  flat out float v_opticalFog;` : ''}
 -uniform vec4 u_actor; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
-+uniform vec4 u_islets[8], u_main; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
++uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4]; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
  uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
  uniform vec4 u_sh[16]; uniform int u_shn;
  uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -161,15 +173,52 @@
    float A = c2[0][0] + variance, B = c2[0][1], C = c2[1][1] + variance;
    ${stableDetail ? `
    v_detailTexture = 1.0;
-@@ -565,7 +611,7 @@
+@@ -565,7 +611,19 @@
    v_pixelFog = fogk;` : ''}
    ${facingColors ? `facingVertex(color == colorF ? record : -1, FM, u_view,
      alpha >= 1.0 && v_depth >= 0.0, fogk);` : ''}
 -  v_color = vec4(min(color, 1.0), alpha);
++  // isla: estilo por clase de splat (admin → Estilo): 0 fondo (campo 12 = -71), 1 objeto, 2 personaje (u_styHero), 3 luz
++  if (u_sty0.x > 0.5) {
++    float fi = float(a_index), cls = (flags & 2) != 0 ? 3.0 : t3.x == -71.0 ? 0.0 : 1.0;
++    for (int k = 0; k < 4; k++) { vec4 r = u_styHero[k]; if ((fi >= r.x && fi < r.y) || (fi >= r.z && fi < r.w)) cls = 2.0; }
++    float l = dot(color, vec3(0.299, 0.587, 0.114));
++    if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
++    else {
++      color = max(mix(vec3(l), color, cls < 0.5 ? u_sty0.y : cls > 1.5 && cls < 2.5 ? u_sty0.w : u_sty0.z), 0.0);   // saturación por clase
++      color *= cls < 0.5 ? 1.0 - u_sty2.x : 1.0 + u_sty2.y;   // separación por brillo
++      if (cls > 1.5 && cls < 2.5) color *= u_sty1.w;   // realce del personaje
++      if (u_sty2.z > 0.0 && cls < 2.5) color *= mix(1.0 - u_sty2.z * (cls > 1.5 ? 0.45 : 1.0), 1.0, smoothstep(0.55, 0.95, l));   // noche: menos luz ambiente
++    } }
 +  v_color = vec4(min(color, 1.0), alpha * dofK);
    v_gl = (flags & 16) != 0 ? 1.0 : 0.0;   // glass
    ${textMask}
  
+@@ -1647,12 +1705,23 @@
+   return plainAt(p);
+ }
+ float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }
++// isla: estilo ajustable desde el juego, la parte de toda la imagen (brillo, contraste, calidez, pastel). La parte de cada
++// cosa (fondo, objetos, personaje, luces) va en los splats: islaColorV. Con u_sty0.x = 0 no hace nada
++uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3;
++vec3 islaEstilo(vec3 c, ivec2 p) {
++  if (u_sty0.x < 0.5 || u_sty3.w > 0.5) return c;
++  c = (c - 0.5) * u_sty1.y + 0.5;
++  c *= u_sty1.x;
++  c *= vec3(1.0 + u_sty1.z * 0.09, 1.0 + u_sty1.z * 0.015, 1.0 - u_sty1.z * 0.09);
++  c = mix(c, u_sty3.rgb, u_sty2.w * (1.0 - dot(clamp(c, 0.0, 1.0), vec3(0.333))));
++  return clamp(c, 0.0, 1.0);
++}
+ void main(){
+   ivec2 p = ivec2(gl_FragCoord.xy);
+   if (u_bars > 0.0 && abs(gl_FragCoord.y / float(textureSize(${coloredResolve ? 'u_crispScene' : 'u_scene'}, 0).y) - 0.5) > 0.5 - u_bars) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }   /* letterbox bars, when a diorama asks for them */
+ ${water ? '  p = waterPixel(p);' : ''}
+   if (u_bypass > 0.5) { o = vec4(texelFetch(u_scene, p, 0).rgb, 1.0); return; }
+-  vec3 c0 = lookAt(p);
++  vec3 c0 = islaEstilo(lookAt(p), p);
+   o = vec4(c0, (g_spr${paletteConstraints ? ' || g_constrained' : ''}) && u_markA > 0.5 ? 0.5 : 1.0);
+ }`;
+   const CLEAN_FS = `#version 300 es
 --- a/src/webgl/view.mjs
 +++ b/src/webgl/view.mjs
 @@ -169,6 +169,48 @@
