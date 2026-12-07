@@ -1,0 +1,30 @@
+import asyncio
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
+        pg = await b.new_page(viewport={'width':960,'height':600})
+        errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
+        await pg.goto('file:///home/claude/demo/index.html')
+        await pg.wait_for_timeout(8000)
+        p0 = await pg.evaluate("[__demo.st.x,__demo.st.z]")
+        await pg.focus('#c')
+        await pg.keyboard.down('d'); await pg.wait_for_timeout(1500); await pg.keyboard.up('d')
+        await pg.keyboard.down('w'); await pg.wait_for_timeout(1000); await pg.keyboard.up('w')
+        await pg.keyboard.press('e'); await pg.wait_for_timeout(1500)
+        p1 = await pg.evaluate("[__demo.st.x,__demo.st.z]")
+        print('moved', p0, '->', p1)
+        await pg.screenshot(path='/home/claude/tools/m1.png')
+        await pg.click('#bP'); await pg.wait_for_timeout(800)
+        await pg.screenshot(path='/home/claude/tools/m2.png')
+        print('errors', errs)
+        m = await b.new_page(viewport={'width':390,'height':844}, device_scale_factor=3, is_mobile=True, has_touch=True)
+        await m.route('**/fonts.googleapis.com/**', lambda r: r.abort())
+        await m.goto('file:///home/claude/demo/index.html')
+        await m.wait_for_timeout(9000)
+        await m.screenshot(path='/home/claude/tools/m3.png')
+        print(await m.evaluate("document.getElementById('stats').textContent"))
+        await b.close()
+asyncio.run(main())
