@@ -49,12 +49,13 @@ let last = performance.now(),
   fc = 0,
   fts = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const rawDt = (now - last) / 1000, // el de verdad, para medir; el juego usa dt, con tope
+    dt = Math.min(0.05, rawDt);
   last = now;
   const t = (now - t0) / 1000;
+  perfStart();
   cam.yawT += rotHeld * 1.8 * dt;
   G.now = t;
-  const p0 = performance.now();
   const sp = stepHero(dt, t);
   const look = 0.35;
   cam.tx = lerp(cam.tx, hero.x + hero.vx * look, 1 - Math.exp(-4 * dt));
@@ -102,15 +103,17 @@ function frame(now) {
       phintEl.style.display = show ? 'block' : 'none';
     }
   }
-  const p1 = performance.now();
+  perfMark('jugador');
   stepWeather(dt);
+  perfMark('m:clima');
   updateWorld(t, dt, sp);
   updateIslandLoad(dt, !G.islInit);
+  perfMark('carga');
   G.islInit = true;
   applySky(t);
-  const p2 = performance.now();
+  perfMark('cielo');
   G.stage.update(dt, t);
-  const p3 = performance.now();
+  perfMark('escena');
   {
     const R = GFX.radius >= 99 || MAP.e > 0.02 ? 0 : GFX.radius + 0.4,
       ty = 0.37;
@@ -171,6 +174,8 @@ function frame(now) {
   // el motor guarda la profundidad en un margen de ±radius alrededor del objetivo de la cámara: más allá todo cuenta
   // como cielo y no lleva contorno. Este ajuste lo amplía (en el mapa, lo bastante para verlo todo)
   G.world.radius = Math.max(GFX.outline, lerp(0, 90, MAP.e));
+  perfMark('prep');
+  const gq = perfGpuBegin();
   renderer.render(G.world, {
     raw: ADM.nopix,
     width: AW,
@@ -201,7 +206,8 @@ function frame(now) {
     isle2: [G.die0, G.moon0, G.dyn0, G.star0],
     actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y]
   });
-  const p4 = performance.now();
+  perfGpuEnd(gq);
+  perfMark('render');
   // fotograma de impacto del púrpura: blanco, blanco y negro, negativo y vuelta al color
   {
     const ft = (now - HOL.flashT) / 1000,
@@ -310,13 +316,6 @@ function frame(now) {
       heroCv.style.display = 'none';
     }
   }
-  const PF = G.pf || (G.pf = { a: 0, b: 0, c: 0, d: 0, r: 0, n: 0 });
-  PF.a += p1 - p0;
-  PF.b += p2 - p1;
-  PF.c += p3 - p2;
-  PF.d += p4 - p3;
-  PF.r += changed.length;
-  PF.n++;
   Snd.update(t, hero, sp);
   {
     const p = project([hero.x, hero.y + 0.85, hero.z]);
@@ -332,16 +331,13 @@ function frame(now) {
   fc++;
   fts += Math.min(1, (now - (G.lastNow ?? now)) / 1000);
   G.lastNow = now;
+  perfMark('despues');
+  perfEnd(rawDt);
   if (fts > 0.5) {
-    const n = PF.n || 1,
-      ms = v => (v / n).toFixed(1);
-    statsEl.textContent =
-      `${Math.round(fc / fts)} fps · ${(G.world.drawn ?? G.world.count).toLocaleString('es-ES')} splats en pantalla` +
-      (GFX.prof ? ` · ${AW}×${AH} · ${G.world.count.toLocaleString('es-ES')} splats` : '') +
-      (GFX.prof
-        ? `\nCPU ms/fotograma → lógica ${ms(PF.a)} · mundo ${ms(PF.b)} · luces ${ms(PF.c)} · render ${ms(PF.d)} · filas ${Math.round(PF.r / n)}×512`
-        : '');
-    G.pf = null;
+    statsEl.classList.toggle('perf', PERF.on);
+    if (PERF.on) statsEl.textContent = perfText();
+    else
+      statsEl.textContent = `${Math.round(fc / fts)} fps · ${(G.world.drawn ?? G.world.count).toLocaleString('es-ES')} splats en pantalla`;
     fc = 0;
     fts = 0;
   }
@@ -387,6 +383,10 @@ globalThis.__game = {
   CHARS,
   MAP,
   zoneAt,
+  updateWorld,
+  PERF,
+  perfSet,
+  perfSummary,
   get menuOpen() {
     return menuOpen;
   },

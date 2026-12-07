@@ -9,7 +9,20 @@
        if (canReuse && !isNew && (frame.changedRows?.length === 0 || plan && !world.count && !frame.changedRows) &&
            !frame.resetTransparency && !seeking && sorted?.tolerance === tolerance && sameValues(sorted.clock,clock) &&
            (!tolerance || sorted.histories === histories) &&
-@@ -1633,7 +1635,7 @@
+@@ -279,8 +281,12 @@
+         data: source.data, layout: frame.instances, view: camera.view, time: sceneTime, tolerance, depthAt: i => depths[i],
+         transparentAt: i => transparencyAPI.isTransparent(data, i, data[i * 16 + 3], opticalSplats?.[i * 12 + 3], backRows)
+       }) : undefined;
++      const sortT0 = performance.now();
+       const order = sort(world, camera.view, time, visible, plan?.rows, stabilize, rainClocks, rainWind,
+         camera.ortho ? undefined : camera.eye, rasterRows);
++      // isla: tiempo de la ordenación para el panel de rendimiento del juego (globalThis.__inkPerf, si existe)
++      const inkPerf = globalThis.__inkPerf;
++      if (inkPerf) { inkPerf.sortMs += performance.now() - sortT0; inkPerf.sorts++; inkPerf.sorted = order.length; }
+       pipeline.setOrder(submitted(order,!!plan), !!plan);
+       sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
+         clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;
+@@ -1633,7 +1639,7 @@
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
@@ -18,7 +31,7 @@
          u_motionCadence: hasCadence, u_rainWind:rainWind,
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
-@@ -1662,7 +1664,7 @@
+@@ -1662,7 +1668,7 @@
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
        const captureSplatCoverage = world.gaussianHarmonics && frame[gaussianCoverageFrame];

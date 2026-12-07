@@ -34,5 +34,6 @@
 //@include ui/menus.js
 //@include ui/ajustes-graficos.js
 //@include ui/hitboxes.js
+//@include ui/rendimiento.js
 //@include mundo/carga-de-islas.js
 //@include nucleo/bucle.js

@@ -271,7 +271,32 @@ document.getElementById('aHit').onclick = () => {
 };
 document.getElementById('aProf').onclick = () => {
   GFX.prof = !GFX.prof;
+  if (!PERF.bench) perfSet(GFX.prof);
   refreshMenu();
+};
+// prueba automática de rendimiento: ~55 s con la escena fija; al acabar, la tabla en el panel y el informe para copiar
+const benchOut = document.getElementById('aBenchOut');
+document.getElementById('aBench').onclick = () => {
+  if (PERF.bench) return;
+  benchOut.style.display = 'block';
+  benchOut.textContent =
+    'Midiendo… (unos ' + Math.round(BENCH_PHASES.length * (BENCH_WARM + BENCH_MEASURE)) + ' s, no toques nada)';
+  closeMenu();
+  benchStart(R => {
+    if (!GFX.prof) perfSet(false);
+    benchOut.textContent = benchTable(R);
+    document.getElementById('aBenchCopy').disabled = false;
+  });
+};
+document.getElementById('aBenchCopy').onclick = async () => {
+  if (!PERF.report) return;
+  const txt = JSON.stringify(PERF.report, null, 1);
+  try {
+    await navigator.clipboard.writeText(txt);
+    document.getElementById('aBenchCopy').textContent = 'Copiado ✓';
+  } catch (e) {
+    benchOut.textContent = txt; // sin portapapeles: el informe a la vista para copiarlo a mano
+  }
 };
 // pestañas de los paneles
 document.querySelectorAll('.mtabs').forEach(nav => {

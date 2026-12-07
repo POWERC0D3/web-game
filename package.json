@@ -1,6 +1,6 @@
 {
   "name": "isla-flotante",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "description": "Juego de navegador en pixel art 3D con splats gaussianos sobre el motor Ink Studio",
