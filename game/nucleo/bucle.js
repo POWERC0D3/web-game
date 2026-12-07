@@ -61,14 +61,18 @@ function frame(now) {
   cam.tz = lerp(cam.tz, hero.z + hero.vz * look, 1 - Math.exp(-4 * dt));
   cam.ty = lerp(cam.ty, hero.y + 0.35, 1 - Math.exp(-4 * dt));
   cam.yaw = lerp(cam.yaw, cam.yawT, 1 - Math.exp(-6 * dt));
-  cam.pitch = lerp(cam.pitch, hero.y < GY - 0.6 ? Math.min(cam.pitchT, 0.42) : cam.pitchT, 1 - Math.exp(-3 * dt));
+  cam.pitch = lerp(
+    cam.pitch,
+    hero.y < GY - 0.6 && !ADM.cam ? Math.min(cam.pitchT, 0.42) : cam.pitchT,
+    1 - Math.exp(-(ADM.cam ? 8 : 3) * dt)
+  );
   cam.dist = lerp(cam.dist, cam.distT * cam.zoom, 1 - Math.exp(-4 * dt));
   MAP.k = clamp(MAP.k + (MAP.on ? dt : -dt) / 0.9, 0, 1);
   MAP.e = smooth01(MAP.k);
   // primer plano: al acercar del todo la cámara baja, se centra en el personaje (sin adelantarse) y se acerca más
   {
     const e = MAP.e,
-      ck = smooth01((0.62 - cam.dist / cam.distT) / 0.3) * (1 - e),
+      ck = ADM.cam ? 0 : smooth01((0.62 - cam.dist / cam.distT) / 0.3) * (1 - e),
       cp = lerp(cam.pitch, 0.3, ck),
       ctx = lerp(cam.tx, hero.x, ck),
       cty = lerp(cam.ty, hero.y + 0.34, ck),

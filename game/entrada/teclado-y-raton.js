@@ -76,8 +76,8 @@ canvas.addEventListener('pointerdown', e => {
     if (MAP.on) return;
     if (document.pointerLockElement !== canvas) lockMouse();
     if (lockOk) return;
-    camDrag = { id: e.pointerId, x: e.clientX };
-  } else camDrag = { id: e.pointerId, x: e.clientX };
+    camDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  } else camDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', e => {
@@ -96,7 +96,9 @@ canvas.addEventListener('pointermove', e => {
     knob.style.top = 43 + dy + 'px';
   } else if (camDrag && e.pointerId === camDrag.id && document.pointerLockElement !== canvas) {
     cam.yawT -= (e.clientX - camDrag.x) * 0.007;
+    if (ADM.cam) inclinarCamara((e.clientY - camDrag.y) * 0.007);
     camDrag.x = e.clientX;
+    camDrag.y = e.clientY;
   }
 });
 const endPtr = e => {
@@ -118,7 +120,12 @@ addEventListener('mousemove', e => {
   if (document.pointerLockElement !== canvas || MAP.on) return;
   cam.yawT -= e.movementX * 0.0032;
   cam.yaw = cam.yawT;
+  if (ADM.cam) inclinarCamara(e.movementY * 0.0032);
 });
+// admin → cámara libre: de casi cenital a mirar desde debajo de las islas
+function inclinarCamara(d) {
+  cam.pitchT = clamp(cam.pitchT + d, -1.4, 1.5);
+}
 // volver a capturar el ratón sin clic (vale porque lo soltó el propio juego, no el usuario con Esc)
 function relock() {
   try {
@@ -194,6 +201,10 @@ canvas.addEventListener(
         MAP.hov = null;
         if (MAP.hadLock && !matchMedia('(pointer:coarse)').matches) relock();
       }
+      return;
+    }
+    if (ADM.cam) {
+      cam.zoom = clamp(cam.zoom * (e.deltaY > 0 ? 1.08 : 0.92), 0.12, 6);
       return;
     }
     if (e.deltaY > 0 && cam.zoom >= ZMAX - 1e-3) {

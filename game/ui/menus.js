@@ -257,6 +257,14 @@ document.getElementById('aPix').onclick = () => {
   size();
   refreshMenu();
 };
+document.getElementById('aCam').onclick = () => {
+  ADM.cam = !ADM.cam;
+  if (!ADM.cam) {
+    cam.pitchT = VIEWS[cam.view].pitch;
+    cam.zoom = clamp(cam.zoom, ZMIN, ZMAX);
+  }
+  refreshMenu();
+};
 document.getElementById('aHit').onclick = () => {
   ADM.hit = !ADM.hit;
   refreshMenu();
@@ -314,6 +322,7 @@ function refreshMenu() {
   document.getElementById('aProf').setAttribute('aria-pressed', !!GFX.prof);
   document.getElementById('aPix').setAttribute('aria-pressed', !ADM.nopix);
   document.getElementById('aHit').setAttribute('aria-pressed', !!ADM.hit);
+  document.getElementById('aCam').setAttribute('aria-pressed', !!ADM.cam);
   document.getElementById('mFull').setAttribute('aria-pressed', !!document.fullscreenElement);
   {
     const hr = ((WX.day - 0.3) * 24 + 12 + 48) % 24,
