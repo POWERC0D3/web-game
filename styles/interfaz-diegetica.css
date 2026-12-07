@@ -1,0 +1,72 @@
+/* ======================= interfaz diegética: objetos del mundo ======================= */
+:root{--pf:'Pixelify Sans',ui-monospace,Menlo,monospace;--ink:#2a1a12;--ink2:#5a3a22;--cream:#f4e6c8;--gold:#ffd98a;--brass:#c98a3a}
+.mpanel,#inv{background:radial-gradient(ellipse at 50% 45%,rgba(30,16,40,.55),rgba(3,2,8,.86))!important;backdrop-filter:blur(2px)}
+/* marcos: madera con esquinas de latón (ajustes, admin, música) y cuero (grimorio) */
+.mpanel .mbox,#inv .ibox{border:32px solid transparent!important;border-image:var(--fr-wood) 16 fill / 32px / 0 round!important;border-radius:0!important;box-shadow:0 18px 0 rgba(0,0,0,.35),0 30px 60px rgba(0,0,0,.55)!important;image-rendering:pixelated;padding:6px 10px!important;
+  background:var(--tx-parch) 0 0/128px 128px!important;color:var(--ink)!important;position:relative}
+#inv .ibox{border-image:var(--fr-leather) 16 fill / 32px / 0 round!important;background:var(--tx-parch) 0 0/128px 128px!important;width:min(820px,96vw)!important}
+#admin .mbox{border-image:var(--fr-dark) 16 fill / 32px / 0 round!important}
+/* cabeceras: un letrero de madera clavado arriba */
+.mpanel .mhead,#inv .ihead{position:relative;margin:-6px -10px 12px!important;padding:8px 12px!important;border:none!important;background:var(--tx-wood) 0 0/128px 64px;image-rendering:pixelated;
+  box-shadow:inset 0 2px 0 #9a6a3e,inset 0 -3px 0 #2a160c,0 2px 0 #140a06}
+.mpanel .mhead b,#inv .ititle{font-family:var(--pf)!important;font-weight:700!important;font-size:20px!important;letter-spacing:.06em!important;color:var(--gold)!important;text-shadow:2px 2px 0 #2a1406,0 0 0 #000!important;text-transform:none!important}
+.mpanel .mhead span,#inv .isub,.asub{color:#e8d2a8!important;text-shadow:1px 1px 0 #2a1406}
+#admin .mhead{background:var(--tx-dwood) 0 0/128px 64px}
+/* títulos de sección: tinta sobre pergamino con un rombo de latón */
+.mpanel h4,#inv h4,#inv .icat h5{font-family:var(--pf)!important;font-weight:700!important;font-size:14px!important;letter-spacing:.08em!important;color:#6a2a14!important;text-transform:none!important;margin:14px 0 6px!important}
+.mpanel h4:before,#inv .icat h5:before{content:''!important;display:inline-block;width:8px;height:8px;margin-right:8px;vertical-align:1px;background:var(--brass);box-shadow:inset 1px 1px 0 var(--gold),inset -1px -1px 0 #7a4a1a,0 0 0 1px #3a1a08;transform:rotate(45deg)}
+.mpanel .row>span,.mpanel label,.mpanel small,#inv small,#help{color:var(--ink2)!important}
+.mpanel small{font-size:11px!important}
+/* botones: tablillas de madera con bisel de píxel; activos: latón pulido */
+.mpanel button,#inv .itabs button,#invClose,#mResume,#aClose,#mpClose{font-family:var(--pf)!important;font-weight:500;font-size:13px!important;letter-spacing:.03em;border:none!important;border-radius:0!important;padding:6px 12px!important;cursor:pointer;color:var(--cream)!important;
+  background:var(--tx-wood) 0 0/128px 64px!important;image-rendering:pixelated;box-shadow:inset 2px 2px 0 #9a6a3e,inset -2px -2px 0 #2a160c,0 0 0 2px #140a06,0 3px 0 2px rgba(20,10,6,.6)!important;text-shadow:1px 1px 0 #1a0c06;transition:transform .06s}
+.mpanel button:hover,#inv .itabs button:hover,#invClose:hover{transform:translateY(-1px);filter:brightness(1.12)}
+.mpanel button:active,#inv .itabs button:active{transform:translateY(1px)}
+.mpanel button[aria-pressed=true],#inv .itabs button[aria-pressed=true],#mResume{background:linear-gradient(#e8b25a,#c98a3a)!important;color:#2a1406!important;text-shadow:1px 1px 0 #ffd98a!important;box-shadow:inset 2px 2px 0 #ffd98a,inset -2px -2px 0 #7a4a1a,0 0 0 2px #3a1a08,0 3px 0 2px rgba(20,10,6,.6)!important}
+/* deslizadores: ranura de madera oscura y un pomo de latón */
+.mpanel input[type=range]{-webkit-appearance:none;appearance:none;height:10px;background:#2a160c;box-shadow:inset 2px 2px 0 #140a06,inset -1px -1px 0 #6b4229,0 0 0 2px #7a5a3a;border-radius:0;outline:none}
+.mpanel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:22px;background:linear-gradient(#ffd98a,#c98a3a 45%,#7a4a1a);box-shadow:0 0 0 2px #2a1406,inset 0 -2px 0 #5a3510;border:none;cursor:pointer}
+.mpanel input[type=range]::-moz-range-thumb{width:14px;height:22px;background:#c98a3a;border:2px solid #2a1406;border-radius:0}
+.mpanel input[type=checkbox]{accent-color:#c98a3a}
+/* canciones: placas grabadas */
+.mpsongs button small{color:inherit!important}
+/* ===== grimorio: libro abierto de cuero; páginas de pergamino; huecos grabados ===== */
+#inv .ihead{background:var(--tx-leather) 0 0/96px 96px;box-shadow:inset 0 2px 0 #6e2a52,inset 0 -3px 0 #1a0816,0 2px 0 #140a06}
+#inv .itabs{gap:10px!important}
+#inv .itabs button{clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);padding:6px 14px 12px!important}
+#inv .itabs button[data-tab=abil]{background:linear-gradient(#b03040,#7a1c2c)!important;box-shadow:inset 2px 2px 0 #e05a6a,inset -2px -2px 0 #4a0c18!important}
+#inv .itabs button[data-tab=char]{background:linear-gradient(#3a5ab0,#22357a)!important;box-shadow:inset 2px 2px 0 #6a8ae0,inset -2px -2px 0 #101a4a!important}
+#inv .itabs button[aria-pressed=true]{color:#fff!important;text-shadow:1px 1px 0 #1a0c06!important;transform:translateY(3px);filter:brightness(1.2)}
+#inv .igrid2{position:relative;gap:30px!important}
+#inv .igrid2:before{content:'';position:absolute;left:calc(100% - 280px - 30px);width:30px;top:-8px;bottom:-8px;background:linear-gradient(90deg,rgba(90,60,30,0),rgba(90,60,30,.35) 35%,rgba(40,20,10,.55) 50%,rgba(90,60,30,.35) 65%,rgba(90,60,30,0));pointer-events:none}
+#inv .icats{scrollbar-color:#a98f66 transparent!important}
+#inv .icat{background:none!important;border:none!important;padding:4px 2px 10px!important;margin:0 0 6px!important;border-bottom:2px dashed rgba(106,74,40,.35)!important;border-radius:0!important}
+#inv .icat h5 em{color:var(--ink2)!important;font-family:ui-monospace,Menlo,monospace!important;font-weight:400!important}
+#inv .ikey{font-family:var(--pf)!important;background:linear-gradient(#e8b25a,#c98a3a)!important;color:#2a1406!important;border-radius:0!important;box-shadow:inset 1px 1px 0 #ffd98a,inset -1px -2px 0 #7a4a1a,0 0 0 2px #3a1a08!important;padding:1px 6px 2px!important}
+.icard{border:none!important;border-radius:0!important;background:#d8c59c!important;color:var(--ink)!important;box-shadow:inset 3px 3px 0 #a98f66,inset -2px -2px 0 #f6ead0,0 0 0 2px #6b5236!important}
+.icard:hover{transform:translateY(-2px)!important;background:#e2d1aa!important;box-shadow:inset 3px 3px 0 #a98f66,inset -2px -2px 0 #fff4da,0 0 0 2px #6b5236,0 4px 0 2px rgba(60,36,18,.35)!important}
+.icard .iname{color:var(--ink)!important;font-family:var(--pf)!important;font-size:11px!important}
+.icard .ikind{color:var(--ink2)!important}
+.icard.on{background:#e8d6a8!important;box-shadow:inset 3px 3px 0 #b08a50,inset -2px -2px 0 #fff4da,0 0 0 2px #6b5236,0 0 0 5px #c98a3a,0 0 0 7px #3a1a08!important}
+.icard .ion{font-family:var(--pf)!important;background:linear-gradient(#ffd98a,#c98a3a)!important;color:#2a1406!important;border-radius:0!important;box-shadow:0 0 0 2px #3a1a08}
+.icard canvas{image-rendering:auto!important;filter:drop-shadow(1px 2px 0 rgba(60,36,18,.45))!important}
+.icard{border-bottom:none!important}.icard:after{content:'';position:absolute;left:8px;right:8px;bottom:4px;height:2px;background:var(--rar);opacity:.85}
+#inv .icenter{background:none!important;border:none!important}
+#invBig{image-rendering:auto!important;filter:drop-shadow(3px 5px 0 rgba(60,36,18,.35))!important}
+#invName{font-family:var(--pf)!important;font-weight:700;font-size:20px!important;color:#3a1a0c!important}
+#invRar{font-family:var(--pf)!important;text-shadow:1px 1px 0 #3a1a0c!important;letter-spacing:.12em;filter:saturate(1.3) brightness(.85)}
+#invDesc{color:#4a321e!important;font-size:12px}
+#invSlot,.itraits{color:var(--ink2)!important}
+#invState{font-family:var(--pf)!important;color:#7a5a3a!important}#invState.on{color:#9a5a10!important}
+.itraits li:before{color:#9a5a10!important}
+/* ===== HUD: letreritos y cinta de estamina ===== */
+#hudclock{font-family:var(--pf)!important;font-size:13px!important;color:var(--cream)!important;background:var(--tx-wood) 0 0/128px 64px!important;image-rendering:pixelated;border:none!important;padding:5px 12px!important;box-shadow:inset 2px 2px 0 #9a6a3e,inset -2px -2px 0 #2a160c,0 0 0 2px #140a06,0 3px 0 2px rgba(0,0,0,.35)!important;text-shadow:1px 1px 0 #1a0c06}
+#stam{height:8px!important;width:170px!important;border:none!important;background:#1a0c08!important;box-shadow:0 0 0 2px #2a160c,0 0 0 4px #7a4a1a,0 0 0 6px #140a06!important}
+#stamv{box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.25)}
+#toast,#ptag,#maptag,#phint{font-family:var(--pf)!important;color:#3a1a0c!important;background:var(--tx-parch) 0 0/64px 64px!important;border:none!important;box-shadow:inset 2px 2px 0 #f1e4c2,inset -2px -2px 0 #a98f66,0 0 0 2px #4a2e16,0 3px 0 2px rgba(0,0,0,.35)!important;text-shadow:none!important;image-rendering:pixelated}
+#ptag:after,#maptag:after{background:#4a2e16!important;width:2px!important}
+#maptag span{color:#6a4a2a!important}
+#start{background:rgba(5,4,10,.6)!important}
+#start button{font-family:var(--pf)!important;font-weight:700;font-size:22px!important;letter-spacing:.06em;color:var(--gold)!important;border:32px solid transparent!important;border-image:var(--fr-wood) 16 fill / 32px / 0 round!important;background:var(--tx-wood) 0 0/128px 64px!important;border-radius:0!important;padding:6px 22px!important;text-shadow:2px 2px 0 #2a1406;image-rendering:pixelated}
+#start button:hover{filter:brightness(1.12)}
+

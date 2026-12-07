@@ -1,0 +1,368 @@
+/* ---------------- bucle ---------------- */
+let AW = 384,
+  AH = 240;
+function size() {
+  const a = innerWidth / innerHeight,
+    r = GFX.res;
+  if (a >= 1) {
+    AH = r;
+    AW = Math.round(r * a);
+  } else {
+    AW = r;
+    AH = Math.round(r / a);
+  }
+}
+addEventListener('resize', size);
+size();
+const tagEl = document.getElementById('ptag'),
+  stamEl = document.getElementById('stamv');
+function project(p) {
+  const c = RC,
+    cp = Math.cos(c.pitch),
+    eye = [
+      c.tx + Math.sin(c.yaw) * cp * c.dist,
+      c.ty + Math.sin(c.pitch) * c.dist,
+      c.tz + Math.cos(c.yaw) * cp * c.dist
+    ];
+  const f = norm([c.tx - eye[0], c.ty - eye[1], c.tz - eye[2]]),
+    r = norm(cross(f, [0, 1, 0])),
+    u = cross(r, f),
+    v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]],
+    z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
+  const k = 1 / Math.tan(0.31);
+  return [
+    0.5 + ((v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) / z) * k * 0.5 * (AH / AW),
+    0.5 - ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) / z) * k * 0.5,
+    z > 0.2
+  ];
+}
+const statsEl = document.getElementById('stats'),
+  speedEl = document.getElementById('speed'),
+  mapEl = document.getElementById('maplbl'),
+  blurCv = document.getElementById('blurv'),
+  heroCv = document.getElementById('herov'),
+  hctx = heroCv.getContext('2d'),
+  maskCv = document.createElement('canvas'),
+  mctx = maskCv.getContext('2d');
+let last = performance.now(),
+  t0 = last,
+  fc = 0,
+  fts = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const t = (now - t0) / 1000;
+  cam.yawT += rotHeld * 1.8 * dt;
+  G.now = t;
+  const p0 = performance.now();
+  const sp = stepHero(dt, t);
+  const look = 0.35;
+  cam.tx = lerp(cam.tx, hero.x + hero.vx * look, 1 - Math.exp(-4 * dt));
+  cam.tz = lerp(cam.tz, hero.z + hero.vz * look, 1 - Math.exp(-4 * dt));
+  cam.ty = lerp(cam.ty, hero.y + 0.35, 1 - Math.exp(-4 * dt));
+  cam.yaw = lerp(cam.yaw, cam.yawT, 1 - Math.exp(-6 * dt));
+  cam.pitch = lerp(cam.pitch, hero.y < GY - 0.6 ? Math.min(cam.pitchT, 0.42) : cam.pitchT, 1 - Math.exp(-3 * dt));
+  cam.dist = lerp(cam.dist, cam.distT * cam.zoom, 1 - Math.exp(-4 * dt));
+  MAP.k = clamp(MAP.k + (MAP.on ? dt : -dt) / 0.9, 0, 1);
+  MAP.e = smooth01(MAP.k);
+  // primer plano: al acercar del todo la cámara baja, se centra en el personaje (sin adelantarse) y se acerca más
+  {
+    const e = MAP.e,
+      ck = smooth01((0.62 - cam.dist / cam.distT) / 0.3) * (1 - e),
+      cp = lerp(cam.pitch, 0.3, ck),
+      ctx = lerp(cam.tx, hero.x, ck),
+      cty = lerp(cam.ty, hero.y + 0.34, ck),
+      ctz = lerp(cam.tz, hero.z, ck);
+    RC = {
+      yaw: cam.yaw,
+      pitch: lerp(cp, 1.22, e),
+      dist: lerp(cam.dist, 40, e),
+      tx: lerp(ctx, hero.x, e),
+      ty: lerp(cty, hero.y - 1.0, e),
+      tz: lerp(ctz, hero.z, e)
+    };
+  }
+  if (HOL.shake > 0.01) {
+    const a = HOL.shake * HOL.shake * 0.12;
+    RC.tx += (Math.random() - 0.5) * a;
+    RC.ty += (Math.random() - 0.5) * a;
+    RC.tz += (Math.random() - 0.5) * a;
+  }
+  mapEl.style.opacity = MAP.e > 0.6 ? 1 : 0;
+  mapHover();
+  {
+    const show =
+      started && !menuOpen && !MAP.on && !document.pointerLockElement && !matchMedia('(pointer:coarse)').matches;
+    if (show !== G.phint) {
+      G.phint = show;
+      phintEl.style.display = show ? 'block' : 'none';
+    }
+  }
+  const p1 = performance.now();
+  stepWeather(dt);
+  updateWorld(t, dt, sp);
+  applySky(t);
+  const p2 = performance.now();
+  G.stage.update(dt, t);
+  const p3 = performance.now();
+  {
+    const R = GFX.radius >= 99 || MAP.e > 0.02 ? 0 : GFX.radius + 0.4,
+      ty = 0.37;
+    G.world.cull = {
+      tx: (ty * AW) / AH,
+      ty,
+      mg: 0.9,
+      hx: hero.x,
+      hz: hero.z,
+      r2: R * R,
+      ranges: [
+        [0, G.staticEnd],
+        [G.die0, G.moon0],
+        [G.dyn0, G.star0]
+      ]
+    };
+  }
+  const rows = G.stage.rows,
+    changed = [];
+  for (let r = 0; r < rows.length; r++)
+    if (rows[r]) {
+      changed.push(r);
+      rows[r] = 0;
+    }
+  // enfoque según el zoom: cerca → solo el mago nítido; muy lejos → la isla se desenfoca y lo lejano queda nítido
+  G.dof = [0, 0, 0, 0];
+  // mapa: luna y estrellas fuera, marcador sobre el mago
+  if (Math.abs(MAP.e - MAP.lastE) > 0.02 || (MAP.e === 0) !== (MAP.lastE === 0)) {
+    MAP.lastE = MAP.e;
+    const D = G.D;
+    for (let i = G.moon0; i < G.dyn0; i++) D[i * 16 + 3] = G.moonD[i - G.moon0] * (1 - MAP.e);
+    for (let r = G.moon0 >> 9; r <= (G.dyn0 - 1) >> 9; r++) G.stage.rows[r] = 1;
+    G.starForce = 1;
+  }
+  {
+    const D = G.D,
+      e = MAP.e;
+    for (let n = 0; n < 48; n++) {
+      const o = (G.mark0 + n) * 16;
+      if (e < 0.05) {
+        D[o + 3] = 0;
+        continue;
+      }
+      if (n < 32) {
+        const a = (n / 32) * TAU + t * 1.5,
+          r = 0.55 + 0.12 * Math.sin(t * 4);
+        D[o] = hero.x + Math.cos(a) * r;
+        D[o + 1] = hero.y + 0.1;
+        D[o + 2] = hero.z + Math.sin(a) * r;
+        D[o + 3] = 2.6 * e;
+      } else D[o + 3] = 0;
+    }
+    for (let r = G.mark0 >> 9; r <= (G.mark0 + 47) >> 9; r++) G.stage.rows[r] = 1;
+  }
+  renderer.render(G.world, {
+    width: AW,
+    height: AH,
+    time: t,
+    yaw: RC.yaw,
+    pitch: RC.pitch,
+    dist: RC.dist,
+    target: [RC.tx, RC.ty, RC.tz],
+    changedRows: changed,
+    sky: G.sky,
+    dof: G.dof,
+    sortHold: GFX.sort,
+    isle: [hero.x, hero.z, GFX.radius >= 99 ? 999 : lerp(GFX.radius, 40, MAP.e), G.staticEnd],
+    f1: ATK.f1,
+    f1d: ATK.f1d,
+    f2: ATK.f2,
+    f2d: ATK.f2d,
+    f3: HOL.f3,
+    f3d: HOL.f3d,
+    f4: ABX.f4,
+    f4d: ABX.f4d,
+    f5: ABX.f5,
+    f5d: ABX.f5d,
+    base: [G.base0, G.base1, 0, 0],
+    isle2: [G.die0, G.moon0, G.dyn0, G.star0],
+    actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y]
+  });
+  const p4 = performance.now();
+  // fotograma de impacto del púrpura: blanco, blanco y negro, negativo y vuelta al color
+  {
+    const ft = (now - HOL.flashT) / 1000,
+      fl = document.getElementById('flash');
+    if (ft >= 0 && ft < 0.62) {
+      let fx = '';
+      if (ft < 0.06) {
+        fl.style.opacity = 1;
+      } else {
+        fl.style.opacity = 0;
+        fx =
+          ft < 0.2
+            ? 'grayscale(1) contrast(3.2) brightness(1.15)'
+            : ft < 0.34
+              ? 'grayscale(1) invert(1) contrast(3.5)'
+              : ft < 0.42
+                ? 'grayscale(1) contrast(2.4)'
+                : `grayscale(${(1 - (ft - 0.42) / 0.2).toFixed(2)})`;
+      }
+      document.body.style.filter = fx;
+      HOL.fxOn = true;
+    } else if (HOL.fxOn) {
+      HOL.fxOn = false;
+      fl.style.opacity = 0;
+      document.body.style.filter = '';
+    }
+  }
+  // zoom muy cerca: desenfoque gaussiano de todo menos el mago (capa borrosa con un hueco en él)
+  {
+    const z = cam.dist / cam.distT,
+      bk = GFX.dof ? smooth01((0.72 - z) / 0.22) * (1 - MAP.e) : 0;
+    if (bk > 0.02) {
+      // capa borrosa encima de todo y, por encima, el mago nítido recortado por su propia silueta (sus splats proyectados)
+      blurCv.style.display = 'block';
+      const f = `blur(${(1.5 + 9 * bk).toFixed(1)}px)`;
+      blurCv.style.backdropFilter = f;
+      blurCv.style.webkitBackdropFilter = f;
+      blurCv.style.opacity = Math.min(1, bk * 1.6).toFixed(2);
+      if (!G.heroIdx) G.heroIdx = heroIndices();
+      if (heroCv.width !== AW || heroCv.height !== AH) {
+        heroCv.width = AW;
+        heroCv.height = AH;
+      }
+      const a = project([hero.x, hero.y, hero.z]),
+        b2 = project([hero.x, hero.y + 0.75, hero.z]),
+        ppu = (Math.abs(a[1] - b2[1]) * AH) / 0.75,
+        rad = Math.max(0.8, 0.03 * ppu);
+      const c = RC,
+        cp = Math.cos(c.pitch),
+        eye = [
+          c.tx + Math.sin(c.yaw) * cp * c.dist,
+          c.ty + Math.sin(c.pitch) * c.dist,
+          c.tz + Math.cos(c.yaw) * cp * c.dist
+        ];
+      const fw = norm([c.tx - eye[0], c.ty - eye[1], c.tz - eye[2]]),
+        rt = norm(cross(fw, [0, 1, 0])),
+        up = cross(rt, fw),
+        k = 1 / Math.tan(0.31),
+        D = G.D,
+        HI = G.heroIdx;
+      if (maskCv.width !== AW || maskCv.height !== AH) {
+        maskCv.width = AW;
+        maskCv.height = AH;
+      }
+      mctx.clearRect(0, 0, AW, AH);
+      mctx.fillStyle = '#fff';
+      mctx.beginPath();
+      for (let n = 0; n < HI.length; n++) {
+        const o = HI[n] * 16;
+        if (D[o + 1] < -50 || D[o + 3] <= 0) continue;
+        const vx = D[o] - eye[0],
+          vy = D[o + 1] - eye[1],
+          vz = D[o + 2] - eye[2],
+          zz = vx * fw[0] + vy * fw[1] + vz * fw[2];
+        if (zz < 0.2) continue;
+        const sx = (0.5 + ((vx * rt[0] + vy * rt[1] + vz * rt[2]) / zz) * k * 0.5 * (AH / AW)) * AW,
+          sy = (0.5 - ((vx * up[0] + vy * up[1] + vz * up[2]) / zz) * k * 0.5) * AH;
+        mctx.moveTo(sx + rad * 1.25, sy);
+        mctx.arc(sx, sy, rad * 1.25, 0, TAU);
+      }
+      mctx.fill();
+      // el mago nítido con el borde suavizado (máscara de su silueta, difuminada)
+      hctx.clearRect(0, 0, AW, AH);
+      hctx.globalCompositeOperation = 'source-over';
+      hctx.filter = 'none';
+      hctx.drawImage(canvas, 0, 0);
+      hctx.globalCompositeOperation = 'destination-in';
+      hctx.filter = `blur(${Math.max(0.6, rad * 0.9).toFixed(2)}px)`;
+      hctx.drawImage(maskCv, 0, 0);
+      hctx.filter = 'none';
+      hctx.globalCompositeOperation = 'source-over';
+      // el desenfoque va creciendo desde el mago hacia fuera
+      {
+        const hx = (a[0] + b2[0]) * 0.5 * innerWidth,
+          hy = (a[1] + b2[1]) * 0.5 * innerHeight,
+          Hs = Math.abs(a[1] - b2[1]) * innerHeight;
+        const m = `radial-gradient(ellipse ${(Hs * 1.5).toFixed(0)}px ${(Hs * 1.7).toFixed(0)}px at ${hx.toFixed(0)}px ${hy.toFixed(0)}px, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.55) 30%, black 100%)`;
+        blurCv.style.maskImage = m;
+        blurCv.style.webkitMaskImage = m;
+      }
+      heroCv.style.display = 'block';
+      heroCv.style.filter = canvas.style.filter || '';
+      heroCv.style.opacity = blurCv.style.opacity;
+    } else if (blurCv.style.display !== 'none') {
+      blurCv.style.display = 'none';
+      heroCv.style.display = 'none';
+    }
+  }
+  const PF = G.pf || (G.pf = { a: 0, b: 0, c: 0, d: 0, r: 0, n: 0 });
+  PF.a += p1 - p0;
+  PF.b += p2 - p1;
+  PF.c += p3 - p2;
+  PF.d += p4 - p3;
+  PF.r += changed.length;
+  PF.n++;
+  Snd.update(t, hero, sp);
+  {
+    const p = project([hero.x, hero.y + 0.85, hero.z]);
+    tagEl.style.left = p[0] * 100 + '%';
+    tagEl.style.top = p[1] * 100 + '%';
+    tagEl.style.display = p[2] && keys.has('Tab') ? 'block' : 'none';
+    stamEl.style.width = ((ST.v / ST.max) * 100).toFixed(1) + '%';
+    stamEl.style.background = ST.v < ST.wall ? '#e05a5a' : '#ffd166';
+  }
+  speedEl.style.display = GFX.prof ? 'block' : 'none';
+  speedEl.textContent = (sp * 50).toFixed(0) + ' u/s';
+  speedEl.style.color = sp > MV.max * 1.15 ? '#ffd166' : '#e8e2ff';
+  fc++;
+  fts += Math.min(1, (now - (G.lastNow ?? now)) / 1000);
+  G.lastNow = now;
+  if (fts > 0.5) {
+    const n = PF.n || 1,
+      ms = v => (v / n).toFixed(1);
+    statsEl.textContent =
+      `${Math.round(fc / fts)} fps · ${(G.world.drawn ?? G.world.count).toLocaleString('es-ES')} splats en pantalla` +
+      (GFX.prof ? ` · ${AW}×${AH} · ${G.world.count.toLocaleString('es-ES')} splats` : '') +
+      (GFX.prof
+        ? `\nCPU ms/fotograma → lógica ${ms(PF.a)} · mundo ${ms(PF.b)} · luces ${ms(PF.c)} · render ${ms(PF.d)} · filas ${Math.round(PF.r / n)}×512`
+        : '');
+    G.pf = null;
+    fc = 0;
+    fts = 0;
+  }
+  requestAnimationFrame(frame);
+}
+try {
+  setup();
+  document.getElementById('load').remove();
+  started = true;
+  requestAnimationFrame(frame);
+  globalThis.__ok = 'ok';
+} catch (e) {
+  document.getElementById('load').textContent = 'Error: ' + e.message;
+  globalThis.__ok = 'ERR ' + e.stack;
+  console.error(e);
+}
+globalThis.__game = {
+  hero,
+  cam,
+  keys,
+  G: () => G,
+  WX,
+  HOL,
+  techKey,
+  ABX,
+  EQUIP,
+  castDash,
+  castDodge,
+  castBasic,
+  castMagic,
+  castUlt,
+  holdStart,
+  holdEnd,
+  MUS,
+  setChar
+};
+globalThis.__setDay = d => {
+  WX.day = d;
+};

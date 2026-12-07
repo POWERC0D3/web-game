@@ -1,0 +1,12 @@
+{
+  "name": "isla-flotante",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "serve": "python3 -m http.server 8000",
+    "test": "python3 tests/humo.py",
+    "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs"
+  }
+}

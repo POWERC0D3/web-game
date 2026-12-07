@@ -1,0 +1,256 @@
+/* --- Shift --- */
+function castDash(id, dir) {
+  const f = dir || fwd(),
+    l = Math.hypot(f[0], f[1]) || 1,
+    d = [f[0] / l, f[1] / l];
+  if (id === 'blink') {
+    if (!cdOk('blink', 0.9)) return;
+    const a = [hero.x, hero.y + 0.35, hero.z];
+    let x = hero.x,
+      z = hero.z;
+    for (let k = 0; k < 16; k++) {
+      const tx = x + d[0] * 0.2,
+        tz = z + d[1] * 0.2,
+        [cx, cz] = collide(tx, tz);
+      if (Math.hypot(cx - tx, cz - tz) > 1e-4) break;
+      x = tx;
+      z = tz;
+    }
+    burst(a, 22, 2.5, [36, 62, 39], 0, 0.5);
+    hero.x = x;
+    hero.z = z;
+    hero.face = Math.atan2(d[0], d[1]);
+    const b = [x, hero.y + 0.35, z];
+    burst(b, 22, 2.2, [39, 62, 36], 0, 0.5);
+    for (let k = 0; k < 14; k++) {
+      const u = k / 13;
+      fx([a[0] + (b[0] - a[0]) * u, a[1], a[2] + (b[2] - a[2]) * u], [0, 0.3, 0], 0.35 + u * 0.2, [62, 36, 61], 1);
+    }
+    Snd.tone(1600, 300, 0.18, 0.04, 'sine');
+    Snd.burst(4000, 0.12, 0.08, 'highpass');
+  }
+  if (id === 'comet') {
+    if (!cdOk('comet', 1.2) || !stOk(10)) return;
+    ABX.comet = 0.32;
+    ABX.cdir = d;
+    hero.face = Math.atan2(d[0], d[1]);
+    Snd.burst(500, 0.5, 0.25, 'lowpass');
+    Snd.tone(200, 900, 0.3, 0.05, 'sawtooth');
+  }
+  if (id === 'grapple') {
+    if (!cdOk('grapple', 1.2) || !stOk(10)) return;
+    let L = 6.5;
+    for (let s2 = 0.4; s2 < 6.5; s2 += 0.2) {
+      const x = hero.x + d[0] * s2,
+        z = hero.z + d[1] * s2,
+        [cx, cz] = collide(x, z);
+      if (Math.hypot(cx - x, cz - z) > 1e-4) {
+        L = s2 - 0.3;
+        break;
+      }
+    }
+    const tx = hero.x + d[0] * L,
+      tz = hero.z + d[1] * L,
+      ty = Math.max(hero.y, groundAt(tx, tz, hero.y + 3) ?? hero.y) + 0.35;
+    ABX.grap = { a: [hero.x, hero.y, hero.z], b: [tx, ty, tz], t: 0, dur: 0.42 };
+    hero.face = Math.atan2(d[0], d[1]);
+    for (let k = 0; k < 24; k++) {
+      const u = k / 23;
+      fx(
+        [hero.x + d[0] * L * u, hero.y + 0.5 + Math.sin(u * Math.PI) * 0.4, hero.z + d[1] * L * u],
+        [0, 0, 0],
+        0.4 + u * 0.15,
+        [33, 13, 12],
+        k % 3 ? 0 : 1
+      );
+    }
+    Snd.tone(300, 900, 0.18, 0.05, 'triangle');
+    Snd.burst(2200, 0.15, 0.08, 'bandpass');
+  }
+  if (id === 'ascend') {
+    if (!cdOk('ascend', 1.4) || !stOk(12)) return;
+    hero.vy = 6.4;
+    hero.vx += d[0] * 2.5;
+    hero.vz += d[1] * 2.5;
+    hero.ground = false;
+    for (let k = 0; k < 30; k++) {
+      const a = (k / 30) * TAU;
+      fx(
+        [hero.x + Math.cos(a) * 0.3, hero.y + 0.05, hero.z + Math.sin(a) * 0.3],
+        [Math.cos(a) * 3, 0.4, Math.sin(a) * 3],
+        0.45,
+        [39, 58, 55],
+        0,
+        0,
+        3
+      );
+    }
+    pulse('p4', [hero.x, hero.y + 0.2, hero.z], 1.6, 1.2, 1, 0.5);
+    Snd.burst(1200, 0.4, 0.15, 'bandpass');
+    Snd.tone(300, 1200, 0.35, 0.04, 'triangle');
+  }
+}
+/* --- Ctrl --- */
+function castDodge(id, dir) {
+  const f = fwd();
+  if (id === 'shadow') {
+    if (!cdOk('shadow', 1.3) || !stOk(10)) return;
+    ABX.shadow = 0.75;
+    burst([hero.x, hero.y + 0.3, hero.z], 26, 1.4, [53, 4, 1], 1, 0.7, -0.4);
+    Snd.burst(300, 0.5, 0.2, 'lowpass');
+    Snd.tone(500, 120, 0.4, 0.03, 'sine');
+  }
+  if (id === 'backflip') {
+    if (!hero.ground || !cdOk('backflip', 0.8) || !stOk(10)) return;
+    hero.flip = 0.55;
+    hero.vy = 4.3;
+    hero.vx = -f[0] * 4.6;
+    hero.vz = -f[1] * 4.6;
+    hero.ground = false;
+    burst([hero.x, hero.y + 0.05, hero.z], 12, 1.5, [55, 58, 39], 0, 0.4);
+    Snd.swish();
+    Snd.jump();
+  }
+}
+/* --- clic izquierdo --- */
+function castBasic(id) {
+  const f = fwd(),
+    h = [hero.x + f[1] * 0.12 + f[0] * 0.25, hero.y + 0.48, hero.z - f[0] * 0.12 + f[1] * 0.25];
+  if (id === 'bolt') {
+    if (!cdOk('bolt', 0.35)) return;
+    let L = 5.5;
+    for (let s2 = 0.3; s2 < 5.5; s2 += 0.2) {
+      const x = hero.x + f[0] * s2,
+        z = hero.z + f[1] * s2,
+        [cx, cz] = collide(x, z);
+      if (Math.hypot(cx - x, cz - z) > 1e-4) {
+        L = s2;
+        break;
+      }
+    }
+    const e = [hero.x + f[0] * L, hero.y + 0.4, hero.z + f[1] * L];
+    bolt(h, e);
+    setTimeout(() => bolt(h, e, [57, 39, 34], 20, 0.45), 60);
+    burst(e, 18, 2.8, [39, 57, 34], 0, 0.35);
+    pulse('p4', e, 1.4, 1.5, 0, 0.35);
+    flash(0.18, 40);
+    Snd.burst(3200, 0.25, 0.25, 'bandpass');
+    Snd.burst(120, 0.35, 0.25, 'lowpass');
+    Snd.tone(1800, 200, 0.15, 0.03, 'square');
+  }
+  if (id === 'boomerang') {
+    if (ABX.boom || !cdOk('boomerang', 0.3)) return;
+    ABX.boom = { p: h.slice(), d: f, t: 0 };
+    Snd.tone(600, 1200, 0.25, 0.04, 'triangle');
+  }
+  if (id === 'stars') {
+    if (!cdOk('stars', 0.5)) return;
+    for (const sp of [-0.36, -0.18, 0, 0.18, 0.36]) {
+      const a = hero.face + sp;
+      ABX.proj.push({
+        p: h.slice(),
+        v: [Math.sin(a) * 9, 0.6, Math.cos(a) * 9],
+        t: 0,
+        ph: Math.random() * TAU,
+        star: true
+      });
+    }
+    Snd.tone(1200, 2000, 0.12, 0.03, 'sine');
+    Snd.tone(1500, 2400, 0.1, 0.02, 'sine');
+  }
+  if (id === 'arcane') {
+    if (!cdOk('arcane', 0.45)) return;
+    for (const sp of [-0.28, 0, 0.28]) {
+      const a = hero.face + sp;
+      ABX.proj.push({ p: h.slice(), v: [Math.sin(a) * 7, 0, Math.cos(a) * 7], t: 0, ph: Math.random() * TAU });
+    }
+    Snd.tone(700, 1400, 0.12, 0.04, 'triangle');
+    Snd.tone(900, 1800, 0.12, 0.03, 'triangle');
+  }
+}
+/* --- clic derecho (mantener) --- */
+function holdStart(id) {
+  ABX.hold = id;
+  ABX.holdT = 0;
+  if (id === 'dragon') Snd.burst(400, 0.6, 0.18, 'lowpass');
+  if (id === 'barrier') Snd.tone(220, 440, 0.4, 0.04, 'sine');
+  if (id === 'frost') Snd.burst(5000, 0.5, 0.1, 'highpass');
+}
+function holdEnd() {
+  if (ABX.hold === 'barrier') Snd.tone(440, 220, 0.25, 0.03, 'sine');
+  ABX.hold = null;
+}
+/* --- Q / E --- */
+function castMagic(id) {
+  const f = fwd();
+  if (id === 'meteor') {
+    if (!cdOk('meteor', 2.2) || !stOk(20)) return;
+    const tx = hero.x + f[0] * 4.5,
+      tz = hero.z + f[1] * 4.5,
+      ty = groundAt(tx, tz, hero.y + 3) ?? hero.y;
+    ABX.meteors.push({ t: 0, a: [tx - f[0] * 3 - 2, ty + 10, tz - f[1] * 3 - 1.5], b: [tx, ty, tz] });
+    Snd.tone(1200, 200, 0.8, 0.04, 'sawtooth');
+  }
+  if (id === 'fireball') {
+    if (!cdOk('fireball', 0.9) || !stOk(15)) return;
+    const h = [hero.x + f[0] * 0.4, hero.y + 0.45, hero.z + f[1] * 0.4];
+    ABX.fball = { p: h, v: [f[0] * 8, 0, f[1] * 8], t: 0 };
+    Snd.burst(500, 0.4, 0.2, 'lowpass');
+    Snd.tone(200, 400, 0.3, 0.05, 'sawtooth');
+  }
+  if (id === 'roots') {
+    if (!cdOk('roots', 1.6) || !stOk(12)) return;
+    ABX.roots = { o: [hero.x, hero.y, hero.z], d: f, t: 0, n: 0 };
+  }
+  if (id === 'frostnova') {
+    if (!cdOk('frostnova', 2) || !stOk(15)) return;
+    ABX.nova = { p: [hero.x, hero.y, hero.z], t: 0 };
+    Snd.burst(5000, 0.6, 0.12, 'highpass', true);
+    Snd.tone(1800, 600, 0.5, 0.04, 'sine');
+  }
+  if (id === 'leafstorm') {
+    if (!cdOk('leafstorm', 2.6) || !stOk(15)) return;
+    ABX.leaf = { p: [hero.x + f[0], hero.y, hero.z + f[1]], d: f, t: 0 };
+    Snd.burst(1400, 1.2, 0.12, 'bandpass', true);
+  }
+  if (id === 'geyser') {
+    if (!cdOk('geyser', 2.5) || !stOk(15)) return;
+    const gx = hero.x + f[0] * 2.2,
+      gz = hero.z + f[1] * 2.2;
+    ABX.geys.push({ t: 0, p: [gx, groundAt(gx, gz, hero.y + 3) ?? hero.y, gz] });
+    Snd.burst(900, 0.8, 0.2, 'bandpass');
+    Snd.tone(150, 600, 0.6, 0.05, 'sine');
+  }
+}
+/* --- X --- */
+function castUlt(id) {
+  if (id === 'storm') {
+    if (!cdOk('storm', 10)) return;
+    ABX.storm = 6.5;
+    ABX.stormT = 0;
+    flash(0.4, 80);
+    Snd.burst(80, 2.5, 0.35, 'lowpass', true);
+    Snd.tone(110, 55, 2, 0.06, 'sawtooth');
+  }
+  if (id === 'singularity') {
+    if (!cdOk('singularity', 12)) return;
+    const f = fwd(),
+      x = hero.x + f[0] * 4,
+      z = hero.z + f[1] * 4;
+    ABX.sing = { p: [x, (groundAt(x, z, hero.y + 3) ?? hero.y) + 1.1, z], t: 0 };
+    flash(0.25, 60);
+    Snd.tone(90, 40, 2.5, 0.12, 'sine', false);
+    Snd.burst(120, 2.5, 0.2, 'lowpass', true);
+  }
+  if (id === 'phoenix') {
+    if (!cdOk('phoenix', 12)) return;
+    ABX.phoenix = 7.5;
+    hero.vy = Math.max(hero.vy, 4.5);
+    hero.ground = false;
+    hero.gliding = false;
+    flash(0.3, 60);
+    burst([hero.x, hero.y + 0.4, hero.z], 50, 3.5, [32, 31, 46, 30], 1, 0.8);
+    Snd.tone(300, 1200, 0.6, 0.06, 'sawtooth');
+    Snd.burst(600, 1, 0.3, 'bandpass', true);
+  }
+}

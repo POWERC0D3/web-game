@@ -1,4 +1,7 @@
 node_modules/
-*.png
 __pycache__/
 .DS_Store
+# generado por scripts/build.mjs
+game-app.mjs
+tests/capturas/
+*.png

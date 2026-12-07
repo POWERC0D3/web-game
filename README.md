@@ -7,24 +7,26 @@ Demo pública: https://claude.ai/artifact/K2acXTaS6D35DTAsQdee8s
 
 ## Cómo jugar en local
 
-Hace falta servirlo por HTTP (los módulos no cargan desde `file://`):
-
 ```
-python3 -m http.server 8000
+node scripts/build.mjs        # junta game/ en game-app.mjs
+python3 -m http.server 8000   # y abre http://localhost:8000/
 ```
 
-y abrir `http://localhost:8000/`.
+(o `npm run build` y `npm run serve`). Los módulos no cargan desde `file://`, hace falta servirlo.
 
-## Qué hay en esta versión (copia de seguridad tal cual)
+## Organización
 
-| Archivo / carpeta | Qué es |
+| Carpeta | Qué hay |
 | --- | --- |
-| `index.html` | Interfaz (menús, grimorio, HUD) y sus estilos |
-| `game-app.mjs` | Todo el juego: mundo, fauna, personajes, habilidades, audio, menús, cámara |
-| `webgl.mjs`, `src/`, `dist/` | Parte del motor Ink Studio que usa el juego |
-| `motor-cambios.patch` | Los cambios que hicimos al motor (renderer, shaders, view) |
-| `tools/` | Scripts de prueba con Playwright (capturas y comprobaciones) |
-| `LICENSE-ink-studio` | Licencia MIT del motor |
+| `index.html`, `styles/` | Página e interfaz |
+| `game/` | El juego, repartido por temas: mundo, jugador, personajes, combate, fauna, audio, entrada, ui |
+| `engine/` | La parte del motor Ink Studio que usamos (MIT) y el parche con nuestros cambios |
+| `scripts/` | `build.mjs` genera `game-app.mjs` |
+| `tests/` | Prueba de humo con capturas (`npm test`) |
+| `docs/` | Estructura, flujo de trabajo (ramas y worktrees) y rendimiento |
+
+Detalles en [docs/estructura.md](docs/estructura.md) y [docs/flujo-de-trabajo.md](docs/flujo-de-trabajo.md).
+La copia tal cual, antes de reorganizar, está en la etiqueta `v0-respaldo`.
 
 ## Controles
 

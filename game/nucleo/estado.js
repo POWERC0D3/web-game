@@ -1,0 +1,113 @@
+/* ======================= juego ======================= */
+const canvas = document.getElementById('v');
+let renderer;
+try {
+  renderer = createRenderer(canvas, { toolkit: { KIT: K, PixelLook: PL } });
+} catch (e) {
+  document.getElementById('load').textContent =
+    'Este navegador no tiene WebGL2 activo, y el motor lo necesita. Prueba en Chrome, Edge o Safari actualizados con la aceleración por hardware encendida.';
+  throw e;
+}
+
+let G;
+const hero = {
+  x: 0.4,
+  y: GY,
+  z: 2.2,
+  vx: 0,
+  vz: 0,
+  vy: 0,
+  face: Math.PI,
+  ground: true,
+  phase: 0,
+  cape: 0,
+  bob: 0,
+  lastStep: 0
+};
+const ZMIN = 0.3,
+  ZMAX = 1.5,
+  ZFOCUS = ZMAX * 0.8; // el zoom empieza un 20 % por debajo del máximo alejamiento
+const MAP = { on: false, k: 0, e: 0, t: 0, lastE: -1 }; // mapa: al alejar del todo, la cámara sube y ves todas las islas en miniatura
+let RC = { yaw: 0, pitch: 0.66, dist: 9.6, tx: 0, ty: 0, tz: 0 };
+const ZSTART = 1.32; // se empieza un poco más lejos (el rango sigue siendo el mismo)
+const cam = {
+  yaw: 0,
+  yawT: 0,
+  pitch: 0.66,
+  pitchT: 0.66,
+  dist: 9.6 * ZSTART,
+  distT: 9.6,
+  tx: 0.4,
+  ty: 0.5,
+  tz: 2.6,
+  view: 0,
+  zoom: ZSTART
+};
+const VIEWS = [{ pitch: 0.66, dist: 9.6 }];
+const keys = new Set();
+let joy = null,
+  jx = 0,
+  jy = 0,
+  rotHeld = 0,
+  jumpQ = false;
+let DBG = {};
+try {
+  DBG = JSON.parse(localStorage.getItem('isla-dbg') || '{}');
+} catch (e) {}
+const smooth01 = x => {
+  x = clamp(x, 0, 1);
+  return x * x * (3 - 2 * x);
+};
+const GFX = {
+  dof: true,
+  res: 350,
+  radius: 14,
+  rain: true,
+  wind: true,
+  clouds: true,
+  lights: true,
+  sort: 3,
+  prof: false
+};
+try {
+  const g4 = localStorage.getItem('isla-gfx4');
+  if (g4) Object.assign(GFX, JSON.parse(g4));
+  else {
+    Object.assign(GFX, JSON.parse(localStorage.getItem('isla-gfx3') || '{}'));
+    GFX.res = 350;
+  }
+} catch (e) {}
+if (+GFX.res === 200) GFX.res = 250;
+if (![250, 300, 350, 400].includes(+GFX.res)) GFX.res = 350;
+if (!(GFX.radius >= 4 && GFX.radius <= 20)) GFX.radius = 14;
+try {
+  if (!localStorage.getItem('isla-rad14')) {
+    GFX.radius = 14;
+    localStorage.setItem('isla-rad14', '1');
+  }
+} catch (e) {}
+const BAND = 2.2;
+const COLL = [
+  { box: [C[0] - 1.62, C[0] + 1.62, C[2] - 1.62, C[2] - 1.18], top: 2.9 },
+  ...Array.from({ length: 8 }, (_, k) => {
+    const z0 = -1.22 + k * 0.284,
+      z1 = z0 + 0.284;
+    return {
+      box: [C[0] - 1.78, C[0] - 1.42, C[2] + z0, C[2] + z1],
+      top: GY + Math.max(WALL_L(z0), WALL_L(z1), WALL_L((z0 + z1) / 2))
+    };
+  }),
+  ...Array.from({ length: 5 }, (_, k) => {
+    const z0 = -1.22 + k * 0.24,
+      z1 = z0 + 0.24;
+    return {
+      box: [C[0] + 1.42, C[0] + 1.78, C[2] + z0, C[2] + z1],
+      top: GY + Math.max(WALL_R(z0), WALL_R(z1), WALL_R((z0 + z1) / 2))
+    };
+  }).filter(c => c.top > GY + 0.05),
+  ...COLS.map(([x, z, h]) => ({ c: [C[0] + x, C[2] + z, 0.2], top: GY + h + 0.05 })),
+  { box: [C[0] - 0.5, C[0] + 0.5, C[2] - 1.18, C[2] - 0.68], top: GY + 0.56 },
+  { c: [T[0], T[2], 0.5], top: GY + 0.62 },
+  ...TREES.map(([x, z]) => ({ c: [x, z, 0.22], top: 9 }))
+];
+

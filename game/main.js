@@ -1,0 +1,35 @@
+// Punto de entrada: el orden de estos archivos es el orden del juego (todos comparten el mismo ámbito).
+// scripts/build.mjs los junta en game-app.mjs. No cambies el orden sin motivo.
+//@include nucleo/utilidades.js
+//@include mundo/isla-teseracto.js
+//@include mundo/paleta.js
+//@include mundo/geografia.js
+//@include mundo/vidriera.js
+//@include mundo/construir-mundo.js
+//@include personajes/personajes.js
+//@include personajes/parapente-formas.js
+//@include audio/canciones.js
+//@include audio/sonido.js
+//@include nucleo/estado.js
+//@include nucleo/arranque.js
+//@include jugador/suelo-y-colisiones.js
+//@include mundo/dia-y-clima.js
+//@include jugador/estamina-y-salpicaduras.js
+//@include combate/ataques.js
+//@include combate/purpura-hueco.js
+//@include personajes/cambiar-personaje.js
+//@include combate/particulas.js
+//@include fauna/fauna.js
+//@include combate/efectos.js
+//@include combate/lanzar-habilidades.js
+//@include combate/efectos-de-habilidades.js
+//@include jugador/jugador.js
+//@include mundo/actualizar-mundo.js
+//@include mundo/cielo.js
+//@include entrada/teclado-y-raton.js
+//@include combate/catalogo-habilidades.js
+//@include ui/iconos-voxel.js
+//@include ui/grimorio.js
+//@include ui/menus.js
+//@include ui/ajustes-graficos.js
+//@include nucleo/bucle.js
