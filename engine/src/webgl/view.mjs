@@ -175,18 +175,40 @@ export function createDepthSorter() {
       if (!world.cullF || world.cullF.length < count) world.cullF = new Uint8Array(count);
       cullF = world.cullF; const m0 = view[0], m4 = view[4], m8 = view[8], m12 = view[12], m1 = view[1], m5 = view[5], m9 = view[9], m13 = view[13];
       const { tx, ty, mg, hx, hz, r2, ranges } = cl, isl = cl.islets || [], main = cl.main;
+      // (rápido: sin iteradores ni desestructurar dentro del bucle; las islas solo se miran en sus tramos)
       for (let i = 0, o = 0; i < count; i++, o += 16) {
         const x = data[o], y = data[o + 1], z = data[o + 2], dz = -depth[i];
-        let off = dz < 0.05 || Math.abs(m0 * x + m4 * y + m8 * z + m12) > dz * tx + mg || Math.abs(m1 * x + m5 * y + m9 * z + m13) > dz * ty + mg;
-        if (!off) { for (const [a, b] of ranges) if (i >= a && i < b) {
-          // igual que en el shader: cada isla tiene su estado (-1 la tuya: por distancia; -2 oculta; >= 0 entera)
-          let st = -1, found = false;
-          for (const I of isl) { const ix = x - I[0], iz = z - I[1]; if (ix * ix + iz * iz < I[3]) { st = I[4]; found = true; break; } }
-          if (!found && main && main[3] > 0) { const qx = (x - main[1]) / main[3], qz = (z - main[2]) / (main[3] * 0.9); if (qx * qx + qz * qz < 1) st = main[0]; }
-          if (st < -1.5) off = true;
-          else if (st < 0 && r2 > 0) { const ex = x - hx, ez = z - hz; off = ex * ex + ez * ez > r2; }
-          break; } }
-        cullF[i] = off ? 1 : 0;
+        cullF[i] = dz < 0.05 || Math.abs(m0 * x + m4 * y + m8 * z + m12) > dz * tx + mg || Math.abs(m1 * x + m5 * y + m9 * z + m13) > dz * ty + mg ? 1 : 0;
+      }
+      // igual que en el shader: cada isla tiene su estado (-1 la tuya: por distancia; -2 oculta; >= 0 entera).
+      // Un índice cuenta solo en el primer tramo que lo contiene, como antes
+      const nI = isl.length, IX = new Float64Array(nI), IZ = new Float64Array(nI), IR = new Float64Array(nI), IS = new Float64Array(nI);
+      for (let k = 0; k < nI; k++) { IX[k] = isl[k][0]; IZ[k] = isl[k][1]; IR[k] = isl[k][3]; IS[k] = isl[k][4]; }
+      const hasMain = !!(main && main[3] > 0), ms = hasMain ? main[0] : 0, mcx = hasMain ? main[1] : 0, mcz = hasMain ? main[2] : 0,
+        mrx = hasMain ? 1 / main[3] : 0, mrz = hasMain ? 1 / (main[3] * 0.9) : 0;
+      if (!world.cullOwner || world.cullOwner.length !== count) world.cullOwner = new Uint8Array(count);
+      const owner = world.cullOwner;
+      for (let r = 0; r < ranges.length; r++) {
+        let a = Math.max(0, ranges[r][0]); const b = Math.min(count, ranges[r][1]);
+        for (let q = 0; q < r; q++) if (ranges[q][0] <= a && ranges[q][1] > a) a = Math.max(a, ranges[q][1]); // ya visto
+        for (let i = a, o = a * 16; i < b; i++, o += 16) {
+          if (cullF[i]) continue;
+          let seen = false;
+          for (let q = 0; q < r; q++) if (i >= ranges[q][0] && i < ranges[q][1]) { seen = true; break; }
+          if (seen) continue;
+          const x = data[o], z = data[o + 2];
+          // a qué isla pertenece: para los splats fijos (primer tramo) se calcula una vez y se guarda
+          let who = r === 0 ? owner[i] : 0;
+          if (who === 0) {
+            who = 255;
+            for (let k = 0; k < nI; k++) { const ix = x - IX[k], iz = z - IZ[k]; if (ix * ix + iz * iz < IR[k]) { who = k + 1; break; } }
+            if (who === 255 && hasMain) { const qx = (x - mcx) * mrx, qz = (z - mcz) * mrz; if (qx * qx + qz * qz < 1) who = 254; }
+            if (r === 0) owner[i] = who;
+          }
+          const st = who === 255 ? -1 : who === 254 ? ms : IS[who - 1];
+          if (st < -1.5) cullF[i] = 1;
+          else if (st < 0 && r2 > 0) { const ex = x - hx, ez = z - hz; if (ex * ex + ez * ez > r2) cullF[i] = 1; }
+        }
       }
     }
     if (stabilize) {
