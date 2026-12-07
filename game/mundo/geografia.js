@@ -123,6 +123,27 @@ const ISLETS = [
   [-10.8, 16.4, 3.7, GY - 2.2, 'barro'],
   [2.6, -17.6, 3.9, GY - 1.4, 'agua']
 ];
+/* splats que nunca se ven: la panza de la bola de césped (metida dentro de la losa de tierra) y la tapa de la losa (tapada por
+   el césped), de 0,4 a 0,75 por debajo del suelo de cada isla y lejos del canto. Desde arriba los tapa el césped, de lado el
+   canto y desde abajo el fondo de la losa; cerca del canto se dejan, que de lado sí se asoman. Unos 72.000 splats */
+const MARGEN_OCULTO = 0.45;
+function splatOculto(x, y, z) {
+  const d = y - GY;
+  if (d <= -0.4 && d >= -0.75) {
+    // lejos del canto de la principal: basta con estar hondo dentro de un lóbulo (el canto de la unión está más lejos aún)
+    for (const [cx, cz, rx, rz] of LOBES) {
+      const q = Math.hypot((x - cx) / rx, (z - cz) / rz);
+      if ((1 - q) * Math.min(rx, rz) > MARGEN_OCULTO) return true;
+    }
+  }
+  for (const [ix, iz, r, iy] of ISLETS) {
+    const e = y - iy;
+    if (e > -0.4 || e < -0.75) continue;
+    const q = Math.hypot((x - ix) / r, (z - iz) / (r * 0.9));
+    if ((1 - q) * r * 0.9 > MARGEN_OCULTO) return true;
+  }
+  return false;
+}
 const ISLE_NAME = {
   molino: 'Isla del molino',
   hueso: 'Isla del hueso',

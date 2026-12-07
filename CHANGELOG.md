@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.1.6 — 7 de diciembre de 2026
+
+- Fuera unos 71.000 splats que no se veían desde ningún ángulo (de 762.327 a 691.191, un 9 % menos): la panza de la bola
+  de césped de cada isla, metida dentro de la losa de tierra, y la tapa de la losa, tapada por el césped. Cerca del canto
+  se dejan porque de lado sí se asoman. Lo decide `splatOculto()` en `game/mundo/geografia.js`.
+- Admin → Sistema → Depuración: **Cámara libre**. El ratón en vertical (o arrastrar) inclina la cámara desde casi cenital
+  hasta mirar desde debajo de las islas, y la rueda aleja o acerca mucho más sin abrir el mapa.
+
 ## 0.1.5 — 7 de diciembre de 2026
 
 - Ajustes → Imagen: **Distancia del contorno** (14–120, por defecto 60). Antes el contorno desaparecía a unas 14
