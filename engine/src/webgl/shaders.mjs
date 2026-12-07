@@ -85,7 +85,7 @@ ${optical ? `uniform highp sampler2D u_optical;
 flat out vec4 v_optical;
 flat out vec3 v_scatterTint, v_reflectTint;
 flat out float v_opticalFog;` : ''}
-uniform vec4 u_actor, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
+uniform vec4 u_islets[8]; uniform vec4 u_actor, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
 uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
 uniform vec4 u_sh[16]; uniform int u_shn;
 uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -222,10 +222,15 @@ void main(){
   // isla: el mundo sube desde abajo cerca del personaje y se hunde al alejarse (en la GPU, sin reenviar datos)
   float iI = float(a_index); if (u_isle.w > 0.0 && (iI < u_isle.w || (iI >= u_isle2.x && iI < u_isle2.y) || (iI >= u_isle2.z && iI < u_isle2.w))) {
     // la roca de debajo de las islas (u_base) no se desmorona: se funde con un degradado de transparencia más ancho y apenas baja
-    bool iB = iI >= u_base.x && iI < u_base.y; float iD = distance(pos.xz, u_isle.xy), iK = 1.0 - smoothstep(u_isle.z - (iB ? 3.6 : 2.2), u_isle.z, iD);
+    bool iB = iI >= u_base.x && iI < u_base.y; float iD = distance(pos.xz, u_isle.xy), iBand = iB ? 3.6 : 2.2; bool iBlk = false;
+    // las islitas aparecen en bloque: se mide desde su borde más cercano al personaje, igual para todos sus splats
+    for (int k = 0; k < 8; k++) { vec4 I = u_islets[k]; if (I.z <= 0.0) break; if (distance(pos.xz, I.xy) < I.z * 1.35) { iD = max(0.0, distance(u_isle.xy, I.xy) - I.z); iBand = 2.5; iBlk = true; break; } }
+    float iK = 1.0 - smoothstep(u_isle.z - iBand, u_isle.z, iD);
+    // sin transparencias: cada splat aparece entero en su momento (fundido por píxeles), así el contorno se dibuja siempre
     if (iK < 1.0) { float iH1 = fract(float(a_index) * 0.6180339), iH2 = fract(float(a_index) * 0.7548777), iE = (1.0 - iK) * (1.0 - iK);
-      if (iB) { pos.y -= iE * 0.3; alpha *= iK * iK * (3.0 - 2.0 * iK); }
-      else { pos.y -= iE * (0.5 + 1.3 * iH1); pos.x += (iH2 - 0.5) * iE * 0.22; pos.z += (iH1 - 0.5) * iE * 0.22; alpha *= iK < 0.04 ? 0.0 : min(1.0, iK * 1.6); } }
+      if (iBlk) { pos.y -= iE * 1.6; if (iH1 > iK * 1.25) alpha = 0.0; }
+      else if (iB) { pos.y -= iE * 0.3; if (iH2 > iK * iK * (3.0 - 2.0 * iK) * 1.1) alpha = 0.0; }
+      else { pos.y -= iE * (0.5 + 1.3 * iH1); pos.x += (iH2 - 0.5) * iE * 0.22; pos.z += (iH1 - 0.5) * iE * 0.22; if (iK < 0.04 || iH2 > iK * 1.6) alpha = 0.0; } }
     // ataques: u_fN = (x,y,z,radio), u_fNd = (dirx,dirz,fuerza,tipo) tipo 0 = empujón/agujero, 1 = torbellino
     for (int fi = 0; fi < 5; fi++) { vec4 F = fi == 0 ? u_f1 : fi == 1 ? u_f2 : fi == 2 ? u_f3 : fi == 3 ? u_f4 : u_f5, Fd = fi == 0 ? u_f1d : fi == 1 ? u_f2d : fi == 2 ? u_f3d : fi == 3 ? u_f4d : u_f5d; if (F.w <= 0.0 || Fd.z <= 0.0) continue;
       if (Fd.w > 2.5) { // púrpura hueco: lo que queda dentro del recorrido desaparece; lo que está cerca de la esfera cae hacia ella girando

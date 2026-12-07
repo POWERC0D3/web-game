@@ -115,6 +115,7 @@ function frame(now) {
       hx: hero.x,
       hz: hero.z,
       r2: R * R,
+      islets: ISLETS.map(([x, z, r]) => [x, z, r, (r * 1.35) ** 2]),
       ranges: [
         [0, G.staticEnd],
         [G.die0, G.moon0],
@@ -183,6 +184,7 @@ function frame(now) {
     f5: ABX.f5,
     f5d: ABX.f5d,
     base: [G.base0, G.base1, 0, 0],
+    islets: ISLETS_U,
     isle2: [G.die0, G.moon0, G.dyn0, G.star0],
     actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y]
   });

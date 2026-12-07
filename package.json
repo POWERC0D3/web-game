@@ -1,6 +1,6 @@
 {
   "name": "isla-flotante",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Juego de navegador en pixel art 3D con splats gaussianos sobre el motor Ink Studio",
@@ -10,6 +10,7 @@
     "serve": "python3 -m http.server 8000",
     "check": "node scripts/build.mjs && eslint game-app.mjs && prettier --check \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs",
     "test": "python3 tests/humo.py",
+    "publicar": "node scripts/publicar.mjs",
     "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs"
   },
   "devDependencies": {

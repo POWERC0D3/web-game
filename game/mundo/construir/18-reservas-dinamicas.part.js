@@ -67,8 +67,8 @@
   }
   const fall0 = B.count(),
     falls = [];
-  const lip = [-0.1, 5.52],
-    ldir = norm([0.3, 0, 1.0]);
+  const lip = LIP,
+    ldir = [0, 0, 1];
   for (let n = 0; n < 820; n++) {
     falls.push({ u: rnd() - 0.5, t: rnd() * 1.6, sp: 0.9 + rnd() * 0.5 });
     B.iso(0, -99, 0, 0.018 + rnd() * 0.012, P([42, 52, 15, 52, 57][(rnd() * 5) | 0]), 1.2, { em: true, nd: true });

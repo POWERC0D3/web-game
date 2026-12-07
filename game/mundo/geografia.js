@@ -41,7 +41,7 @@ const BARE = [
   [-8.2, 2.8, 0.95],
   [6.6, -5.2, 1.0],
   [-3.2, -7.6, 0.9],
-  [-1.4, 1.2, 0.7]
+  [-0.6, -3.6, 0.7]
 ]; // calvas sin hierba
 const bareAt = (x, z) =>
   BARE.some(([bx, bz, r]) => {
@@ -59,10 +59,14 @@ const RIV = [
   [-5.8, 0.9],
   [-4.4, 2.4],
   [-2.8, 3.5],
-  [-1.1, 4.3],
-  [-0.2, 5.0],
-  [0.1, 6.0]
+  [-1.3, 4.25],
+  [-0.6, 4.85],
+  [-0.45, 5.5],
+  [-0.45, 6.3]
 ];
+// borde de la cascada: el río cae recto hacia +z en un tramo donde el canto de la isla es plano
+const LIP = [-0.45, 5.47],
+  LIP_HW = 0.46;
 const POND = [-7.0, -0.6, 1.45];
 const RIVL = [];
 {
@@ -91,7 +95,11 @@ function river(x, z) {
       bs = RIVL[k] + u * Math.sqrt(L2);
     }
   }
-  const hw = 0.42 + 0.1 * Math.sin(bs * 1.3),
+  const hw = lerp(
+      0.42 + 0.1 * Math.sin(bs * 1.3),
+      LIP_HW,
+      smooth(RIVL[RIVL.length - 1] - 2.4, RIVL[RIVL.length - 1] - 1.2, bs)
+    ),
     dp = Math.hypot(x - POND[0], z - POND[1]);
   if (dp < POND[2] && dp / POND[2] < best / hw) return { d: dp, s: 0, hw: POND[2], e: dp / POND[2] };
   return { d: best, s: bs, hw, e: best / hw };
@@ -153,6 +161,9 @@ const MUD = (() => {
 const inLagoon = (x, z) => Math.hypot((x - LAGOON.x) / LAGOON.r, (z - LAGOON.z) / (LAGOON.r * 0.85)) < 0.9;
 const inMud = (x, z) => MUD.pools.some(([px, pz, pr]) => Math.hypot(x - px, (z - pz) * 1.2) < pr * 0.9);
 const CRE = [];
+// las islitas para el shader (aparecen en bloque): x, z, radio, 0; hasta 8
+const ISLETS_U = new Float32Array(32);
+ISLETS.slice(0, 8).forEach(([x, z, r], k) => ISLETS_U.set([x, z, r, 0], k * 4));
 const ISLET_COLL = [];
 const G_CASC = { i0: 0, i1: 0 },
   G_CASC2 = { i0: 0, i1: 0 };

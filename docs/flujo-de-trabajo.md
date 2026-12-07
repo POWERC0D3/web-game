@@ -34,6 +34,11 @@ Cada carpeta se construye y se sirve por separado (`npm run build` y `npm run se
 
 Para quedarte con una variación: `git switch main && git merge variacion/parapente`.
 
+## Publicar la demo
+
+`npm run publicar` genera la carpeta `publicar/` (no se sube a Git) con todo lo que va al artifact de claude.ai.
+Allí el motor está en la raíz (`src/`, `dist/`, `webgl.mjs`…) en vez de en `engine/`; el script reescribe las rutas.
+
 ## Motor
 
 `engine/` es una copia de la parte de Ink Studio que usamos (licencia MIT en `engine/LICENSE`), con tres

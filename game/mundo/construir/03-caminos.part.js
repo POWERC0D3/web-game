@@ -96,7 +96,7 @@
       for (let x = bx - br; x <= bx + br; x += 0.065) {
         const jx = x + (rnd() - 0.5) * 0.04,
           jz = z + (rnd() - 0.5) * 0.04;
-        if (!bareAt(jx, jz) || !inIsland(jx, jz, 0.95) || river(jx, jz).e < 1.15) continue;
+        if (!bareAt(jx, jz) || !inIsland(jx, jz, 0.95) || river(jx, jz).e < 1.15 || nearPath(jx, jz, 0.62)) continue;
         B.disc(
           jx,
           GY + 0.012,

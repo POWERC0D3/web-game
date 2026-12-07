@@ -3,8 +3,10 @@
   for (let z = -2.0; z <= 6.2; z += 0.045)
     for (let x = -8.4; x <= 0.8; x += 0.045) {
       const rv = river(x, z);
-      if (rv.e > 1.0 || !inIsland(x, z, 0.995)) continue;
-      water.push({ i: B.count(), x, z, s: rv.s, e: rv.e, h: rnd(), last: -1, pud: 0 });
+      if (rv.e > 1.0 || !inIsland(x, z, 0.995) || z > LIP[1] + 0.02) continue;
+      // f: cercanía al borde de la cascada (0 lejos, 1 en el borde) para el degradado de espuma
+      const f = rv.s > 2 ? clamp(1 - (LIP[1] - z) / 1.1, 0, 1) : 0;
+      water.push({ i: B.count(), x, z, s: rv.s, e: rv.e, h: rnd(), last: -1, pud: 0, f });
       B.disc(x, GY + 0.012, z, [0, 1, 0], 0.03, 0.006, P(15), 2.8, {});
     }
   for (const [px, pz, pr] of PUDDLES)

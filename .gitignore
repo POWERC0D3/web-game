@@ -6,3 +6,4 @@ game-app.mjs
 game-app.mjs.map
 tests/capturas/
 *.png
+publicar/

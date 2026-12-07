@@ -60,11 +60,25 @@ document.getElementById('mMenu').onclick = () => openMenu();
 const volM = document.getElementById('vMaster'),
   volMu = document.getElementById('vMusic'),
   dayIn = document.getElementById('vDay');
+// volúmenes por tipo de sonido: ambiente, animales y jugador
+const VOL_CAT = [
+  ['amb', document.getElementById('vAmb')],
+  ['anim', document.getElementById('vAnim')],
+  ['ply', document.getElementById('vPly')]
+];
+for (const [k, el] of VOL_CAT) {
+  el.value = SND[k] * 100;
+  el.oninput = () => {
+    saveSnd();
+    refreshMenu();
+  };
+}
 volM.value = SND.master * 100;
 volMu.value = SND.music * 100;
 const saveSnd = () => {
   SND.master = volM.value / 100;
   SND.music = volMu.value / 100;
+  for (const [k, el] of VOL_CAT) SND[k] = el.value / 100;
   try {
     localStorage.setItem('isla-snd', JSON.stringify(SND));
   } catch (e) {}
@@ -298,4 +312,5 @@ function refreshMenu() {
   }
   document.getElementById('vMasterL').textContent = Math.round(volM.value) + '%';
   document.getElementById('vMusicL').textContent = Math.round(volMu.value) + '%';
+  for (const [k, el] of VOL_CAT) document.getElementById(el.id + 'L').textContent = Math.round(el.value) + '%';
 }

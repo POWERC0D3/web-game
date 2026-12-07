@@ -1,5 +1,6 @@
 /* ======================= sonido: efectos y reproductor de canciones (WebAudio) ======================= */
-const SND = { master: 0.9, music: 0.5 };
+// volúmenes (0–1): general, música, ambiente (viento, lluvia, río, cascada…), animales y jugador (pasos, saltos, habilidades…)
+const SND = { master: 0.9, music: 0.5, amb: 1, anim: 1, ply: 1 };
 try {
   Object.assign(SND, JSON.parse(localStorage.getItem('isla-snd') || '{}'));
 } catch (e) {}
@@ -31,6 +32,14 @@ const Snd = {
     wet.gain.value = 0.5;
     this.rev.connect(wet);
     wet.connect(this.master);
+    // un canal por tipo de sonido, cada uno con su envío a la reverberación
+    this.bus = {};
+    this.busRev = {};
+    for (const k of ['amb', 'anim', 'ply']) {
+      (this.bus[k] = c.createGain()).connect(this.master);
+      (this.busRev[k] = c.createGain()).connect(this.rev);
+      this.bus[k].gain.value = this.busRev[k].gain.value = SND[k];
+    }
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate),
       nd = nb.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -64,7 +73,7 @@ const Snd = {
     rhp.frequency.value = 700;
     this.gRain = c.createGain();
     this.gRain.gain.value = 0.015;
-    loop(nb, rbp, rhp, this.gRain).connect(this.master);
+    loop(nb, rbp, rhp, this.gRain).connect(this.bus.amb);
     // viento
     this.wlp = c.createBiquadFilter();
     this.wlp.type = 'lowpass';
@@ -72,7 +81,7 @@ const Snd = {
     this.wlp.Q.value = 2;
     this.gWind = c.createGain();
     this.gWind.gain.value = 0.02;
-    loop(bb, this.wlp, this.gWind).connect(this.master);
+    loop(bb, this.wlp, this.gWind).connect(this.bus.amb);
     // pad ambiental
     const plp = c.createBiquadFilter();
     plp.type = 'lowpass';
@@ -82,8 +91,8 @@ const Snd = {
     gp.gain.value = 0.0;
     gp.gain.linearRampToValueAtTime(0.05, now + 4);
     plp.connect(gp);
-    gp.connect(this.master);
-    gp.connect(this.rev);
+    gp.connect(this.bus.amb);
+    gp.connect(this.busRev.amb);
     if (false)
       for (const [f, ty] of [
         [110, 'triangle'],
@@ -117,7 +126,7 @@ const Snd = {
       o.start();
     }
     hl.connect(this.gHole);
-    this.gHole.connect(this.master);
+    this.gHole.connect(this.bus.amb);
     // cristal del teseracto
     this.gTess = c.createGain();
     this.gTess.gain.value = 0;
@@ -141,7 +150,7 @@ const Snd = {
       o.start();
     }
     trem.connect(this.gTess);
-    this.gTess.connect(this.master);
+    this.gTess.connect(this.bus.amb);
     this.gTess.connect(this.rev);
     // coro de la capilla
     this.gChoir = c.createGain();
@@ -164,14 +173,14 @@ const Snd = {
       o.start();
     }
     this.gChoir.connect(this.rev);
-    this.gChoir.connect(this.master);
+    this.gChoir.connect(this.bus.amb);
     // río y cascada
     const fbp = c.createBiquadFilter();
     fbp.type = 'lowpass';
     fbp.frequency.value = 1400;
     this.gRiver = c.createGain();
     this.gRiver.gain.value = 0;
-    loop(nb, fbp, this.gRiver).connect(this.master);
+    loop(nb, fbp, this.gRiver).connect(this.bus.amb);
     this.on = true;
     this.startMusic();
   },
@@ -365,9 +374,29 @@ const Snd = {
       }
     }, 120);
   },
+  // categoría de los sonidos sueltos que se disparan ahora: 'ply' (jugador, por defecto), 'anim' o 'amb'
+  cat: 'ply',
+  out(cat = this.cat) {
+    return this.bus ? this.bus[cat] : this.master;
+  },
+  outRev(cat = this.cat) {
+    return this.busRev ? this.busRev[cat] : this.rev;
+  },
+  as(cat, fn) {
+    const k = this.cat;
+    this.cat = cat;
+    try {
+      fn();
+    } finally {
+      this.cat = k;
+    }
+  },
   setVolumes() {
     if (!this.ctx) return;
     const c = this.ctx.currentTime;
+    if (this.bus)
+      for (const k of ['amb', 'anim', 'ply'])
+        for (const n of [this.bus[k], this.busRev[k]]) n.gain.setTargetAtTime(SND[k], c, 0.1);
     this.master.gain.setTargetAtTime(this.on ? SND.master : 0, c, 0.1);
     if (this.mus) this.mus.gain.setTargetAtTime(SND.music * 0.11, c, 0.1);
   },
@@ -376,7 +405,7 @@ const Snd = {
     this.on = !this.on;
     this.master.gain.setTargetAtTime(this.on ? SND.master : 0, this.ctx.currentTime, 0.2);
   },
-  burst(freq, dur, vol, type = 'lowpass', toRev = false) {
+  burst(freq, dur, vol, type = 'lowpass', toRev = false, cat = this.cat) {
     if (!this.on) return;
     const c = this.ctx,
       s = c.createBufferSource();
@@ -390,12 +419,12 @@ const Snd = {
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     s.connect(f);
     f.connect(g);
-    g.connect(this.master);
-    if (toRev) g.connect(this.rev);
+    g.connect(this.out(cat));
+    if (toRev) g.connect(this.outRev(cat));
     s.start(t, Math.random() * 1.5);
     s.stop(t + dur + 0.05);
   },
-  tone(f0, f1, dur, vol, type = 'sine', toRev = true) {
+  tone(f0, f1, dur, vol, type = 'sine', toRev = true, cat = this.cat) {
     if (!this.on) return;
     const c = this.ctx,
       o = c.createOscillator(),
@@ -408,8 +437,8 @@ const Snd = {
     g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
-    g.connect(this.master);
-    if (toRev) g.connect(this.rev);
+    g.connect(this.out(cat));
+    if (toRev) g.connect(this.outRev(cat));
     o.start(t);
     o.stop(t + dur + 0.05);
   },
@@ -429,8 +458,8 @@ const Snd = {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
     s.connect(f);
     f.connect(g);
-    g.connect(this.master);
-    g.connect(this.rev);
+    g.connect(this.out());
+    g.connect(this.outRev());
     s.start(t, Math.random());
     s.stop(t + 0.3);
   },
@@ -459,8 +488,8 @@ const Snd = {
       o.connect(f);
       o2.connect(f);
       f.connect(g);
-      g.connect(this.master);
-      g.connect(this.rev);
+      g.connect(this.out());
+      g.connect(this.outRev());
       o.start();
       o2.start();
       this.ch = { o, o2, g };
@@ -497,8 +526,8 @@ const Snd = {
       g.gain.value = 0;
       s.connect(f);
       f.connect(g);
-      g.connect(this.master);
-      g.connect(this.rev);
+      g.connect(this.out());
+      g.connect(this.outRev());
       s.start();
       const l = c.createOscillator(),
         lg = c.createGain();
@@ -601,40 +630,40 @@ const Snd = {
     }
   },
   oink(v, f = 1) {
-    this.tone(230 * f, 170 * f, 0.11, 0.07 * v, 'sawtooth');
-    setTimeout(() => this.tone(210 * f, 150 * f, 0.1, 0.06 * v, 'sawtooth'), 140);
-    this.burst(500 * f, 0.15, 0.06 * v, 'lowpass');
+    this.tone(230 * f, 170 * f, 0.11, 0.07 * v, 'sawtooth', true, 'anim');
+    setTimeout(() => this.tone(210 * f, 150 * f, 0.1, 0.06 * v, 'sawtooth', true, 'anim'), 140);
+    this.burst(500 * f, 0.15, 0.06 * v, 'lowpass', false, 'anim');
   },
   squeal(v, f = 1) {
-    this.tone(750 * f, 1200 * f, 0.22, 0.05 * v, 'square');
-    setTimeout(() => this.tone(1100 * f, 800 * f, 0.18, 0.04 * v, 'square'), 200);
+    this.tone(750 * f, 1200 * f, 0.22, 0.05 * v, 'square', true, 'anim');
+    setTimeout(() => this.tone(1100 * f, 800 * f, 0.18, 0.04 * v, 'square', true, 'anim'), 200);
   },
   cluck(v) {
     for (let k = 0; k < 3; k++)
-      setTimeout(() => this.tone(900 + Math.random() * 200, 650, 0.05, 0.04 * v, 'square'), k * 110);
+      setTimeout(() => this.tone(900 + Math.random() * 200, 650, 0.05, 0.04 * v, 'square', true, 'anim'), k * 110);
   },
   caw(v) {
-    this.burst(900, 0.28, 0.12 * v, 'bandpass');
-    this.tone(520, 380, 0.28, 0.05 * v, 'sawtooth');
+    this.burst(900, 0.28, 0.12 * v, 'bandpass', false, 'anim');
+    this.tone(520, 380, 0.28, 0.05 * v, 'sawtooth', true, 'anim');
   },
   croak(v) {
-    this.tone(150, 110, 0.12, 0.08 * v, 'square');
-    setTimeout(() => this.tone(140, 100, 0.12, 0.07 * v, 'square'), 160);
+    this.tone(150, 110, 0.12, 0.08 * v, 'square', true, 'anim');
+    setTimeout(() => this.tone(140, 100, 0.12, 0.07 * v, 'square', true, 'anim'), 160);
   },
   quack(v) {
-    this.tone(540, 420, 0.13, 0.05 * v, 'sawtooth');
-    this.burst(1400, 0.1, 0.05 * v, 'bandpass');
+    this.tone(540, 420, 0.13, 0.05 * v, 'sawtooth', true, 'anim');
+    this.burst(1400, 0.1, 0.05 * v, 'bandpass', false, 'anim');
   },
   plop(v) {
-    this.tone(700, 240, 0.12, 0.07 * v, 'sine');
-    this.burst(2200, 0.18, 0.06 * v, 'bandpass');
+    this.tone(700, 240, 0.12, 0.07 * v, 'sine', true, 'anim');
+    this.burst(2200, 0.18, 0.06 * v, 'bandpass', false, 'anim');
   },
   chime() {
     const n = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7][(Math.random() * 7) | 0];
     this.tone(n, n * 1.002, 0.9, 0.025, 'sine');
   },
   drop() {
-    this.burst(3000 + Math.random() * 4000, 0.03, 0.03 + Math.random() * 0.03, 'bandpass');
+    this.burst(3000 + Math.random() * 4000, 0.03, 0.03 + Math.random() * 0.03, 'bandpass', false, 'amb');
   },
   update(t, hero, speed) {
     if (!this.ctx || !this.on) return;
@@ -658,18 +687,20 @@ const Snd = {
                 f * (1.1 + Math.random() * 0.3),
                 0.07 + Math.random() * 0.05,
                 0.012,
-                'sine'
+                'sine',
+                true,
+                'anim'
               ),
             k * (90 + Math.random() * 60)
           );
       } else if (night) {
         this.amb = 0.6 + Math.random() * 2.5;
         if (Math.random() < 0.15) {
-          this.tone(420, 380, 0.35, 0.02, 'sine');
-          setTimeout(() => this.tone(400, 360, 0.5, 0.018, 'sine'), 420);
+          this.tone(420, 380, 0.35, 0.02, 'sine', true, 'anim');
+          setTimeout(() => this.tone(400, 360, 0.5, 0.018, 'sine', true, 'anim'), 420);
         } else
           for (let k = 0; k < 3; k++)
-            setTimeout(() => this.burst(4800 + Math.random() * 900, 0.04, 0.012, 'bandpass'), k * 70);
+            setTimeout(() => this.burst(4800 + Math.random() * 900, 0.04, 0.012, 'bandpass', false, 'anim'), k * 70);
       } else this.amb = 2 + Math.random() * 3;
     }
     const gust = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1);
@@ -681,9 +712,9 @@ const Snd = {
     );
     hero.inGeyser = 0;
     const rv = river(hero.x, hero.z),
-      dfall = Math.hypot(hero.x - -0.1, hero.z - 5.5);
+      dfall = Math.hypot(hero.x - LIP[0], hero.z - LIP[1]);
     this.gRiver.gain.setTargetAtTime(
-      0.09 * smooth(3.5, 0.3, Math.max(0, rv.d - rv.hw)) + 0.12 * smooth(5, 1, dfall),
+      0.07 * smooth(3.5, 0.3, Math.max(0, rv.d - rv.hw)) + 0.045 * smooth(5, 1, dfall),
       c,
       0.3
     );

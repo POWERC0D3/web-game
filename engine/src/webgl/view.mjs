@@ -174,11 +174,14 @@ export function createDepthSorter() {
     if (cl && !instances) {
       if (!world.cullF || world.cullF.length < count) world.cullF = new Uint8Array(count);
       cullF = world.cullF; const m0 = view[0], m4 = view[4], m8 = view[8], m12 = view[12], m1 = view[1], m5 = view[5], m9 = view[9], m13 = view[13];
-      const { tx, ty, mg, hx, hz, r2, ranges } = cl;
+      const { tx, ty, mg, hx, hz, r2, ranges } = cl, isl = cl.islets || [], R = Math.sqrt(r2);
       for (let i = 0, o = 0; i < count; i++, o += 16) {
         const x = data[o], y = data[o + 1], z = data[o + 2], dz = -depth[i];
         let off = dz < 0.05 || Math.abs(m0 * x + m4 * y + m8 * z + m12) > dz * tx + mg || Math.abs(m1 * x + m5 * y + m9 * z + m13) > dz * ty + mg;
-        if (!off && r2 > 0) { for (const [a, b] of ranges) if (i >= a && i < b) { const ex = x - hx, ez = z - hz; off = ex * ex + ez * ez > r2; break; } }
+        if (!off && r2 > 0) { for (const [a, b] of ranges) if (i >= a && i < b) { const ex = x - hx, ez = z - hz; off = ex * ex + ez * ez > r2;
+          // islitas en bloque: se ve entera o no se ve (igual que en el shader)
+          for (const I of isl) { const ix = x - I[0], iz = z - I[1]; if (ix * ix + iz * iz < I[3]) { off = Math.hypot(hx - I[0], hz - I[1]) - I[2] > R; break; } }
+          break; } }
         cullF[i] = off ? 1 : 0;
       }
     }

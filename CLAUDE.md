@@ -9,5 +9,6 @@
   (prueba de humo con capturas en `tests/capturas/`).
 - `engine/` es el motor Ink Studio (MIT). Solo se toca si hace falta; cualquier cambio se añade también a
   `engine/cambios-nuestros.patch`.
-- La demo pública es un artifact de claude.ai: se publica la raíz (`index.html`, `game-app.mjs`, `styles/`, `engine/`).
+- La demo pública es un artifact de claude.ai: `npm run publicar` deja en `publicar/` lo que se sube (con el motor en
+  la raíz, como espera el artifact).
 - Ramas: `main` es la versión buena; las variaciones van en ramas propias (ver `docs/flujo-de-trabajo.md`).

@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.1.1 — 7 de diciembre de 2026
+
+- Las islitas lejanas aparecen **en bloque**: toda la isla sube y se rellena a la vez cuando entra en la distancia de
+  carga, en vez de cortarse por donde pasa el círculo. Al cargar ya no hay transparencias, así que el contorno se
+  dibuja en todos los píxeles (también en la parte de abajo de las islas).
+- El sol-luna mira siempre a la cámara: su contorno sigue el borde redondo desde cualquier ángulo.
+- El río termina recto en un tramo plano del borde, se estrecha un poco antes de caer y se llena de vetas de espuma
+  cada vez más claras; las gotas de la cascada empiezan antes del borde, así que no queda agua sin caer.
+- La cascada suena más baja.
+- Sonido: nuevos volúmenes de **ambiente** (viento, lluvia, río, cascada), **animales** (bichos, pájaros, grillos,
+  peces) y **jugador** (pasos, saltos, habilidades) en Ajustes → Sonido.
+- La calva de tierra que pisaba el camino de la capilla se ha movido, y la tierra ya no invade ningún camino.
+
 ## 0.1.0 — 7 de diciembre de 2026
 
 Primera versión con el proyecto organizado.
