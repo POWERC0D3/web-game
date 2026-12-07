@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.1.5 — 7 de diciembre de 2026
+
+- Ajustes → Imagen: **Distancia del contorno** (14–120, por defecto 60). Antes el contorno desaparecía a unas 14
+  unidades de la cámara porque el motor solo guardaba la profundidad en ese margen; ahora se puede ampliar. En el mapa
+  se amplía solo para verlo todo.
+- Wall jump en los cantos de las islas: al chocar con el lateral cuenta como una pared más.
+- La luna vuelve a ser la semiesfera de la 0.1.2 (se deshace el disco plano de la 0.1.3).
+
 ## 0.1.4 — 7 de diciembre de 2026
 
 - El canto de las islas es sólido: volando o cayendo contra el lateral de una isla (por debajo de su suelo) chocas y

@@ -164,6 +164,9 @@ function frame(now) {
     for (let r = G.mark0 >> 9; r <= (G.mark0 + 47) >> 9; r++) G.stage.rows[r] = 1;
   }
   dibujarHitboxes();
+  // el motor guarda la profundidad en un margen de ±radius alrededor del objetivo de la cámara: más allá todo cuenta
+  // como cielo y no lleva contorno. Este ajuste lo amplía (en el mapa, lo bastante para verlo todo)
+  G.world.radius = Math.max(GFX.outline, lerp(0, 90, MAP.e));
   renderer.render(G.world, {
     raw: ADM.nopix,
     width: AW,
@@ -356,6 +359,9 @@ globalThis.__game = {
   hero,
   cam,
   keys,
+  ISLA_SOLIDA,
+  chocarCanto,
+  GFX,
   G: () => G,
   WX,
   HOL,
