@@ -1,9 +1,18 @@
 /* ---------------- bucle ---------------- */
 let AW = 384,
   AH = 240;
+// resolución automática (GFX.res = 0): sigue al zoom. Cámara pegada al personaje → Low res (250); alejada del todo
+// o en el mapa → HD (400); en medio pasa por Bajo (300) y Por defecto (350). Va de 10 en 10 para no cambiar cada fotograma.
+let resAhora = 0;
+function resAuto() {
+  const z = clamp(cam.dist / cam.distT, ZMIN, ZMAX),
+    k = Math.max(Math.log(z / ZMIN) / Math.log(ZMAX / ZMIN), MAP.e);
+  return Math.round(lerp(250, 400, k) / 10) * 10;
+}
 function size() {
-  const a = innerWidth / innerHeight,
-    r = ADM.nopix ? Math.min(innerHeight * (devicePixelRatio || 1), 900) : GFX.res; // sin filtro: casi a resolución de pantalla
+  const a = innerWidth / innerHeight;
+  resAhora = GFX.res || resAuto();
+  const r = ADM.nopix ? Math.min(innerHeight * (devicePixelRatio || 1), 900) : resAhora; // sin filtro: casi a resolución de pantalla
   if (a >= 1) {
     AH = r;
     AW = Math.round(r * a);
@@ -87,6 +96,7 @@ function frame(now) {
       tz: lerp(ctz, hero.z, e)
     };
   }
+  if (!GFX.res && resAuto() !== resAhora) size();
   if (HOL.shake > 0.01) {
     const a = HOL.shake * HOL.shake * 0.12;
     RC.tx += (Math.random() - 0.5) * a;
