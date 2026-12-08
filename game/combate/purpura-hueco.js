@@ -182,8 +182,6 @@ function updateHollow(t, dt) {
         R.boom += dt;
         const u = R.boom / 0.9,
           k = 1 - u;
-        HOL.f3 = [R.p[0], R.p[1], R.p[2], 0.6 + 2.4 * Math.min(1, u * 3)];
-        HOL.f3d = [0, 0, 2.2 * k * k, 0];
         for (let n = 0; n < 80; n++) {
           const o = (i0 + 640 + n) * 16,
             a = n * 2.39996,
@@ -216,8 +214,6 @@ function updateHollow(t, dt) {
         D[o + 2] = Bl.p[2] + Math.sin(a) * r;
         D[o + 3] = 2.4 * k * Math.sin(ph * Math.PI);
       }
-      HOL.f3 = [Bl.p[0], Bl.p[1], Bl.p[2], 2.6];
-      HOL.f3d = [0, 0, k, 4];
       if (u >= 1) HOL.blue = null;
     }
   } else {

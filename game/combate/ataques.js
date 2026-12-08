@@ -7,11 +7,7 @@ const ATK = {
   slashDir: [0, 1],
   lunge: 0,
   lungeDir: [0, 1],
-  vortex: 0,
-  f1: [0, 0, 0, 0],
-  f1d: [0, 0, 0, 0],
-  f2: [0, 0, 0, 0],
-  f2d: [0, 0, 0, 0]
+  vortex: 0
 };
 function moveKey() {
   const m = EQUIP.Shift;
@@ -42,7 +38,6 @@ function attackUp(btn) {
     if (ATK.lT > 0.45) {
       ATK.lunge = 0.5;
       ATK.lungeDir = f;
-      ATK.lungeA = [hero.x, hero.z];
       ATK.tunnel = 0;
       hero.vx = f[0] * 12 + hero.vx * 0.2;
       hero.vz = f[1] * 12 + hero.vz * 0.2;

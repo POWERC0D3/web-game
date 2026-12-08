@@ -37,28 +37,15 @@ function updateAttacks(t, dt) {
     sa = Math.atan2(ATK.slashDir[0], ATK.slashDir[1]);
   if (ATK.lunge > 0) {
     ATK.lunge -= dt;
-    ATK.lungeB = [hero.x, hero.z];
-    ATK.f1 = [ATK.lungeA[0], hero.y + 0.3, ATK.lungeA[1], 2.0];
-    ATK.f1d = [hero.x, hero.z, 0.6, 2];
     if (ATK.lunge <= 0) ATK.tunnel = 1.5;
-  } else if (ATK.tunnel > 0) {
-    ATK.tunnel -= dt;
-    ATK.f1d = [ATK.lungeB[0], ATK.lungeB[1], 0.6 * Math.min(1, ATK.tunnel / 0.5), 2];
-  } else if (se < 1) {
-    const head = Math.min(1, se / 0.55),
-      a = sa + (head - 0.5) * 2.6 * side,
-      c = [hero.x + Math.sin(a) * 0.8, hero.y + 0.3, hero.z + Math.cos(a) * 0.8];
-    ATK.f1 = [...c, 1.1];
-    ATK.f1d = [Math.sin(a), Math.cos(a), 0.45 * (1 - se), 0];
-  } else ATK.f1d = [0, 0, Math.max(0, ATK.f1d[2] - dt * 1.2), 0];
+  } else if (ATK.tunnel > 0) ATK.tunnel -= dt;
+  // (los ataques ya no apartan ni abren túneles en el mundo: solo partículas)
   // torbellino delante del mago mientras se mantiene
   ATK.vortex = clamp(ATK.vortex + (ATK.rDown ? dt * 1.8 : -dt * 1.2), 0, 1);
   if (ATK.vortex > 0) {
     const c = [hero.x + f[0] * 2.0, hero.y + 0.2, hero.z + f[1] * 2.0];
-    ATK.f2 = [...c, 1.9];
-    ATK.f2d = [f[0], f[1], 0.85 * ATK.vortex, 1];
     ATK.vc = c;
-  } else ATK.f2d = [0, 0, 0, 1];
+  }
   // partículas: arco del tajo, estela de la estocada, espiral del torbellino
   let id = G.atk0;
   for (let n = 0; n < 40; n++, id++) {

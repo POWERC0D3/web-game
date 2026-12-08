@@ -85,7 +85,7 @@ function castDash(id, dir) {
         3
       );
     }
-    pulse('p4', [hero.x, hero.y + 0.2, hero.z], 1.6, 1.2, 1, 0.5);
+    pulse('p4', [hero.x, hero.y + 0.2, hero.z], 1.2, 0.5, 0, 0.35); // aparta un poco (sin torbellino), lo más flojo
     Snd.burst(1200, 0.4, 0.15, 'bandpass');
     Snd.tone(300, 1200, 0.35, 0.04, 'triangle');
   }
@@ -132,7 +132,6 @@ function castBasic(id) {
     bolt(h, e);
     setTimeout(() => bolt(h, e, [57, 39, 34], 20, 0.45), 60);
     burst(e, 18, 2.8, [39, 57, 34], 0, 0.35);
-    pulse('p4', e, 1.4, 1.5, 0, 0.35);
     flash(0.18, 40);
     Snd.burst(3200, 0.25, 0.25, 'bandpass');
     Snd.burst(120, 0.35, 0.25, 'lowpass');

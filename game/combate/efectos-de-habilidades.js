@@ -20,7 +20,7 @@ function updateAbilities(t, dt) {
       hit = Math.hypot(cx - q.p[0], cz - q.p[2]) > 1e-4;
     if (q.t > 0.85 || hit) {
       burst(q.p, 14, 2.2, [39, 51, 62], 0, 0.4);
-      pulse('p5', q.p.slice(), 0.9, 1, 0, 0.3);
+      pulse('p5', q.p.slice(), 0.45, 0.5, 0, 0.3); // lo único que aparta: flojo
       Snd.burst(2400, 0.1, 0.08, 'bandpass');
       ABX.proj.splice(k, 1);
     }
@@ -37,7 +37,6 @@ function updateAbilities(t, dt) {
         0,
         1.5
       );
-    pulse('p4', [hero.x, hero.y + 0.3, hero.z], 1.1, 1.3, 0, 0.12);
   }
   // sombra: el mago se vuelve casi invisible y deja humo
   if (G.heroD) {
@@ -88,7 +87,6 @@ function updateAbilities(t, dt) {
           2
         );
       }
-      pulse('p4', [hero.x, hero.y + 0.3, hero.z], 1.5, 1.1, 0, 0.15);
       if (t - (ABX.hum || 0) > 0.5) {
         ABX.hum = t;
         Snd.tone(330, 330, 0.5, 0.012, 'sine');
@@ -109,9 +107,6 @@ function updateAbilities(t, dt) {
           1
         );
       }
-      ABX.f4 = [h[0] + f[0] * L, h[1], h[2] + f[1] * L, 1.3];
-      ABX.f4d = [h[0], h[2], 1.0, 2];
-      ABX.p4 = null;
       if (t - (ABX.hum || 0) > 0.3) {
         ABX.hum = t;
         Snd.burst(4000 + Math.random() * 2000, 0.3, 0.05, 'highpass');
@@ -139,8 +134,7 @@ function updateAbilities(t, dt) {
       const b = m.b;
       burst([b[0], b[1] + 0.2, b[2]], 60, 6, [39, 32, 31, 46, 1], 1, 0.9, 6, 2);
       burst([b[0], b[1] + 0.3, b[2]], 30, 2, [55, 54, 53], 2, 1.4, -0.3, 0.5);
-      pulse('p4', [b[0], b[1] + 0.3, b[2]], 3, 2.4, 0, 0.9);
-      pulse('p5', [b[0], b[1] - 0.2, b[2]], 1.0, 1, 3, 2.2);
+      pulse('p5', [b[0], b[1] - 0.2, b[2]], 1.0, 1, 3, 2.5); // un hueco en el suelo que dura 2,5 s (sin empujón)
       HOL.shake = Math.max(HOL.shake, 0.7);
       flash(0.45, 70);
       Snd.burst(70, 1.6, 0.5, 'lowpass', true);
@@ -166,9 +160,6 @@ function updateAbilities(t, dt) {
         0.5
       );
     }
-    ABX.f4 = [p[0], p[1] + 0.5, p[2], 1.6];
-    ABX.f4d = [0, 0, 1, 1];
-    ABX.p4 = null;
     const d = Math.hypot(hero.x - p[0], hero.z - p[2]);
     if (d < 0.9 && hero.y < p[1] + 6) {
       hero.vy = Math.max(hero.vy, 6.5);
@@ -189,7 +180,6 @@ function updateAbilities(t, dt) {
         y = groundAt(x, z, hero.y + 4) ?? hero.y;
       bolt([x + rr(1.5), y + 9, z + rr(1.5)], [x, y, z], [39, 39, 57, 62], 34, 0.9);
       burst([x, y + 0.1, z], 24, 3.5, [39, 57, 62], 0, 0.4, 4, 1);
-      pulse('p5', [x, y + 0.3, z], 1.8, 2, 0, 0.4);
       flash(0.25, 50);
       HOL.shake = Math.max(HOL.shake, 0.35);
       Snd.burst(3000, 0.18, 0.3, 'bandpass');
@@ -228,13 +218,8 @@ function updateAbilities(t, dt) {
     const q = ABX[sl],
       f = sl === 'p4' ? 'f4' : 'f5';
     if (!q) {
-      if (
-        sl === 'p5' ||
-        !(ABX.hold === 'frost' || ABX.hold === 'dragon' || ABX.geys.length || ABX.nova || ABX.leaf || ABX.sing)
-      ) {
-        ABX[f] = [0, 0, 0, 0];
-        ABX[f + 'd'] = [0, 0, 0, 0];
-      }
+      ABX[f] = [0, 0, 0, 0];
+      ABX[f + 'd'] = [0, 0, 0, 0];
       continue;
     }
     q.t += dt;
@@ -294,7 +279,6 @@ function updateAbilities(t, dt) {
       const a = b.t * 30 + (k * Math.PI) / 2;
       fx([b.p[0] + Math.cos(a) * 0.22, b.p[1], b.p[2] + Math.sin(a) * 0.22], [0, 0, 0], 0.15, [39, 57, 34], k % 2);
     }
-    pulse('p5', b.p.slice(), 0.9, 1, 0, 0.12);
   }
   // bola de fuego
   if (ABX.fball) {
@@ -316,7 +300,6 @@ function updateAbilities(t, dt) {
       gy = groundAt(q.p[0], q.p[2], q.p[1] + 0.5);
     if (Math.hypot(cx - q.p[0], cz - q.p[2]) > 1e-4 || q.t > 0.9 || (gy !== null && q.p[1] < gy + 0.1)) {
       burst(q.p, 40, 4.5, [39, 32, 31, 46, 1], 1, 0.6, 3, 1);
-      pulse('p4', q.p.slice(), 2.2, 2, 0, 0.6);
       HOL.shake = Math.max(HOL.shake, 0.4);
       flash(0.2, 40);
       Snd.burst(100, 0.9, 0.4, 'lowpass', true);
@@ -343,7 +326,6 @@ function updateAbilities(t, dt) {
           6,
           0.5
         );
-      pulse('p5', [x, y + 0.2, z], 1.1, 1.3, 1, 0.5);
       Snd.burst(300 + r2.n * 40, 0.15, 0.12, 'lowpass');
       r2.n++;
     }
@@ -365,9 +347,6 @@ function updateAbilities(t, dt) {
         k % 3 ? 0 : 1
       );
     }
-    ABX.f4 = [n2.p[0], n2.p[1] + 0.3, n2.p[2], R2 + 0.6];
-    ABX.f4d = [0, 0, 1.4 * (1 - u * 0.6), 0];
-    ABX.p4 = null;
     if (u >= 1) ABX.nova = null;
   }
   // torbellino de hojas que avanza
@@ -390,9 +369,6 @@ function updateAbilities(t, dt) {
         k % 3 ? 0 : 1
       );
     }
-    ABX.f4 = [l2.p[0], l2.p[1] + 0.4, l2.p[2], 1.5];
-    ABX.f4d = [0, 0, 1.1, 1];
-    ABX.p4 = null;
     if (l2.t > 2.6) ABX.leaf = null;
   }
   // aliento de dragón (mantener clic derecho)
@@ -413,9 +389,6 @@ function updateAbilities(t, dt) {
         2.2
       );
     }
-    ABX.f4 = [h[0] + f[0] * 2.4, h[1], h[2] + f[1] * 2.4, 1.6];
-    ABX.f4d = [f[0], f[1], 1.2, 0];
-    ABX.p4 = null;
     if (t - (ABX.hum || 0) > 0.25) {
       ABX.hum = t;
       Snd.burst(300 + Math.random() * 300, 0.3, 0.08, 'lowpass');
@@ -454,14 +427,10 @@ function updateAbilities(t, dt) {
         n % 3 ? 0 : 1
       );
     }
-    ABX.f4 = [p[0], p[1], p[2], 3.6];
-    ABX.f4d = [0, 0, k, 4];
-    ABX.p4 = null;
     HOL.shake = Math.max(HOL.shake, 0.12 * k);
     if (g.t >= 5) {
       ABX.sing = null;
       burst(p, 70, 6, [39, 51, 36, 62], 1, 0.8, 0, 0);
-      pulse('p4', p.slice(), 4, 2.6, 0, 0.8);
       flash(0.45, 80);
       HOL.shake = 0.8;
       Snd.burst(70, 1.8, 0.5, 'lowpass', true);
