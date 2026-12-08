@@ -54,6 +54,34 @@ document.getElementById('mReset').onclick = () => {
   gfxUI();
   for (const f of distShow) f();
 };
+// copia al portapapeles todos los ajustes guardados (imagen, estilo, sonido...), para pasarlos o guardarlos
+document.getElementById('mCopiar').onclick = async e => {
+  const b = e.currentTarget,
+    todo = {};
+  for (let k = 0; k < localStorage.length; k++) {
+    const n = localStorage.key(k);
+    if (!n.startsWith('isla-')) continue;
+    const v = localStorage.getItem(n);
+    try {
+      todo[n] = JSON.parse(v);
+    } catch (er) {
+      todo[n] = v;
+    }
+  }
+  const txt = JSON.stringify(todo, null, 1);
+  try {
+    await navigator.clipboard.writeText(txt);
+  } catch (er) {
+    const t = document.createElement('textarea');
+    t.value = txt;
+    document.body.appendChild(t);
+    t.select();
+    document.execCommand('copy');
+    t.remove();
+  }
+  b.textContent = '¡Copiado!';
+  setTimeout(() => (b.textContent = 'Copiar mis ajustes'), 1600);
+};
 // las dos distancias de carga: la isla en la que estás (radius) y las demás islas (pop)
 const distShow = [
   ['vRad', 'radius'],
