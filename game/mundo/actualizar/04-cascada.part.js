@@ -20,3 +20,18 @@
     D[o + 3] = Math.hypot(px - hx, pz - hz) < R1 ? 1.2 : 0;
   });
   markRange(G.fall0, G.fall0 + G.falls.length);
+  // la cortina: franjas que bajan (como las cascadas de la islita agua); de noche, con los tonos del río
+  if (G_CASC2.i1 > G_CASC2.i0 && (G.fr & 1) === 0 && Math.hypot(hero.x - lipx, hero.z - lipz) < GFX.pop + 12) {
+    const ad = G.aguaDia ?? 2,
+      C =
+        ad === 2
+          ? [PACK[39], PACK[57], PACK[56], PACK[52], PACK[56]]
+          : [5, 4, 3, 4, 3].map(l => PACK[WATER[Math.min(6, l + ad)]]),
+      tc = calmaReloj(t);
+    for (let i = G_CASC2.i0; i < G_CASC2.i1; i++) {
+      const o = i * 16,
+        ph = (D[o + 1] * 3.1 + D[o] * 0.7 + tc * 2.6) % 1;
+      D[o + 7] = C[((ph < 0 ? ph + 1 : ph) * 5) | 0];
+    }
+    for (let r = G_CASC2.i0 >> 9; r <= (G_CASC2.i1 - 1) >> 9; r++) rows[r] = 1;
+  }
