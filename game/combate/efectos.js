@@ -46,7 +46,7 @@ function fx(p, v, life, cols, tier = 0, g = 0, drag = 0, dens = 2.6, mo = 0, sz 
   q.a = a;
   q.b = b;
   q.age = 0;
-  q.ph = Math.random() * TAU;
+  q.ph = FXP.fase >= 0 ? FXP.fase : Math.random() * TAU;
   q.gy = FXP.gy;
   q.tag = FXP.tag;
   if (mo & FXM.ESPIRAL) {

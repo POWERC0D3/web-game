@@ -21,6 +21,7 @@ const ABX = {
 };
 const FXP = {
   n: 640,
+  fase: -1, // >= 0: todas las partículas que se creen comparten esta fase (grupos que se mueven juntos, como las notas)
   life: null,
   st: null,
   free: [[], [], []],

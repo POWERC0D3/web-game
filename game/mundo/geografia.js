@@ -186,6 +186,12 @@ const ISLET_COLL = [];
 const G_CASC = { i0: 0, i1: 0 },
   G_CASC2 = { i0: 0, i1: 0 };
 const SPAWN = [0.4, 2.2];
+// rincón del descanso (abajo a la derecha): la cama con dosel (cabecero hacia +x) y la cajita de música sobre un tocón
+const CAMA = [4.15, 4.1],
+  CAJA = [3.3, 5.0],
+  CAMA_ALFOMBRA = 0.92;
+const enDescanso = (x, z, m = 0) =>
+  Math.hypot(x - CAMA[0] + 0.05, z - CAMA[1]) < CAMA_ALFOMBRA + m || Math.hypot(x - CAJA[0], z - CAJA[1]) < 0.26 + m;
 const G_ROCKS = [];
 const MISTS = [
   [0.6, 1.4, 1.5],

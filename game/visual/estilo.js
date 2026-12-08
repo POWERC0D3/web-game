@@ -111,7 +111,9 @@ function estiloLuces(t, nw) {
           ? null
           : [gx, gy + 0.3, gz, 2.6, [1, 0.55, 0.28], 1.4 * fl(k + 9), false]
       ),
-      [C[0], GY + 0.7, C[2] - 0.9, 2, [1, 0.78, 0.5], 1.1 * fl(20), false]
+      [C[0], GY + 0.7, C[2] - 0.9, 2, [1, 0.78, 0.5], 1.1 * fl(20), false],
+      [CAMA[0], GY + 1.1, CAMA[1] + 0.2, 2.2, [1, 0.8, 0.62], 1.2 * fl(21), false],
+      [CAMA[0] + 0.82, GY + 0.52, CAMA[1] - 0.1, 1.1, [1, 0.7, 0.4], 0.8 * fl(22), false]
     ].filter(Boolean);
   const hp = calmaLuzHeroe(handPos(0.34)),
     hc = (CH.glow || [255, 190, 140]).map(v => v / 255);

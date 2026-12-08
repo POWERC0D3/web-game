@@ -25,12 +25,14 @@ async function buildWorld() {
   //@include construir/04-capilla.part.js
   await cargaPaso(4);
   //@include construir/05-santuario-del-dado.part.js
+  //@include construir/05b-rincon-del-descanso.part.js
   await cargaPaso(5);
   //@include construir/06-pinos.part.js
   await cargaPaso(6);
   //@include construir/07-farolillos.part.js
   await cargaPaso(7);
   //@include construir/08-fauna-modelos.part.js
+  //@include construir/08b-rincon-piezas.part.js
   await cargaPaso(8);
   //@include construir/09-rocas.part.js
   await cargaPaso(9);
@@ -90,6 +92,7 @@ async function buildWorld() {
     foot0,
     feet,
     huella0,
+    rincon,
     mist0,
     mist,
     leaf0,

@@ -15,6 +15,7 @@
           Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 1.15 ||
           (bareAt(x, z) && !nearPath(x, z, 0.62)) ||
           Math.hypot(x - T[0], z - T[2]) < 1.1 ||
+          enDescanso(x, z, 0.02) ||
           TREES.some(([a, b]) => Math.hypot(x - a, z - b) < 0.22)
         )
           continue;
