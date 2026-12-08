@@ -2012,7 +2012,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         u_styR: frame.style?.R || new Float32Array(32), u_styRc: frame.style?.Rc || [0, 0, 0, 0], u_styB: [frame.style?.bloom || 0, frame.style?.ol || 0, 0.25 / (2 * camera.radius), 0],
         u_t3a: frame.style?.t3a ? [frame.style.t3a[0], frame.style.t3a[1], frame.style.t3a[2], 0.3 / (2 * camera.radius)] : [0, 0, 0, 1], u_t3c: frame.style?.t3c || [0, 0, 0, 0],
         // isla: contorno del personaje (la máscara del personaje va en el azul del tercer destino de los splats)
-        u_islaMask: 10, u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
+        ...islaObjetos(frame.style, camera, colored && !water && !layeredGlass), u_islaMask: 10, u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
         u_sprLayer: 13, u_markA: +(cleaning || !!clusters), u_pal: pal, u_n: palCount, u_luma: 0,
         u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1), u_ditherOff: frame.style?.dith || [0, 0],
         u_line: rgb(world.pal[lineIndex] ?? 0),
@@ -2350,6 +2350,16 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
   }
 }
 
+// isla: contorno de los objetos y desenfoque de lo lejano (última pasada; necesitan la máscara del 3.er destino)
+function islaObjetos(style, camera, ok) {
+  const [d0, d1] = camera.depthRange, foco = (d0 + d1) / 2, oo = ok && style?.oo, bl = ok && style?.bl;
+  return {
+    u_islaOo: oo ? oo.slice(0, 4) : [0, 0, 1, 0],
+    u_islaOo2: oo ? [oo[4], oo[5], oo[6], oo[7] / (d1 - d0)] : [0, 0, 0, 1],
+    u_islaOo3: [oo ? foco + oo[8] : 1e9, oo ? foco + oo[8] * 1.6 + 2 : 2e9, d0, d1 - d0],
+    u_islaBl: bl ? [bl[0], foco + bl[1], bl[2], 0] : [0, 0, 1, 0]
+  };
+}
 export function createRenderer(canvas, { toolkit, specialize = true, reuseOrder = true, resolve = 'auto', contextAttributes, input } = {}) {
   if (typeof canvas?.getContext !== 'function')
     throw new TypeError('Ink Studio needs a canvas or OffscreenCanvas');

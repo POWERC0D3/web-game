@@ -37,5 +37,6 @@
 //@include ui/rendimiento.js
 //@include visual/estilo.js
 //@include visual/personaje-legible.js
+//@include visual/objetos-legibles.js
 //@include mundo/carga-de-islas.js
 //@include nucleo/bucle.js

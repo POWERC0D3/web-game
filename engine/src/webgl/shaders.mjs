@@ -621,7 +621,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
     bool wat = t3.x == -72.0;
     float fi = float(a_index), cls = (flags & 2) != 0 ? 3.0 : t3.x == -71.0 || wat ? 0.0 : 1.0;
     for (int k = 0; k < 4; k++) { vec4 r = u_styHero[k]; if ((fi >= r.x && fi < r.y) || (fi >= r.z && fi < r.w)) cls = 2.0; }
-    v_islaHero = cls > 1.5 && cls < 2.5 ? 1.0 : 0.0;   // para el contorno del personaje (última pasada)
+    v_islaHero = cls > 1.5 && cls < 2.5 ? 1.0 : cls > 0.5 ? 0.5 : 0.0;   // máscara para la última pasada: 1 personaje, 0,5 objeto (o luz), 0 fondo
     float l = dot(color, vec3(0.299, 0.587, 0.114));
     if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
     else {
@@ -1195,7 +1195,7 @@ function islaTramado(glsl) {
   // y el personaje sin tramado (u_islaLimpio): con la luz con dirección sus tonos quedan entre dos de la paleta y el tramado lo
   // llenaría de cuadritos; sin él, salen bandas limpias de luz y sombra, como un sprite pintado a mano
   return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio;
-` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.5 ? 0.0 : 1.0);');
+` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
 }
 export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
   paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
@@ -1779,13 +1779,13 @@ vec3 islaRaw(ivec2 q) { ivec2 m = textureSize(${coloredResolve ? 'u_crispScene' 
 uniform vec4 u_islaOl;
 float islaHeroAt(ivec2 q) { ivec2 m = textureSize(u_islaMask, 0) - 1; return texelFetch(u_islaMask, clamp(q, ivec2(0), m), 0).b; }
 vec3 islaContorno(vec3 c, ivec2 p) {
-  if (u_islaOl.x <= 0.0 || islaHeroAt(p) > 0.5) return c;
+  if (u_islaOl.x <= 0.0 || islaHeroAt(p) > 0.75) return c;
   float dc = depthAt(p), n = 0.0, hd = 0.0; vec3 hc = vec3(0.0);
   bool dentro = false;
   for (int k = 0; k < 4; k++) { ivec2 d = k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : ivec2(0, -1), q = p + d;
-    if (islaHeroAt(q) > 0.5) { n += 1.0; hd = max(hd, depthAt(q)); hc += islaRaw(q);
+    if (islaHeroAt(q) > 0.75) { n += 1.0; hd = max(hd, depthAt(q)); hc += islaRaw(q);
       // ¿hay personaje también al otro lado, a pocos píxeles? Entonces esto es algo por delante de él (una mata de hierba sobre la capa)
-      for (int j = 1; j <= 8; j++) if (islaHeroAt(p - d * j) > 0.5) { dentro = true; break; } } }
+      for (int j = 1; j <= 8; j++) if (islaHeroAt(p - d * j) > 0.75) { dentro = true; break; } } }
   if (dentro) return c;
   if (n < 0.5 || dc < hd - u_islaOl.z) return c;   // (si lo de este píxel está claramente delante del personaje, lo tapa: sin contorno)
   hc /= n;
@@ -1795,9 +1795,67 @@ vec3 islaContorno(vec3 c, ivec2 p) {
   vec3 warm = mix(vec3(1.0), vec3(1.0, 0.86, 0.66), u_islaOl.y);
   return mix(c, mix(c, warm, 0.55) + 0.04, k);
 }
+// isla: contorno de los objetos (árboles, capilla, rocas, cristales...), en el borde de su propia silueta. u_islaMask.b vale
+// 0,5 en los objetos. u_islaOo = (fuerza, tono: 0 oscuro de su color / 1 tinta / 2 claro, grosor en píxeles, limpiar picos);
+// u_islaOo2 = (silueta, aristas interiores, brillo de aristas, separación); u_islaOo3 = (se apaga desde, hasta, prof. 0, tramo)
+uniform vec4 u_islaOo, u_islaOo2, u_islaOo3, u_islaBl;
+bool islaObj(float m) { return m > 0.25 && m < 0.75; }
+float islaZ(float d) { return u_islaOo3.z + d * u_islaOo3.w; }
+vec3 islaObjContorno(vec3 c, ivec2 p) {
+  if (u_islaOo.x <= 0.0 || !islaObj(islaHeroAt(p))) return c;
+  float dc = depthAt(p);
+  if (dc >= 0.995) return c;
+  float fade = 1.0 - smoothstep(u_islaOo3.x, u_islaOo3.y, islaZ(dc));
+  if (fade <= 0.0) return c;
+  float sil = 0.0, ari = 0.0, nv = 0.0;
+  for (int k = 0; k < 8; k++) {
+    if (k >= 4 * int(u_islaOo.z)) break;
+    ivec2 d = (k & 3) == 0 ? ivec2(1, 0) : (k & 3) == 1 ? ivec2(-1, 0) : (k & 3) == 2 ? ivec2(0, 1) : ivec2(0, -1), q = clamp(p + d * (k / 4 + 1), ivec2(0), textureSize(u_islaMask, 0) - 1);
+    float mq = islaHeroAt(q), dq = depthAt(q);
+    if (k < 4 && islaObj(mq)) nv += 1.0;
+    if (mq > 0.75) continue;   // junto al personaje no: él lleva su propio contorno
+    if (dq >= 0.995) sil = 1.0;   // cielo
+    else if (!islaObj(mq)) { if (dq - dc > u_islaOo2.w * 0.2) sil = 1.0; }   // suelo o hierba por detrás (donde lo toca, no)
+    else if (dq - dc > u_islaOo2.w) ari = 1.0;   // otra parte del objeto (u otro objeto) bastante más atrás
+  }
+  if (u_islaOo.w > 0.5 && nv < 1.5) return c;   // píxel suelto de la silueta (una hoja, un pico): sin línea
+  float k = max(sil * u_islaOo2.x, ari * u_islaOo2.y) * u_islaOo.x * fade;
+  if (k < 0.01 && u_islaOo2.z > 0.0) {   // brillo en las aristas que se doblan hacia fuera, del lado de la luz (arriba e izquierda)
+    float dl = depthAt(p - ivec2(1, 0)), dr = depthAt(p + ivec2(1, 0)), du = depthAt(p + ivec2(0, 1)), db = depthAt(p - ivec2(0, 1)), g = max(u_islaOo2.w, 1e-5);
+    float cv = smoothstep(0.35, 0.9, max(dl + dr - 2.0 * dc, du + db - 2.0 * dc) / g) * step(0.0, (du - db) + (dl - dr));
+    return mix(c, c * 1.3 + 0.035, cv * u_islaOo2.z * fade);
+  }
+  vec3 ink = u_islaOo.y < 0.5 ? c * 0.42 : u_islaOo.y < 1.5 ? vec3(0.1, 0.07, 0.13) : mix(c, vec3(1.0, 0.95, 0.85), 0.55) + 0.04;
+  return mix(c, ink, k);
+}
+// isla: desenfoque de lo lejano. Lo que queda más allá de la distancia nítida (contada desde el personaje) se mezcla con lo que
+// tiene alrededor, en un círculo que crece con la distancia. Lo de delante no se derrama sobre lo de detrás (cada muestra pesa
+// según lo lejos que esté ella misma) y el cielo se queda como está. u_islaBl = (radio máximo en píxeles, nítido hasta, rampa)
+vec3 islaLejos(vec3 c, ivec2 p) {
+  if (u_islaBl.x <= 0.0) return c;
+  float dc = depthAt(p);
+  if (dc >= 0.995 || islaHeroAt(p) > 0.75) return c;
+  float coc = u_islaBl.x * smoothstep(u_islaBl.y, u_islaBl.y + u_islaBl.z, islaZ(dc));
+  if (coc < 0.5) return c;
+  vec3 s = vec3(0.0); float w = 0.0;
+  for (int k = 0; k < 12; k++) {
+    float a = float(k) * 0.5236 + (k < 6 ? 0.0 : 0.2618), r = coc * (k < 6 ? 0.55 : 1.0);
+    ivec2 q = clamp(p + ivec2(round(vec2(cos(a), sin(a)) * r)), ivec2(0), textureSize(u_islaMask, 0) - 1);
+    float dq = depthAt(q);
+    if (dq >= 0.995) continue;
+    float wq = smoothstep(u_islaBl.y, u_islaBl.y + u_islaBl.z, islaZ(dq));
+    s += islaRaw(q) * wq; w += wq;
+  }
+  if (w < 0.5) return c;
+  // (se mezcla en el color de antes de la paleta y se le suma lo que la paleta le cambia a este píxel: sale barato y no pierde el tono)
+  vec3 r0 = islaRaw(p);
+  return mix(c, clamp(c + (s + r0) / (w + 1.0) - r0, 0.0, 1.0), smoothstep(0.5, 1.5, coc));
+}
 vec3 islaEstilo(vec3 c, ivec2 p) {
   if (u_sty0.x < 0.5 || u_sty3.w > 0.5) return c;
+  c = islaLejos(c, p);
   c = islaContorno(c, p);
+  c = islaObjContorno(c, p);
   // contorno por objeto: donde lo de al lado queda claramente detrás (o es cielo), el borde toma un tono oscuro de su propio color
   if (u_styB.y > 0.0) { float dc = depthAt(p); if (dc < 0.99) { float far = 0.0;
       for (int k = 0; k < 4; k++) { ivec2 q = p + (k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : ivec2(0, -1)); float dq = depthAt(q); if (dq - dc > u_styB.z || dq >= 0.995) far = 1.0; }
