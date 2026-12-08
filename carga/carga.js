@@ -1,34 +1,35 @@
-/* Pantalla de carga: un mosaico de píxeles con los colores de la isla que se va afinando con la carga real y acaba
-   resolviéndose en el primer fotograma del juego.
+/* Pantalla de carga: una rejilla oscura de píxeles en la que sube una marea tramada según avanza la carga real;
+   al llegar al final se resuelve en el primer fotograma del juego.
    El dibujo va en un Worker con OffscreenCanvas porque el juego deja ocupado el hilo principal varios segundos
    seguidos mientras hornea la isla; así la animación no se congela. Si el navegador no tiene eso, se dibuja aquí mismo
    (se verá a saltos, pero se ve). Este mismo archivo hace de página y de Worker.
    Desde el juego: CARGA.listo() → promesa; CARGA.paso(0..1, frase); CARGA.final(ImageBitmap); CARGA.error(texto). */
 (() => {
   const PX = 3; // píxeles de pantalla por píxel del mosaico
-  const CARGANDO = [40, 32, 24, 16, 12, 8, 6]; // tamaños de bloque mientras carga (en píxeles del mosaico)
-  const REAL = [6, 4, 3, 2, 1]; // y al resolverse en el fotograma real
-  const FONDO = [5, 4, 10];
+  const CELDA = 6; // lado de cada píxel de la rejilla (en píxeles del mosaico); es también el primer nivel de REAL
+  const REAL = [CELDA, 4, 3, 2, 1]; // tamaños al resolverse en el fotograma real
+  const FONDO = [11, 10, 18],
+    APAGADO = [16, 15, 25], // la rejilla vacía, apenas se ve
+    ESTRELLA = [70, 66, 104],
+    MAREA_ARRIBA = [62, 56, 104], // la marea, de arriba (índigo) a abajo (azul verdoso)
+    MAREA_ABAJO = [44, 88, 104],
+    CRESTA = [150, 160, 206],
+    DESTELLO = [226, 230, 250];
   const FUENTE = 'https://cdn.jsdelivr.net/npm/@fontsource/pixelify-sans@5/files/pixelify-sans-latin-';
 
   /* ---------------- dibujo (igual en el Worker que en la página) ---------------- */
   function motor(mos, txt, op, avisar, fuentes) {
-    const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-    const PAL = {
-      cielo: ['#3f6f8c', '#4f84a0', '#6699b2', '#80adc0', '#9cc2cc', '#bcd7d8', '#dce9e4'].map(hex),
-      nube: ['#c9dcdc', '#e4efec', '#f6faf6'].map(hex),
-      hierba: ['#22402b', '#2e5930', '#43733a', '#5e8f42', '#84ae4f'].map(hex),
-      tierra: ['#33251f', '#4d3429', '#6b4833', '#8a6446'].map(hex),
-      piedra: ['#57536a', '#77738a', '#9a96a8', '#c2bfcb'].map(hex),
-      agua: ['#2f5566', '#4d7f8f', '#79a9b2', '#c4dcdc'].map(hex),
-      pino: ['#13241c', '#1b3424', '#27482d'].map(hex)
-    };
     const mc = mos.getContext('2d'),
       tc = txt.getContext('2d');
     let W = 0,
       H = 0,
       dpr = 1,
-      niveles = [], // por tamaño: { s, cw, ch, col: Uint8ClampedArray (rgb por celda) }
+      cw = 0,
+      ch = 0,
+      encendida = null, // cuándo se encendió cada celda (s), o -1
+      turnos = null, // en qué punto del progreso se enciende cada una (tramado de Bayer 8×8 con algo de azar)
+      ondas = null, // y en cuál pasa al fotograma real (de dentro afuera)
+      rejilla = null, // la máscara de huecos entre celdas
       reales = null,
       obj = 0, // progreso pedido
       vis = 0, // progreso mostrado (lo sigue suave)
@@ -41,6 +42,7 @@
       textoHecho = '';
     const peq = new OffscreenCanvasOrCanvas(1, 1),
       pc = peq.getContext('2d');
+    let img = null;
 
     function OffscreenCanvasOrCanvas(w, h) {
       if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -54,99 +56,116 @@
       h = Math.imul(h ^ (h >>> 13), 1274126177);
       return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     };
-    const ruido = (x, y) => {
-      const xi = Math.floor(x),
-        yi = Math.floor(y),
-        fx = x - xi,
-        fy = y - yi,
-        sx = fx * fx * (3 - 2 * fx),
-        sy = fy * fy * (3 - 2 * fy),
-        a = hash(xi, yi, 7),
-        b = hash(xi + 1, yi, 7),
-        c = hash(xi, yi + 1, 7),
-        d = hash(xi + 1, yi + 1, 7);
-      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    // tramado ordenado: los 64 niveles de una matriz de Bayer 8×8 reparten el encendido por toda la pantalla
+    const bayer = (x, y) => {
+      let v = 0;
+      for (let b = 0; b < 3; b++) {
+        const xb = (x >> b) & 1,
+          yb = (y >> b) & 1;
+        v = v * 4 + (((xb ^ yb) << 1) | yb);
+      }
+      return v;
     };
-
-    /* La isla soñada: cielo, nubes, la isla con sus pinos, la capilla, el río y la cascada, y dos islitas.
-       x en alturas de pantalla desde el centro, y de 0 (arriba) a 1 (abajo). Devuelve [familia, tono]. */
-    function escena(x, y) {
-      const n = ruido(x * 9 + 3, y * 9) * 0.6 + ruido(x * 23, y * 23 + 5) * 0.4;
-      // pinos
-      for (const [px, base, h] of [
-        [-0.24, 0.6, 0.17],
-        [-0.17, 0.585, 0.21],
-        [-0.29, 0.62, 0.13],
-        [0.19, 0.585, 0.19],
-        [0.26, 0.605, 0.15],
-        [0.12, 0.6, 0.12]
-      ]) {
-        const top = base - h;
-        if (y > top && y < base) {
-          const hw = ((y - top) / h) * h * 0.22;
-          if (Math.abs(x - px) < hw) return ['pino', y - top < h * 0.35 ? 2 : x < px ? 0 : 1];
-        }
-      }
-      // capilla
-      if (Math.abs(x + 0.02) < 0.045 && y > 0.5 && y < 0.585) return ['piedra', x < -0.02 ? 2 : 1];
-      if (y > 0.445 && y <= 0.5 && Math.abs(x + 0.02) < (y - 0.445) * 1.1) return ['tierra', 2];
-      // cascada
-      if (Math.abs(x - 0.36 - Math.sin(y * 30) * 0.004) < 0.012 && y > 0.62 && y < 0.93)
-        return ['agua', n > 0.55 ? 3 : 2];
-      // la isla: su cara de arriba
-      const rx = 0.46,
-        ry = 0.075,
-        dx = x / rx,
-        dy = (y - 0.615) / ry;
-      if (dx * dx + dy * dy < 1 + (n - 0.5) * 0.25) {
-        if (Math.abs(dy + 0.15 + dx * 0.6) < 0.16 && dx > -0.2) return ['agua', dx > 0.5 ? 2 : 1];
-        return ['hierba', Math.max(0, Math.min(4, Math.round(3.4 - (dy + 1) * 1.6 + (n - 0.5) * 2)))];
-      }
-      // y su panza de roca
-      if (y > 0.615 && y < 0.98) {
-        const f = (y - 0.615) / 0.365,
-          hw = rx * Math.pow(1 - f, 1.35) * (0.9 + n * 0.25);
-        if (Math.abs(x) < hw) {
-          const capa = Math.floor(f * 6 + n * 1.6);
-          return capa % 3 === 2 ? ['piedra', 0] : ['tierra', Math.max(0, 3 - Math.floor(f * 3.5 + n))];
-        }
-      }
-      // islitas
-      for (const [ix, iy, r] of [
-        [-0.72, 0.43, 0.1],
-        [0.78, 0.36, 0.08]
-      ]) {
-        const ex = (x - ix) / r,
-          ey = (y - iy) / (r * 0.28);
-        if (ex * ex + ey * ey < 1) return ['hierba', ey < 0 ? 3 : 2];
-        if (y > iy && y < iy + r * 0.9 && Math.abs(x - ix) < r * Math.pow(1 - (y - iy) / (r * 0.9), 1.4))
-          return ['tierra', 1];
-      }
-      // nubes
-      const nb = ruido(x * 4.2 + 11, y * 10) * 0.7 + ruido(x * 11, y * 22) * 0.3;
-      if (y > 0.1 && y < 0.42 && nb > 0.66 - Math.abs(y - 0.26) * 0.4)
-        return ['nube', nb > 0.74 ? 2 : nb > 0.7 ? 1 : 0];
-      return ['cielo', Math.max(0, Math.min(6, Math.floor((y / 0.62) * 6.5 + (n - 0.5) * 1.2)))];
-    }
-    function nivel(s) {
-      const cw = Math.ceil(W / s),
-        ch = Math.ceil(H / s),
-        col = new Uint8ClampedArray(cw * ch * 3);
+    function preparar() {
+      cw = Math.ceil(W / CELDA);
+      ch = Math.ceil(H / CELDA);
+      const n = cw * ch,
+        viejas = encendida;
+      encendida = new Float32Array(n).fill(-1);
+      if (viejas) encendida.fill(0); // (al cambiar de tamaño, las ya encendidas siguen encendidas, sin destello)
+      turnos = new Float32Array(n);
+      ondas = new Float32Array(n);
       for (let j = 0; j < ch; j++)
         for (let i = 0; i < cw; i++) {
-          const x = ((i + 0.5) * s - W / 2) / H,
-            y = ((j + 0.5) * s) / H,
-            [fam, k] = escena(x, y),
-            pal = PAL[fam],
-            r = hash(i, j, s),
-            kk = Math.max(0, Math.min(pal.length - 1, k + (s >= 12 ? (r < 0.18 ? -1 : r > 0.84 ? 1 : 0) : 0))),
-            c = pal[kk],
-            o = (j * cw + i) * 3;
-          col[o] = c[0];
-          col[o + 1] = c[1];
-          col[o + 2] = c[2];
+          const c = j * cw + i;
+          turnos[c] = (bayer(i & 7, j & 7) + 0.5) / 64;
+          ondas[c] = Math.min(
+            0.999,
+            Math.hypot((i + 0.5) / cw - 0.5, ((j + 0.5) / ch - 0.5) * (ch / cw)) * 1.25 + hash(i, j, 37) * 0.3
+          );
         }
-      return { s, cw, ch, col };
+      rejilla = new OffscreenCanvasOrCanvas(CELDA, CELDA);
+      const g = rejilla.getContext('2d');
+      g.fillStyle = `rgb(${FONDO})`;
+      g.fillRect(0, 0, CELDA, CELDA);
+      g.clearRect(1, 1, CELDA - 2, CELDA - 2);
+    }
+    /* La rejilla: arriba un cielo casi negro con alguna estrella; desde abajo sube una marea de píxeles con el progreso
+       (cada celda destella un poco la primera vez que la alcanza); al final, cada celda toma el color del fotograma real. f: hasta dónde ha llegado la onda del final. */
+    function pintarRejilla(t, f) {
+      if (peq.width !== cw || peq.height !== ch) {
+        peq.width = cw;
+        peq.height = ch;
+        img = null;
+      }
+      if (!img) img = pc.createImageData(cw, ch);
+      const d = img.data,
+        real = f >= 0 ? reales.lv[0] : null;
+      for (let j = 0; j < ch; j++)
+        for (let i = 0; i < cw; i++) {
+          const c = j * cw + i,
+            p = c * 4;
+          let r, g, b;
+          if (real && ondas[c] < f) {
+            const o = c * 3,
+              w = Math.max(0, 1 - (f - ondas[c]) / 0.07) * 0.22;
+            r = real.col[o] + (255 - real.col[o]) * w;
+            g = real.col[o + 1] + (250 - real.col[o + 1]) * w;
+            b = real.col[o + 2] + (235 - real.col[o + 2]) * w;
+          } else {
+            /* la marea: sube con el progreso, con el borde ondulado y tramado (Bayer) */
+            const x = i / cw,
+              v = (j + 0.5) / ch,
+              nivel = 1.04 - vis * 1.12 + Math.sin(x * 7 + t * 1.1) * 0.018 + Math.sin(x * 15 - t * 0.7) * 0.01,
+              q = (v - nivel) / 0.1, // 0 en la línea, 1 ya dentro
+              dentro = q > turnos[c];
+            if (dentro && encendida[c] < 0) encendida[c] = t;
+            if (!dentro) {
+              // cielo: la rejilla casi invisible (surge desde el centro al principio) y alguna estrella que titila
+              const a = Math.min(1, Math.max(0, (t - ondas[c] * 0.6) / 0.35)),
+                h = hash(i, j, 23);
+              let k = 0;
+              if (h < 0.022) k = 0.5 + 0.5 * Math.sin(t * (0.8 + h * 40) + h * 300);
+              r = (FONDO[0] + (APAGADO[0] - FONDO[0]) * a + (ESTRELLA[0] - APAGADO[0]) * k) * a;
+              g = (FONDO[1] + (APAGADO[1] - FONDO[1]) * a + (ESTRELLA[1] - APAGADO[1]) * k) * a;
+              b = (FONDO[2] + (APAGADO[2] - FONDO[2]) * a + (ESTRELLA[2] - APAGADO[2]) * k) * a;
+              if (a < 1) {
+                r = Math.max(r, FONDO[0]);
+                g = Math.max(g, FONDO[1]);
+                b = Math.max(b, FONDO[2]);
+              }
+            } else {
+              const cresta = Math.max(0, 1 - q / 1.6) * 0.45,
+                fl = Math.exp(-(t - encendida[c]) * 3.5) * 0.4;
+              r = MAREA_ARRIBA[0] + (MAREA_ABAJO[0] - MAREA_ARRIBA[0]) * v;
+              g = MAREA_ARRIBA[1] + (MAREA_ABAJO[1] - MAREA_ARRIBA[1]) * v;
+              b = MAREA_ARRIBA[2] + (MAREA_ABAJO[2] - MAREA_ARRIBA[2]) * v;
+              r += (CRESTA[0] - r) * cresta;
+              g += (CRESTA[1] - g) * cresta;
+              b += (CRESTA[2] - b) * cresta;
+              r += (DESTELLO[0] - r) * fl;
+              g += (DESTELLO[1] - g) * fl;
+              b += (DESTELLO[2] - b) * fl;
+            }
+          }
+          d[p] = r;
+          d[p + 1] = g;
+          d[p + 2] = b;
+          d[p + 3] = 255;
+        }
+      pc.putImageData(img, 0, 0);
+      mc.imageSmoothingEnabled = false;
+      mc.fillStyle = `rgb(${FONDO})`;
+      mc.fillRect(0, 0, W, H);
+      mc.drawImage(peq, 0, 0, cw * CELDA, ch * CELDA);
+      // los huecos entre celdas; al final se cierran mientras entra la imagen
+      const hueco = (f >= 0 ? Math.max(0, 1 - f) : 1) * 0.45;
+      if (hueco > 0) {
+        mc.globalAlpha = hueco;
+        mc.fillStyle = mc.createPattern(rejilla, 'repeat');
+        mc.fillRect(0, 0, W, H);
+        mc.globalAlpha = 1;
+      }
     }
     function tamano(o) {
       dpr = o.dpr;
@@ -156,7 +175,7 @@
       mos.height = H;
       txt.width = Math.round(o.tw * dpr);
       txt.height = Math.round(o.th * dpr);
-      niveles = CARGANDO.map(nivel);
+      preparar();
       textoHecho = '';
       if (reales && reales.bmp) reales = desdeFoto(reales.bmp);
     }
@@ -184,9 +203,8 @@
     }
 
     /* Un paso del mosaico: el nivel grueso A y el fino B; cada celda fina pasa de A a B cuando su turno (al azar)
-       queda por debajo de f, con un destello al cambiar. aparece: las celdas del principio surgen de la nada. */
-    let img = null;
-    function componer(A, B, f, t, aparece, onda) {
+       queda por debajo de f, con un destello al cambiar. onda: de dentro afuera en vez de al azar. */
+    function componer(A, B, f, t, onda) {
       const { cw, ch, s } = B;
       if (peq.width !== cw || peq.height !== ch) {
         peq.width = cw;
@@ -230,19 +248,6 @@
             g *= 1 + w;
             b *= 1 + w;
           }
-          if (aparece < 1) {
-            const ap = hash(ia, ja, 3) - aparece;
-            if (ap > 0) {
-              r = FONDO[0];
-              g = FONDO[1];
-              b = FONDO[2];
-            } else if (ap > -0.08) {
-              const w = 1 + ap / 0.08;
-              r += (255 - r) * w * 0.6;
-              g += (250 - g) * w * 0.6;
-              b += (235 - b) * w * 0.6;
-            }
-          }
           d[p] = r;
           d[p + 1] = g;
           d[p + 2] = b;
@@ -269,19 +274,19 @@
       tc.lineJoin = 'round';
       const fam = fuentes.ok ? '"Pixelify Sans", monospace' : 'monospace',
         cx = tw / 2,
-        u = Math.min(tw / 14, th / 9, 72 * dpr);
+        u = Math.min(tw / 18, th / 11, 54 * dpr);
       const linea = (s, y, tam, peso, color) => {
         tc.font = `${peso} ${Math.round(tam)}px ${fam}`;
-        tc.lineWidth = Math.max(3, tam * 0.22);
-        tc.strokeStyle = 'rgba(5,4,10,0.82)';
+        tc.lineWidth = tam * 0.55; // un halo del color del fondo: el texto queda recortado en la rejilla
+        tc.strokeStyle = `rgb(${FONDO})`;
         tc.strokeText(s, cx, y);
         tc.fillStyle = color;
         tc.fillText(s, cx, y);
       };
       const ZWNJ = String.fromCharCode(0x200c); // entre la f y la l: sin la ligadura «fl» de la fuente
-      linea('Isla f' + ZWNJ + 'lotante', th * 0.24, u, 700, '#fbf3dc');
-      linea(frase, th * 0.24 + u * 0.95, u * 0.36, 500, '#ece8fa');
-      linea(pct + ' %', th * 0.24 + u * 1.45, u * 0.3, 500, '#c9c3f2');
+      linea('Isla f' + ZWNJ + 'lotante', th * 0.44, u, 700, '#ece9f6');
+      linea(frase, th * 0.44 + u * 1.0, u * 0.38, 500, '#a39ebf');
+      linea(pct + ' %', th * 0.44 + u * 1.55, u * 0.34, 500, '#7d78a2');
       tc.globalAlpha = 1;
     }
 
@@ -295,23 +300,18 @@
       if (obj - vis < 0.002) vis = obj;
       if (!W) return;
       if (tFinal < 0) {
-        // cargando: de bloques grandes a pequeños según el progreso
-        const L = niveles.length - 1,
-          pos = Math.min(L, vis * L * 1.04),
-          li = Math.min(L - 1, Math.floor(pos));
-        componer(niveles[li], niveles[li + 1], pos - li, t, Math.min(1, t / 0.9));
+        pintarRejilla(t, -1);
         texto(1);
       } else {
         // el fotograma real: primero cada bloque toma su color de verdad y luego se afina hasta el píxel
         const e = (ahora - tFinal) / 1000,
-          lv = reales.lv,
-          ultimoGrueso = niveles[niveles.length - 1];
-        if (e < 0.5) componer(ultimoGrueso, lv[0], (e / 0.5) * 1.3, t, 1, true);
+          lv = reales.lv;
+        if (e < 0.5) pintarRejilla(t, (e / 0.5) * 1.3);
         else {
           const pasos = lv.length - 1,
             pos = Math.min(pasos, ((e - 0.5) / 0.85) * pasos),
             li = Math.min(pasos - 1, Math.floor(pos));
-          if (e < 1.35) componer(lv[li], lv[li + 1], (pos - li) * 1.3, t, 1, true);
+          if (e < 1.35) componer(lv[li], lv[li + 1], (pos - li) * 1.3, t, true);
           else {
             // ya es la imagen: se desvanece y debajo queda el juego, que es lo mismo pero vivo
             const a = Math.max(0, 1 - (e - 1.35) / 0.35);
