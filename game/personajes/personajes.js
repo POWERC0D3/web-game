@@ -149,7 +149,7 @@ const CHARS = [
     trail: { cols: [39, 58, 62, 32], rate: 0.4, up: 0.35, slow: true }
   }
 ];
-let CHI = 4;
+let CHI = 6;
 try {
   const sv = localStorage.getItem('isla-char2');
   if (sv !== null) CHI = clamp(+sv | 0, 0, CHARS.length - 1);

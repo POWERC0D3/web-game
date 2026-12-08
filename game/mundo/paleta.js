@@ -67,5 +67,9 @@ const PAL = [
 ];
 const GLASS = [30, 31, 32, 33, 34, 35, 36, 37];
 const WATER = [1, 8, 15, 42, 52, 57, 39];
+// el agua de día: azules suaves y claros, poco saturados (agua de verdad, no azul intenso). Del fondo a la espuma
+const AGUA_DIA = [0x2f5566, 0x3f6e80, 0x5a8c9a, 0x79a9b2, 0x9cc3c7, 0xc4dcdc, 0xeef6f2].map(
+  h => ((h >> 16) & 255) + ((h >> 8) & 255) * 256 + (h & 255) * 65536
+);
 const PACK = PAL.map(h => ((h >> 16) & 255) + ((h >> 8) & 255) * 256 + (h & 255) * 65536);
 const DR = [40, 40, 41, 41, 43, 44, 45, 46, 47, 48, 49, 38, 39, 39];

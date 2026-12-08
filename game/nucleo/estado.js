@@ -63,7 +63,7 @@ const smooth01 = x => {
 };
 const GFX = {
   dof: true,
-  res: 0, // 0 = automática según el zoom (ver resAuto en bucle.js); 250 / 300 / 350 / 400 = fija
+  res: 400, // 0 = automática según el zoom (ver resAuto en bucle.js); 250 / 300 / 350 / 400 = fija
   radius: 14, // distancia de carga de la isla en la que estás (aparece a tu alrededor)
   pop: 18, // distancia a la que las demás islas suben enteras
   outline: 60, // hasta qué distancia de la cámara se dibuja el contorno (el fondo de profundidad del motor)
@@ -79,15 +79,15 @@ try {
   if (g4) Object.assign(GFX, JSON.parse(g4));
   else {
     Object.assign(GFX, JSON.parse(localStorage.getItem('isla-gfx3') || '{}'));
-    GFX.res = 0;
+    GFX.res = 400;
   }
 } catch (e) {}
 if (+GFX.res === 200) GFX.res = 250;
 if (![0, 250, 300, 350, 400].includes(+GFX.res)) GFX.res = 0;
 try {
-  // la resolución automática es la de por defecto: quien tenía una fija guardada pasa a automática una vez
+  // (antes la de por defecto era la automática; ahora es 400 fija)
   if (!localStorage.getItem('isla-resauto')) {
-    GFX.res = 0;
+    GFX.res = 400;
     localStorage.setItem('isla-resauto', '1');
   }
 } catch (e) {}
