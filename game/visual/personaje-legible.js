@@ -9,9 +9,9 @@
    - Sombra de contacto bajo los pies y la hierba más apartada a su paso. */
 const HEROE_BASE = {
   on: true,
-  contorno: 0.6,
-  calidez: 0.5,
-  adapta: 0.6,
+  contorno: 0.35,
+  calidez: 0.75,
+  adapta: 0.55,
   luz: 0.6,
   contraluz: 0.5,
   sombra: 0.3,

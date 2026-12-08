@@ -151,7 +151,11 @@ function estiloFrame(t) {
     !ESTILO.capas &&
     !ESTILO.t3.on &&
     !ESTILO.calma.on &&
-    !ESTILO.heroe.on
+    !ESTILO.heroe.on &&
+    !ESTILO.objetos.on &&
+    !ESTILO.lejos.on &&
+    !ESTILO.masas.on &&
+    !MASAS.sucio
   )
     return undefined;
   if (!G.estiloFondo) G.estiloFondo = estiloMarcarFondo();
@@ -188,7 +192,8 @@ function estiloFrame(t) {
       ol: S.on ? S.contorno : 0,
       dith: calmaTramado(),
       paso: calmaPasos(),
-      ...heroeFrame(nw)
+      ...heroeFrame(nw),
+      ...objetosFrame()
     },
     t
   );
