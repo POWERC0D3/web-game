@@ -136,6 +136,9 @@
     feet.push({ t: -9, x: 0, z: 0 });
     B.disc(0, -99, 0, [0, 1, 0], 0.03, 0.005, P(8), 2.4, {});
   }
+  // huellas propias de cada personaje (ver personajes/personalidad.js): HUELLA_N pisadas de hasta HUELLA_K manchas
+  const huella0 = B.count();
+  for (let n = 0; n < HUELLA_N * HUELLA_K; n++) B.iso(0, -99, 0, 0.02, P(1), 2.4, {}); // su forma (plana) la pone cada fotograma
   const mist0 = B.count(),
     mist = [];
   for (const [mx, mz, mr] of MISTS)

@@ -27,6 +27,7 @@
 //@include combate/efectos-de-habilidades.js
 //@include jugador/jugador.js
 //@include jugador/volver-a-base.js
+//@include personajes/personalidad.js
 //@include mundo/actualizar-mundo.js
 //@include mundo/cielo.js
 //@include entrada/teclado-y-raton.js

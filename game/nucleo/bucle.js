@@ -67,6 +67,7 @@ function frame(now) {
   G.now = t;
   const sp = stepHero(dt, t);
   vbPaso(dt);
+  persPaso(dt, sp);
   const look = 0.35;
   cam.tx = lerp(cam.tx, hero.x + hero.vx * look, 1 - Math.exp(-4 * dt));
   cam.tz = lerp(cam.tz, hero.z + hero.vz * look, 1 - Math.exp(-4 * dt));
@@ -407,6 +408,10 @@ globalThis.__game = {
   holdEnd,
   MUS,
   setChar,
+  PERS,
+  POSE,
+  persEmpezar,
+  FXP,
   ST,
   ISL,
   ABIL,

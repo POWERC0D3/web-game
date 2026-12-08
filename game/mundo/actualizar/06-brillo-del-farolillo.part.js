@@ -29,7 +29,7 @@
                 ? fc[2][0]
                 : fc[2][1]
         ];
-      D[o + 3] = FL.d[j] * (l === 2 ? 0.25 + 0.95 * v : 0.6 + 0.5 * v);
+      D[o + 3] = FL.d[j] * (l === 2 ? 0.25 + 0.95 * v : 0.6 + 0.5 * v) * POSE.flame;
     }
     markRange(G.flame0, G.flame1);
   }
