@@ -183,6 +183,7 @@ const inLagoon = (x, z) => Math.hypot((x - LAGOON.x) / LAGOON.r, (z - LAGOON.z) 
 const inMud = (x, z) => MUD.pools.some(([px, pz, pr]) => Math.hypot(x - px, (z - pz) * 1.2) < pr * 0.9);
 const CRE = [];
 const ISLET_COLL = [];
+// cortinas de cascada (se animan cambiando el color): la de la islita agua y la de la isla principal
 const G_CASC = { i0: 0, i1: 0 },
   G_CASC2 = { i0: 0, i1: 0 };
 const SPAWN = [0.4, 2.2];
