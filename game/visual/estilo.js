@@ -7,9 +7,9 @@
    Todo se aplica en la pasada de píxel del motor (islaEstilo en engine/src/webgl/shaders.mjs). Con la paleta en
    Original y los dos interruptores en viejo no se toca ni un píxel. Se guarda en el navegador (isla-estilo1). */
 const ESTILO_BASE = {
-  pal: { satFondo: 1, satObj: 1, satHero: 1, bri: 1, con: 1, warm: 0, pastel: 0 },
-  shader: { on: false, sep: 0.22, hero: 0.18, dureza: 0.5, bandas: 0, contorno: 0.25 },
-  luz: { on: false, noche: 0.55, luces: 1, personaje: 0.8, reflejos: 0.6, causticas: 0.35, haces: 0.5, brillo: 0.35 }
+  pal: { satFondo: 0.6, satObj: 0.8, satHero: 1, bri: 0.97, con: 0.83, warm: 0, pastel: 0 },
+  shader: { on: false, sep: 0, hero: 0, dureza: 0, bandas: 0, contorno: 0 },
+  luz: { on: true, noche: 0.8, luces: 1, personaje: 1.6, reflejos: 1.2, causticas: 0.45, haces: 0.3, brillo: 0.35 }
 };
 const ESTILO_PALETAS = {
   Original: { satFondo: 1, satObj: 1, satHero: 1, bri: 1, con: 1, warm: 0, pastel: 0 },
@@ -310,7 +310,7 @@ function estiloMenu() {
     slider('luz', 'causticas', 'Cáusticas', 'Manchas de luz moviéndose en el agua', 0, 1, 0.05) +
     slider('luz', 'haces', 'Haces de luz', 'Conos bajo los farolillos (más con niebla o lluvia)', 0, 1.5, 0.05) +
     slider('luz', 'brillo', 'Brillo suave', 'Halo leve en lo que brilla', 0, 1, 0.05) +
-    `<div class="opt"><div class="ol"><b>Comprobar</b><i>Ver capas: fondo azul, objetos gris, personaje rojo, luces amarillo</i></div><div class="chips"><button class="tog" id="estCapas">Ver capas</button><button id="estReset">Original</button></div></div>`;
+    `<div class="opt"><div class="ol"><b>Comprobar</b><i>Ver capas: fondo azul, objetos gris, personaje rojo, luces amarillo</i></div><div class="chips"><button class="tog" id="estCapas">Ver capas</button><button id="estReset">Por defecto</button></div></div>`;
   const pinta = () => {
     el.querySelectorAll('input[data-g]').forEach(r => {
       const v = ESTILO[r.dataset.g][r.dataset.k];
@@ -377,15 +377,15 @@ estiloMenu();
    - hierba con su color en manchas grandes por zonas (más clara en la punta) en vez de un verde al azar por brizna;
    - olas del agua, brillo del personaje, sombras de nubes de día y, de noche, una viñeta suave. */
 const T3_BASE = {
-  on: false,
+  on: true,
   snap: true,
-  contorno: 0.6,
+  contorno: 0,
   brillos: 0.5,
-  hierba: 1,
-  nubes: 0.22,
-  olas: 0.6,
-  heroe: 0.2,
-  vin: 0
+  hierba: 0,
+  nubes: 0.2,
+  olas: 0,
+  heroe: 0,
+  vin: 0.2
 };
 ESTILO.t3 = { ...T3_BASE, ...(ESTILO.t3 || {}) };
 try {
