@@ -219,6 +219,12 @@ function stepHero(dt, t) {
         if (Math.random() < 0.35) Snd.swish();
       }
     }
+  } else if (hero.gliding) {
+    // con el planeador, atrás no tira hacia atrás (frena: ver más abajo); solo cuentan los lados y delante
+    const giz = Math.max(0, iz),
+      gil = Math.hypot(ix, giz);
+    if (gil > 0.01)
+      accelerate((ix * cy - giz * sy) / gil, (-ix * sy - giz * cy) / gil, mx * Math.min(1, gil), MV.air, MV.airCap, dt);
   } else if (il > 0) accelerate(wx, wz, wish, MV.air, MV.airCap, dt);
   // dash (o la técnica que haya en Shift)
   if (dashQ && EQUIP.Shift && EQUIP.Shift !== 'dash') {
@@ -360,21 +366,36 @@ function stepHero(dt, t) {
           -1,
           1
         ),
-        gs0 = Math.hypot(hero.vx, hero.vz);
-      const tvy = pin > 0 ? -0.7 - 2.6 * pin : pin < 0 && gs0 > 1.4 ? 0.55 * -pin : -0.7,
+        gs0 = Math.hypot(hero.vx, hero.vz),
+        // atrás (S) no da la vuelta: levanta el morro como un ala delta, cambia velocidad por algo de altura y frena;
+        // ya lento, cae despacio (casi en pérdida)
+        flare = Math.max(0, -pin),
+        tvy = pin > 0 ? -0.7 - 2.6 * pin : flare > 0 ? (gs0 > 1.3 ? Math.min(2.4, 0.62 * gs0) * flare : -0.5) : -0.7,
         maxG = 3.6 + 2.4 * Math.max(0, pin);
-      hero.vy += (tvy - hero.vy) * (1 - Math.exp(-3.5 * dt));
+      hero.flare = lerp(hero.flare || 0, flare > 0 && gs0 > 1.3 ? flare : 0, 1 - Math.exp(-6 * dt));
+      hero.vy += (tvy - hero.vy) * (1 - Math.exp(-(flare > 0 ? 5 : 3.5) * dt));
       const fx = Math.sin(hero.face),
         fz = Math.cos(hero.face);
       if (pin > 0) {
         hero.vx += fx * 3.2 * pin * dt;
         hero.vz += fz * 3.2 * pin * dt;
+      } else if (flare === 0 && gs0 < 3) {
+        // tras frenar, la vela vuelve a coger velocidad poco a poco
+        hero.vx += fx * 1.3 * dt;
+        hero.vz += fz * 1.3 * dt;
       }
-      if (il > 0) accelerate(wx, wz, maxG, 2.2, 99, dt);
-      const gs = Math.hypot(hero.vx, hero.vz),
-        lim = pin < 0 ? Math.max(1.2, gs - 1.6 * -pin * dt) : maxG;
-      if (gs > lim) {
-        const k = Math.max(lim, gs - 0.35 * dt) / gs;
+      // dirección: sin la parte de atrás (A/D giran, W empuja; S solo frena)
+      const giz = Math.max(0, iz),
+        gil = Math.hypot(ix, giz);
+      if (gil > 0.01) accelerate((ix * cy - giz * sy) / gil, (-ix * sy - giz * cy) / gil, maxG, 2.2, 99, dt);
+      const gs = Math.hypot(hero.vx, hero.vz);
+      // frenando: la velocidad se gasta en subir (más deprisa cuanto más rápido vas)
+      if (flare > 0 && gs > 1.2) {
+        const k = Math.max(1.2, gs - (2 + 0.45 * gs) * flare * dt) / gs;
+        hero.vx *= k;
+        hero.vz *= k;
+      } else if (gs > maxG) {
+        const k = Math.max(maxG, gs - 0.35 * dt) / gs;
         hero.vx *= k;
         hero.vz *= k;
       }
