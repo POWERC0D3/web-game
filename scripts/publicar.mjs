@@ -19,5 +19,6 @@ writeFileSync(
   sinMotor(readFileSync(join(ROOT, 'game-app.mjs'), 'utf8')).replace(/\n\/\/# sourceMappingURL=.*\n?$/, '\n')
 );
 cpSync(join(ROOT, 'styles'), join(OUT, 'styles'), { recursive: true });
+cpSync(join(ROOT, 'carga'), join(OUT, 'carga'), { recursive: true });
 cpSync(join(ROOT, 'engine'), OUT, { recursive: true, filter: f => !/(LICENSE|\.patch)$/.test(f) });
 console.log('Listo en publicar/: se sube su contenido tal cual al artifact.');

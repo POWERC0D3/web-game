@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="./styles/menus.css">
 </head>
 <body>
+<div id="load">Generando la isla…</div>
+<script src="./carga/carga.js"></script>
 <script src="./styles/texturas-pixel.js"></script>
 
 <div id="sky"></div>
@@ -95,11 +97,9 @@
 </div></div>
 
 
-<div id="load">Generando la isla…</div>
 <script src="./engine/dist/ink-studio.bake.js"></script>
 <script src="./engine/src/kit/p74-hermite-surfaces.js"></script>
 <script src="./engine/src/kit/p75-regular-dual-surfaces.js"></script>
-<script type="module" src="./game-app.mjs" onerror="document.getElementById('load').textContent='No se pudo cargar el motor (falta un archivo). Recarga la página.'"></script>
-<script>setTimeout(()=>{const l=document.getElementById('load');if(l&&l.textContent.startsWith('Generando'))l.textContent='Sigue cargando… si no avanza, tu navegador quizá no tiene WebGL2 activo.'},40000)</script>
+<script type="module" src="./game-app.mjs" onerror="var m='No se pudo cargar el motor (falta un archivo). Recarga la página.';window.CARGA?CARGA.error(m):(document.getElementById('load').textContent=m)"></script>
 </body>
 </html>

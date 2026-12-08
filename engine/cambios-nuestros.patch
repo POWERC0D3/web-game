@@ -1028,3 +1028,16 @@
        if (p.lowerBound) {
          const limit = Math.min(d,gd) + gk + (p.bump ? p.bump[0] : 0) + 1e-9;
          if (p.lowerBound(x,y,z,limit) > limit) continue;
+@@ -46492,7 +46515,11 @@
+     buildGrid();
+     const topPaint = new Map();
+     L = S.sun;
+-    for (const p of pos.concat(neg)) {
++    // (isla) S.progreso(f): how far through this bake, for a loading screen
++    const todos = pos.concat(neg);
++    let hechos = 0;
++    for (const p of todos) {
++      if (S.progreso && (hechos++ & 7) === 0) S.progreso(hechos / todos.length);
+       if (p.mat.skip) continue;
+       if (p.paintLayer) {
+         p.paintAbove = topPaint.get(p.tag);
