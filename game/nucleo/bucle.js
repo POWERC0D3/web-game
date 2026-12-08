@@ -228,6 +228,7 @@ function frame(now) {
     style: estiloFrame(t)
   });
   perfGpuEnd(gq);
+  cargaTrasDibujar(canvas);
   estiloDespuesDeDibujar();
   perfMark('render');
   // fotograma de impacto del púrpura: blanco, blanco y negro, negativo y vuelta al color
@@ -365,17 +366,22 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-try {
-  setup();
-  document.getElementById('load').remove();
-  started = true;
-  requestAnimationFrame(frame);
-  globalThis.__ok = 'ok';
-} catch (e) {
-  document.getElementById('load').textContent = 'Error: ' + e.message;
-  globalThis.__ok = 'ERR ' + e.stack;
-  console.error(e);
-}
+// la pantalla de carga (carga/carga.js) avisa cuando ya se ve; entonces se construye la isla, que deja ocupado el
+// hilo principal unos segundos, y la pantalla se quita sola al resolverse en el primer fotograma (cargaTrasDibujar)
+(globalThis.CARGA ? globalThis.CARGA.listo() : Promise.resolve()).then(() => {
+  try {
+    setup();
+    started = true;
+    requestAnimationFrame(frame);
+    globalThis.__ok = 'ok';
+  } catch (e) {
+    const msg = 'Error: ' + e.message;
+    if (globalThis.CARGA) globalThis.CARGA.error(msg);
+    else document.getElementById('load').textContent = msg;
+    globalThis.__ok = 'ERR ' + e.stack;
+    console.error(e);
+  }
+});
 // gancho para las pruebas automáticas (tests/humo.py)
 globalThis.__game = {
   hero,

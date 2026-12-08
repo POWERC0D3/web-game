@@ -1,6 +1,7 @@
 // Punto de entrada: el orden de estos archivos es el orden del juego (todos comparten el mismo ámbito).
 // scripts/build.mjs los junta en game-app.mjs. No cambies el orden sin motivo.
 //@include nucleo/utilidades.js
+//@include nucleo/carga.js
 //@include mundo/isla-teseracto.js
 //@include mundo/paleta.js
 //@include mundo/geografia.js

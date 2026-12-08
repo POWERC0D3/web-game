@@ -7,8 +7,10 @@ try {
     contextAttributes: { powerPreference: 'high-performance' } // en portátiles con dos gráficas, la dedicada
   });
 } catch (e) {
-  document.getElementById('load').textContent =
+  const sinGl =
     'Este navegador no tiene WebGL2 activo, y el motor lo necesita. Prueba en Chrome, Edge o Safari actualizados con la aceleración por hardware encendida.';
+  if (globalThis.CARGA) globalThis.CARGA.error(sinGl);
+  else document.getElementById('load').textContent = sinGl;
   throw e;
 }
 

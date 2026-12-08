@@ -21,6 +21,9 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 #hud small{display:block;color:#a9a0d8;margin-top:3px}
 #stats{color:#8f86c8;margin-top:4px;font-size:11px;white-space:pre-line}
 #load{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font-size:15px;color:#bcb8fa;background:#05040a;z-index:9}
+#load.mosaico{display:block;padding:0}
+#load canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#loadm{image-rendering:pixelated}
 #start{position:fixed;inset:0;display:none;place-items:center;z-index:8;background:rgba(5,4,10,.55)}
 #start button{font:inherit;font-size:16px;padding:14px 22px;border-radius:12px;border:1px solid #8a7cff;background:#17122e;color:#fff;cursor:pointer}
 .pad{position:fixed;z-index:5}

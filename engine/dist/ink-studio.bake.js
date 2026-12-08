@@ -46515,7 +46515,11 @@ function makeSculpt(B, rest) {
     buildGrid();
     const topPaint = new Map();
     L = S.sun;
-    for (const p of pos.concat(neg)) {
+    // (isla) S.progreso(f): how far through this bake, for a loading screen
+    const todos = pos.concat(neg);
+    let hechos = 0;
+    for (const p of todos) {
+      if (S.progreso && (hechos++ & 7) === 0) S.progreso(hechos / todos.length);
       if (p.mat.skip) continue;
       if (p.paintLayer) {
         p.paintAbove = topPaint.get(p.tag);
