@@ -11,8 +11,9 @@
     G.aguaDia = aguaDia;
     for (const w of G.water) w.last = -1;
     G.falls.forEach((f, k) => {
-      const lv = [2, 3, 1, 3, 4][k % 5];
-      G.D[(G.fall0 + k) * 16 + 7] = aguaDia === 2 ? AGUA_DIA[lv + 1] : PACK[WATER[Math.min(5, lv + aguaDia)]];
+      // los mismos tonos que el río, uno o dos por encima (la espuma que cae), nunca más
+      const lv = [1, 2, 1, 2, 3][k % 5] + (aguaDia === 1 ? 1 : 0);
+      G.D[(G.fall0 + k) * 16 + 7] = aguaDia === 2 ? AGUA_DIA[lv + 1] : PACK[WATER[lv]];
     });
   }
   if (G.fr % 2 === 0)
