@@ -31,3 +31,6 @@
 #glowl{position:fixed;inset:0;mix-blend-mode:screen;pointer-events:none;z-index:2}
 .benchout{margin:6px 0 2px;padding:8px 10px;max-height:240px;overflow:auto;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#d9d2ff;background:rgba(10,8,22,.75);border:1px solid rgba(170,150,255,.25);border-radius:8px;white-space:pre}
 .esth{margin:14px 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#bcb3f0}.esth:first-child{margin-top:2px}.opt.off{opacity:.45}
+/* admin: panel pegado a la izquierda, sin oscurecer ni desenfocar el juego, para ver al momento lo que se cambia */
+#admin{inset:0 auto 0 0!important;width:min(460px,96vw);place-items:stretch!important;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#admin .mbox{width:auto!important;max-height:100vh!important;height:100vh;margin:0!important;box-sizing:border-box}
