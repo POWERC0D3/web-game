@@ -1296,14 +1296,14 @@ function persPaso(dt, sp) {
   if (!PERS.suelo && hero.ground && R && R.aterriza) R.aterriza(hero.land || 0);
   PERS.suelo = hero.ground;
   // ¿está quieto?
-  const mueve = keys.size > 0 || jx || jy || sp > 0.2 || !hero.ground || VB.on || ATK.lDown || ATK.rDown;
+  const mueve = !DORM.on && (keys.size > 0 || jx || jy || sp > 0.2 || !hero.ground || VB.on || ATK.lDown || ATK.rDown);
   if (mueve) {
     if (PERS.quieto > 0 || PERS.acc) persActividad();
   } else PERS.quieto += dt;
   // primer plano: al cruzar el zoom en que empieza el desenfoque
   const z = cam.dist / cam.distT,
     puede = started && !ADM.cam && MAP.e < 0.01,
-    cerca = puede && (PERS.cerca ? z < 0.78 : z < 0.72);
+    cerca = puede && !DORM.on && (PERS.cerca ? z < 0.78 : z < 0.72);
   if (cerca !== PERS.cerca) {
     PERS.cerca = cerca;
     if (cerca) pRetrato();
@@ -1336,12 +1336,13 @@ function persPaso(dt, sp) {
       persEmpezar('saludo');
     }
   }
-  if (!PERS.acc && PERS.quieto > PERS_ABURRE && hero.ground && G0) persEmpezar('aburre');
+  if (!DORM.on && !PERS.acc && PERS.quieto > PERS_ABURRE && hero.ground && G0) persEmpezar('aburre');
   // la acción en marcha
   Object.assign(PT, POSE0);
   PERS.ojo = 0;
   PERS.grieta = 1;
-  if (PERS.acc && G0) {
+  if (DORM.on) dormPose(PT);
+  else if (PERS.acc && G0) {
     PERS.prev = PERS.at;
     PERS.at += dt;
     if (PERS.acc === 'saludo') {
@@ -1364,7 +1365,7 @@ function persPaso(dt, sp) {
     pPintar(PERS.grietasL, PERS.grieta === 1 ? 0 : PERS.grieta === 0 ? 1 : 2);
   }
   // la pose sigue a su objetivo (rápido en los gestos, más suave al volver)
-  const k = 1 - Math.exp(-(PERS.acc ? 20 : 9) * dt);
+  const k = 1 - Math.exp(-(PERS.acc || DORM.on ? 20 : 9) * dt);
   for (const n in POSE0)
     if (n === 'yaw') POSE.yaw = pGira(POSE.yaw + pGira(PT.yaw - POSE.yaw) * k);
     else POSE[n] += (PT[n] - POSE[n]) * k;

@@ -58,6 +58,7 @@
     river(x, z).e > 1.3 + r &&
     Math.hypot(x - T[0], z - T[2]) > 1.8 + r &&
     !TREES.some(([a, b]) => Math.hypot(x - a, z - b) < r + 0.4) &&
+    !enDescanso(x, z, r) &&
     Math.hypot(x - SPAWN[0], z - SPAWN[1]) > 1.2;
   for (let k = 0, tries = 0; k < 16 && tries < 400; tries++) {
     const x = (rnd() - 0.5) * 20,

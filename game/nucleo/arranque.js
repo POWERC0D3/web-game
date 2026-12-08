@@ -84,6 +84,9 @@ async function setup() {
   DEAD_TIPS.forEach((d, k) => {
     G.lamps['farolillo' + k] = { p: [d[0], d[1] - 0.45, d[2]], r: 2.2, s: 0.95, ramp: [21, 59, 46, 31, 60, 49] };
   });
+  // rincón del descanso: los farolillos de la cama y la vela de la mesilla
+  G.lamps.cama = { p: [CAMA[0], GY + 1.05, CAMA[1] + 0.25], r: 1.8, s: 0.7, ramp: [21, 59, 46, 31, 60, 49] };
+  G.lamps.vela = { p: [CAMA[0] + 0.82, GY + 0.55, CAMA[1] - 0.1], r: 0.8, s: 0.5, ramp: [21, 59, 46, 31, 60] };
   GEYSERS.forEach(([gx, gz, gy], k) => {
     G.lamps['fuego' + k] = { p: [gx, gy + 0.35, gz], r: 1.1, s: 0.45, ramp: [21, 59, 46, 31, 60] };
   });

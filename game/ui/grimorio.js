@@ -112,9 +112,15 @@ function invLoop(now) {
 }
 // el grimorio solo se abre junto al dado y los personajes ante la vidriera
 function zoneAt() {
+  if (DORM.on) return null;
   if (Math.hypot(hero.x - DC[0], hero.z - DC[2]) < 2.3 && hero.y < GY + 2) return 'abil';
   if (Math.hypot(hero.x - C[0], hero.z - (C[2] - 0.55)) < 1.35 && hero.y < GY + 1.5) return 'char';
-  return null;
+  return rinZona();
+}
+// usar la zona en la que se está (F o tocar el aviso)
+function usarZona(z) {
+  if (z === 'abil' || z === 'char') openInv(z);
+  else if (z) rinUsar(z);
 }
 const zoneEl = document.getElementById('zonep'),
   glowEl = document.getElementById('glowl');
@@ -123,15 +129,21 @@ function updateZone() {
   if (z !== G.zone) {
     G.zone = z;
     if (z) {
-      zoneEl.innerHTML = z === 'abil' ? '<kbd>F</kbd> Abrir el grimorio' : '<kbd>F</kbd> Cambiar de personaje';
+      zoneEl.innerHTML =
+        z === 'abil'
+          ? '<kbd>F</kbd> Abrir el grimorio'
+          : z === 'char'
+            ? '<kbd>F</kbd> Cambiar de personaje'
+            : rinTexto(z);
       zoneEl.classList.add('on');
-      Snd.tone(500, 800, 0.15, 0.025, 'triangle');
+      if (z === 'musica') rinCampanita();
+      else Snd.tone(500, 800, 0.15, 0.025, 'triangle');
     } else zoneEl.classList.remove('on');
   }
 }
 zoneEl.style.pointerEvents = 'auto';
 zoneEl.onclick = () => {
-  if (G.zone) openInv(G.zone);
+  usarZona(G.zone);
 };
 function toast(msg) {
   toastEl.textContent = msg;
@@ -186,13 +198,14 @@ invEl.querySelectorAll('[data-tab]').forEach(
 addEventListener(
   'keydown',
   e => {
-    if (e.code === 'KeyF' && !e.repeat && !(menuOpen && !invOpen)) {
+    // F con el menú de música abierto (desde la cajita) lo cierra
+    if (e.code === 'KeyF' && !e.repeat && panelEl === musicEl) {
+      e.preventDefault();
+      closeMenu(true);
+    } else if (e.code === 'KeyF' && !e.repeat && !(menuOpen && !invOpen)) {
       e.preventDefault();
       if (invOpen) closeInv();
-      else {
-        const z = zoneAt();
-        if (z) openInv(z);
-      }
+      else usarZona(zoneAt());
     } else if (e.code === 'Escape' && invOpen) {
       e.stopImmediatePropagation();
       closeInv();

@@ -65,13 +65,15 @@ function frame(now) {
   perfStart();
   cam.yawT += rotHeld * 1.8 * dt;
   G.now = t;
-  const sp = stepHero(dt, t);
+  // durmiendo en la cama del rincón del descanso, el personaje lo mueve dormPaso
+  const sp = DORM.on ? dormPaso(dt) : stepHero(dt, t);
   vbPaso(dt);
   persPaso(dt, sp);
+  rinconPaso(t, dt);
   const look = 0.35;
   cam.tx = lerp(cam.tx, hero.x + hero.vx * look, 1 - Math.exp(-4 * dt));
   cam.tz = lerp(cam.tz, hero.z + hero.vz * look, 1 - Math.exp(-4 * dt));
-  cam.ty = lerp(cam.ty, hero.y + 0.35, 1 - Math.exp(-4 * dt));
+  cam.ty = lerp(cam.ty, hero.y + 0.35 + DORM.alto, 1 - Math.exp(-4 * dt));
   cam.yaw = lerp(cam.yaw, cam.yawT, 1 - Math.exp(-6 * dt));
   cam.pitch = lerp(
     cam.pitch,
@@ -393,6 +395,7 @@ globalThis.__game = {
   ISLA_SOLIDA,
   chocarCanto,
   GFX,
+  ADM,
   G: () => G,
   WX,
   HOL,
@@ -409,6 +412,10 @@ globalThis.__game = {
   MUS,
   setChar,
   PERS,
+  DORM,
+  RIN,
+  dormEmpezar,
+  dormDespertar,
   POSE,
   persEmpezar,
   FXP,

@@ -9,6 +9,11 @@ addEventListener('keydown', e => {
   if (e.ctrlKey) e.preventDefault();
   keys.add(e.code);
   persActividad();
+  // durmiendo: cualquier tecla le despierta (menos la F con la que se acaba de acostar) y no hace nada más
+  if (DORM.on) {
+    if (!e.repeat && !(e.code === 'KeyF' && DORM.fase === 'sube')) dormDespertar();
+    return;
+  }
   if (!Snd.ctx) startAudio();
   if (e.code === 'Space') {
     if (!e.repeat) jumpQ = true;
@@ -121,6 +126,7 @@ document.addEventListener('mousedown', e => {
   if (e.target === canvas || document.pointerLockElement === canvas) {
     vbCancelar();
     persActividad();
+    if (DORM.on) return dormDespertar();
     attackDown(e.button);
   }
 });

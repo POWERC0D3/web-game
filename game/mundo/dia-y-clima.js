@@ -22,7 +22,8 @@ const WEATHERS = [
   ['claros', 0.25, 0.05, 0.4]
 ];
 function stepWeather(dt) {
-  if (!WX.stopDay) WX.day = (WX.day + dt / WX.len) % 1;
+  // (WX.prisa: el tiempo corre más deprisa mientras se duerme en la cama del rincón del descanso)
+  if (!WX.stopDay) WX.day = (WX.day + (dt * (WX.prisa || 1)) / WX.len) % 1;
   WX.next -= dt;
   if (WX.lock) WX.next = 999;
   if (WX.next <= 0) {
