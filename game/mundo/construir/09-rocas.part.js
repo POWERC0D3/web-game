@@ -116,4 +116,4 @@
       0.045
     );
 
-  S.bake(); // rocas antes, para que la base de las islas quede en su propio tramo
+  await S.bakeAsync(); // rocas antes, para que la base de las islas quede en su propio tramo

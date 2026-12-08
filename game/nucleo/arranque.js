@@ -1,6 +1,6 @@
 /* arranque: construye el mundo, sube los splats a la gráfica y prepara las luces y el estado inicial */
-function setup() {
-  G = buildWorld();
+async function setup() {
+  G = await buildWorld();
   for (const [x, z] of SPAWN_POSTS) COLL.push({ c: [x, z, 0.09], top: GY + 0.32 });
   for (const c of ISLET_COLL) COLL.push(c);
   for (const [x, z, r] of G_ROCKS) COLL.push({ c: [x, z, r], top: GY + r * 1.15 });

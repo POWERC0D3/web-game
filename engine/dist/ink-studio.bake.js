@@ -46502,7 +46502,8 @@ function makeSculpt(B, rest) {
     }
     return plan.stats;
   }
-  S.bake = () => {
+  // (isla) the bake as steps (one per solid), so that S.bakeAsync can let the page breathe between them
+  function* bakeSteps() {
     shadowMarch = bakedShadowMarch({ steps: S.shSteps, distance: S.shLen, emptySpace: S.shEmptySpace });
     const override = typeof globalThis !== 'undefined' ? globalThis.INK_ADAPTIVE_SAMPLING : undefined;
     const sampling = !S.capture && SculptSampling.prepare(override ?? S.adaptiveSampling);
@@ -46539,6 +46540,7 @@ function makeSculpt(B, rest) {
           bakeBand(p, band, res * adaptive.fine, adaptive, probeStep, true);
         }
       }
+      yield;
     }
     if(stippleCandidates){S.stippleStats=emitStipple(stippleCandidates,stippleProfile);stippleCandidates=null;stippleProfile=null;}
     // ghosts are drawn but take no part in shadows (things in the sky, glass, glowing shapes)
@@ -46601,6 +46603,26 @@ function makeSculpt(B, rest) {
     pos.length = 0;
     neg.length = 0;
     ghosts.length = 0;
+  }
+  S.bake = () => {
+    for (const step of bakeSteps()) void step;
+  };
+  // (isla) the same bake, giving the page back every ~budget ms (input, a loading screen); same result
+  S.bakeAsync = async (budget = 30) => {
+    const steps = bakeSteps(),
+      pause = () =>
+        new Promise(done => {
+          if (typeof MessageChannel === 'undefined') return setTimeout(done, 0);
+          const ch = new MessageChannel();
+          ch.port1.onmessage = () => done();
+          ch.port2.postMessage(0);
+        });
+    let t0 = performance.now();
+    while (!steps.next().done)
+      if (performance.now() - t0 > budget) {
+        await pause();
+        t0 = performance.now();
+      }
   };
 
   // make the solids added so far walkable (heightAt) without drawing any of them

@@ -98,7 +98,7 @@
   S.box([0.05, 0.06, 0], [0.032, 0.06, 0.035], dark, { res: 0.015, tag: 'legR' });
   S.box([0, 0.31, -0.13], [0.12, 0.075, 0.012], capeM, { res: 0.014, tag: 'cape1' });
   S.box([0, 0.16, -0.14], [0.13, 0.075, 0.012], capeM, { res: 0.014, tag: 'cape2' });
-  S.bake();
+  await S.bakeAsync();
   let flame0 = 0,
     flame1 = 0;
   rig.own('face', () => {

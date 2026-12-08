@@ -307,5 +307,5 @@
       }
     }
   }
-  S.bake();
+  await S.bakeAsync();
 
