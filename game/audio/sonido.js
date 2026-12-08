@@ -1,8 +1,10 @@
 /* ======================= sonido: efectos y reproductor de canciones (WebAudio) ======================= */
 // volúmenes (0–1): general, música, ambiente (viento, lluvia, río, cascada…), animales y jugador (pasos, saltos, habilidades…)
-const SND = { master: 0.9, music: 0.5, amb: 1, anim: 1, ply: 1 };
+const SND = { master: 1, music: 0.4, amb: 0.4, anim: 0.4, ply: 0.8 };
 try {
-  Object.assign(SND, JSON.parse(localStorage.getItem('isla-snd') || '{}'));
+  // (los volúmenes por defecto cambiaron: los guardados antes de eso se olvidan una vez)
+  if (localStorage.getItem('isla-snd-v2')) Object.assign(SND, JSON.parse(localStorage.getItem('isla-snd') || '{}'));
+  else localStorage.setItem('isla-snd-v2', '1');
 } catch (e) {}
 const Snd = {
   on: false,
