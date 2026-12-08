@@ -13,7 +13,9 @@ addEventListener('keydown', e => {
     jumpHeld = true;
     e.preventDefault();
   }
-  if (e.code === 'KeyR') respawn();
+  // B: volver a base (canalizando); moverse, saltar o usar una habilidad lo cancela
+  if (e.code === 'KeyB' && !e.repeat) vbTecla();
+  else if (VB.on && VB_CANCELA.test(e.code)) vbCancelar();
   if (!e.repeat) techKey(e.code, true);
 });
 addEventListener('keyup', e => {
@@ -113,7 +115,10 @@ const endPtr = e => {
 };
 document.addEventListener('mousedown', e => {
   if (MAP.on) return;
-  if (e.target === canvas || document.pointerLockElement === canvas) attackDown(e.button);
+  if (e.target === canvas || document.pointerLockElement === canvas) {
+    vbCancelar();
+    attackDown(e.button);
+  }
 });
 document.addEventListener('mouseup', e => attackUp(e.button));
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -290,7 +295,7 @@ function lockKeys() {
         'KeyD',
         'KeyQ',
         'KeyE',
-        'KeyR',
+        'KeyB',
         'KeyT',
         'KeyN',
         'Tab',
