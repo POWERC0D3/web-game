@@ -30,7 +30,8 @@ const PERS = {
   at: 0, // segundos desde que empezó la acción
   prev: 0,
   cerca: false, // cámara en primer plano
-  salioT: -99, // cuándo salió del primer plano (para no repetir el saludo antes de 10 s)
+  salioT: -99, // cuándo salió del primer plano (para no repetir el saludo nada más volver)
+  resaludo: 0, // segundos quieto en primer plano desde el último saludo
   pend: -1, // saludo pendiente (espera a que el personaje esté quieto en el suelo)
   giro: null, // giro de la cámara hacia la cara
   ojo: 0, // ojos: 0 abiertos, 1 cerrados, 2 brillando
@@ -48,7 +49,8 @@ const PERS = {
   pasos: 0
 };
 const PERS_ABURRE = 20, // segundos quieto hasta que se aburre
-  PERS_PAUSA = 10; // segundos fuera del primer plano antes de volver a saludar
+  PERS_PAUSA = 3, // segundos fuera del primer plano antes de volver a saludar
+  PERS_RESALUDO = 8; // quieto en primer plano, vuelve a saludar cada tantos segundos
 
 /* ---------- ayudas ---------- */
 const pSuave = u => {
@@ -420,40 +422,38 @@ const RASTRO = {
   },
   seta: {
     andar(sp) {
-      // esporas lentas que van a bandazos
-      if (Math.random() < 0.3 * Math.min(1, sp / 2.5))
-        fx(
-          [hero.x + pAzar(0.12), hero.y + 0.18 + Math.random() * 0.25, hero.z + pAzar(0.12)],
-          [pAzar(0.1), 0.1, pAzar(0.1)],
-          2.2,
-          [58, 62, 39, 63],
-          0,
-          -0.02,
-          0.9,
-          2.4,
-          FXM.DERIVA | FXM.TITILA,
-          0.55,
-          3,
-          0.7
-        );
+      // musgo: motas verdes que se quedan pegadas al suelo y se apagan despacio; de vez en cuando, un brote que crece
+      if (Math.random() < 0.6 * Math.min(1, sp / 2.5)) {
+        const x = hero.x - Math.sin(hero.face) * 0.06 + pAzar(0.13),
+          z = hero.z - Math.cos(hero.face) * 0.06 + pAzar(0.13);
+        fx([x, hero.y + 0.03, z], [0, 0, 0], 2.6 + Math.random(), [33, 14, 13, 12, 11], 0, 0, 0, 2.6, 0, 0.85);
+        if (Math.random() < 0.15)
+          for (let k = 0; k < 3; k++)
+            fx([x, hero.y + 0.04 + k * 0.022, z], [0, 0.03, 0], 2.2, [33, 33, 14, 13], 0, 0, 0, 2.6, 0, 0.5);
+      }
     },
     pisada(s) {
-      // ¡pop!: un anillito que se abre en el suelo
+      // cada pisada deja una mata de musgo (y, alguna vez, una setita)
       if (!s) return;
-      for (let n = 0; n < 7; n++) {
-        const a = (n / 7) * TAU + Math.random() * 0.4;
+      for (let n = 0; n < 8; n++) {
+        const a = (n / 8) * TAU + Math.random() * 0.6,
+          d = 0.025 + Math.random() * 0.04;
         fx(
-          [s.x, s.y + 0.015, s.z],
-          [Math.cos(a) * 0.55, 0.05, Math.sin(a) * 0.55],
-          0.32,
-          [63, 39, 58],
+          [s.x + Math.cos(a) * d, s.y + 0.03, s.z + Math.sin(a) * d],
+          [0, 0, 0],
+          3 + Math.random() * 1.2,
+          n % 3 ? [14, 13, 12, 11] : [33, 14, 13, 12],
           0,
           0,
-          5,
-          2.4,
           0,
-          0.4
+          2.6,
+          0,
+          0.65
         );
+      }
+      if (Math.random() < 0.12) {
+        fx([s.x, s.y + 0.04, s.z], [0, 0.02, 0], 3, [38, 58, 55], 0, 0, 0, 2.6, 0, 0.45);
+        fx([s.x, s.y + 0.075, s.z], [0, 0.02, 0], 3, [28, 27, 26], 0, 0, 0, 2.6, 0, 0.7);
       }
     }
   },
@@ -469,7 +469,7 @@ const RASTRO = {
           ],
           [0.04 + Math.random() * 0.04, 0.16 + Math.random() * 0.1, Math.random() * TAU],
           1.5,
-          [55, 54, 53, 4, 2],
+          [62, 55, 61, 54, 40],
           0,
           0,
           0.5,
@@ -1328,6 +1328,11 @@ function persPaso(dt, sp) {
   }
   // saludo pendiente: cuando esté quieto en el suelo (si no lo está en 3,5 s, no saluda)
   const G0 = GESTOS[CH.id];
+  // quieto en primer plano: vuelve a saludar cada PERS_RESALUDO segundos
+  if (PERS.cerca && !mueve && !PERS.acc && PERS.pend < 0 && !DORM.on) {
+    PERS.resaludo += dt;
+    if (PERS.resaludo > PERS_RESALUDO) PERS.pend = 0.45;
+  } else if (PERS.acc || mueve || !PERS.cerca) PERS.resaludo = 0;
   if (PERS.pend >= 0) {
     PERS.pend += dt;
     if (PERS.pend > 3.5) PERS.pend = -1;

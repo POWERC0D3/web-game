@@ -57,7 +57,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Lista de habilidades (nombre, rareza, descripción) | `game/combate/catalogo-habilidades.js` |
 | Qué hace cada habilidad al lanzarla / mientras dura | `game/combate/lanzar-habilidades.js`, `efectos-de-habilidades.js` |
 | Púrpura hueco (rojo, azul, morado) | `game/combate/purpura-hueco.js` |
-| Rincón del descanso: la cajita de música (F: menú de música) y la cama con dosel (F: dormir, el tiempo ×20 hasta el amanecer o el atardecer) | `game/mundo/rincon-del-descanso.js` (sitio: `CAMA` y `CAJA` en `geografia.js`; modelos: `construir/05b-rincon-del-descanso.part.js` lo quieto y `construir/08b-rincon-piezas.part.js` lo que se mueve) |
+| Rincón del descanso: la cajita de música (F: menú de música) y la cama con dosel (F: dormir, el tiempo ×30 hasta el amanecer o el atardecer) | `game/mundo/rincon-del-descanso.js` (sitio: `CAMA` y `CAJA` en `geografia.js`; modelos: `construir/05b-rincon-del-descanso.part.js` lo quieto y `construir/08b-rincon-piezas.part.js` lo que se mueve) |
 | Comportamiento de los animales | `game/fauna/fauna.js` (los modelos: `construir/08-fauna-modelos.part.js`) |
 | Efectos de sonido / canciones | `game/audio/sonido.js`, `game/audio/canciones.js` |
 | Teclado, ratón, mapa | `game/entrada/teclado-y-raton.js` |

@@ -3,7 +3,7 @@
    - La cajita: la tapa abierta se mece, la luna gira (más deprisa con el menú de música abierto), la manivela da
      vueltas y salen notas. F junto a ella abre el menú de música; F otra vez lo cierra.
    - La cama: las cortinas y las guirnaldas se mecen con el viento, los farolillos titilan y la vela tiembla.
-     F junto a ella: el personaje salta a la cama, se deja caer, se tapa y duerme. El tiempo corre ×20 hasta el
+     F junto a ella: el personaje salta a la cama, se deja caer, se tapa y duerme. El tiempo corre ×30 hasta el
      amanecer (de noche o al atardecer) o hasta el atardecer (de día), y la cámara se aleja y mira al cielo.
      Al llegar, o al moverse o pulsar una tecla, se despierta: se destapa, se levanta, se estira y baja de un salto. */
 const RIN = { listo: false, giro: 0, manivela: 0, nota: 0, manta: -1, rollo: -1 };
@@ -25,7 +25,7 @@ const DORM = {
   zeta: 0,
   pedido: false // se pidió despertar antes de quedarse dormido del todo
 };
-const DORM_PRISA = 20,
+const DORM_PRISA = 30,
   DORM_CARA = -Math.PI / 2, // tumbado mirando a los pies (la cabeza hacia el cabecero, en +x)
   DORM_ACOSTADO = -1.5, // inclinación hacia atrás al estar tumbado
   DORM_ALTO = 0.09; // cuánto se sube el cuerpo tumbado (gira desde los pies: sin esto se hundiría en el colchón)
@@ -317,7 +317,7 @@ function dormPaso(dt) {
   } else if (DORM.fase === 'duerme') {
     Object.assign(hero, { x: L[0], y: L[1], z: L[2], face: DORM_CARA, ground: true });
     DORM.manta = 1;
-    // el tiempo corre ×20 y frena al acercarse a la hora (sin pasarse)
+    // el tiempo corre ×30 y frena al acercarse a la hora (sin pasarse)
     const falta = (((DORM.meta - WX.day) % 1) + 1) % 1;
     if (DORM.llego > 0 || falta < 0.002) {
       DORM.prisa = 1;
