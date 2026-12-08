@@ -69,7 +69,7 @@ uniform mat4 u_view, u_proj;
 uniform bool u_geometryDepth;
 uniform vec2 u_viewport;
 uniform float u_focal, u_time, u_scale, u_snap, u_dilate, u_near, u_ortho, u_idx;
-uniform vec4 u_islaHL, u_islaHLc, u_islaHS, u_islaHG, u_islaTn, u_islaTn2;   // isla: luz con dirección en el personaje, sombra de contacto y hierba apartada
+uniform vec4 u_islaHL, u_islaHLc, u_islaHS, u_islaHG;   // isla: luz con dirección en el personaje, sombra de contacto y hierba apartada
 uniform float u_islaPaso;   // isla: viento a pasos (fotogramas por segundo del vaivén de hierba y follaje; 0 = continuo)
 float islaPaso(float t) { return u_islaPaso > 0.0 ? floor(t * u_islaPaso) / u_islaPaso : t; }
 uniform bool u_motionCadence, u_motionWind;
@@ -659,18 +659,6 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
           color += vec3(0.75, 0.9, 1.0) * u_t3b.z * step(0.86, fract(v)) * step(0.1, w) * 0.35; }
         if (u_t3b.w > 0.0 && cls > 1.5 && cls < 2.5) color = mix(color, color * 1.25 + 0.05, u_t3b.w);   // el personaje, un punto más claro
       }
-      // isla: menos tonos. El brillo de cada splat se agrupa en pocos escalones, unos para la sombra y otros para la luz, y en la
-      // sombra los tintes parecidos se juntan en uno: las caras oscuras quedan como manchas de un color. u_islaTn = (encendido,
-      // tonos en la sombra, tonos en la luz (0 = como está), también el fondo); u_islaTn2 = (dónde empieza la sombra, unificar color)
-      if (u_islaTn.x > 0.5 && !wat && (cls > 0.5 && cls < 1.5 || cls < 0.5 && u_islaTn.w > 0.5)) {
-        float l = max(dot(color, vec3(0.299, 0.587, 0.114)), 1e-3), th = u_islaTn2.x, n = l < th ? u_islaTn.y : u_islaTn.z;
-        if (n > 0.5) {
-          float lo = l < th ? 0.0 : th, hi = l < th ? th : 1.0, t = clamp((l - lo) / (hi - lo), 0.0, 0.999);
-          float lq = l < th ? (n < 1.5 ? th * 0.55 : th * max(1.0, round(t * n)) / n) : lo + (hi - lo) * round(t * n) / n;   // (al escalón más cercano: el brillo medio no cambia)
-          color *= lq / l;
-          if (l < th && u_islaTn2.y > 0.0) { float m = mix(14.0, 3.0, u_islaTn2.y); vec3 ch = color / lq; color = mix(color, round(ch * m) / m * lq, u_islaTn2.y); }
-        }
-      }
       // isla: luz con dirección en el personaje. La "normal" de cada splat sale de dónde está respecto al eje del personaje
       // (como si fuera un cilindro con la cabeza redonda), así que al girarse cambia qué parte da a la luz. El lado de la luz
       // sube y toma su color, el contrario baja; y un contraluz suave en el borde de la silueta del lado contrario
@@ -1206,8 +1194,8 @@ function islaTramado(glsl) {
   if (!glsl.includes(viejo)) throw new Error('isla: no encuentro el tramado de PixelLook');
   // y el personaje sin tramado (u_islaLimpio): con la luz con dirección sus tonos quedan entre dos de la paleta y el tramado lo
   // llenaría de cuadritos; sin él, salen bandas limpias de luz y sombra, como un sprite pintado a mano
-  return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio; uniform vec2 u_islaTramS;
-` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0) * mix(u_islaTramS.x, 1.0, smoothstep(u_islaTramS.y * 0.8, u_islaTramS.y * 1.2, dot(native, vec3(0.299, 0.587, 0.114))));');
+  return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio;
+` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
 }
 export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
   paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,

@@ -1,54 +1,41 @@
-/* ---------------- objetos legibles, menos tonos y desenfoque de lo lejano (admin → Estilo) ----------------
+/* ---------------- objetos legibles y desenfoque de lo lejano (admin → Estilo) ----------------
    - Contorno de objetos: una línea en el borde de la silueta de árboles, capilla, rocas, cristales... (no en el suelo ni en la
      hierba). Se elige el tono (oscuro de su propio color, tinta o claro), el grosor, si va solo por fuera o también en las
      aristas de dentro, un brillo en las aristas que dan a la luz y hasta qué distancia se dibuja (islaObjContorno en
      engine/src/webgl/shaders.mjs).
-   - Menos tonos: el brillo de cada objeto se agrupa en pocos escalones (unos para la sombra y otros para la luz) y en la sombra
-     los verdes, grises... parecidos se juntan en uno, para que las caras oscuras sean manchas de un color, como en el pixel art
-     pintado a mano. También se puede quitar el tramado de las sombras (en el shader: islaColorV y el tramado de PixelLook).
    - Desenfoque de lo lejano: lo que queda más allá de la distancia nítida, contada desde el personaje hacia el fondo y hacia
      los lados (una media luna), se suaviza poco a poco a la resolución interna (islaLejos en el shader). */
 const OBJ_BASE = {
   on: true,
-  fuerza: 0.6,
+  fuerza: 1,
   tono: 0,
   grosor: 1,
   limpiar: 1,
-  silueta: 1,
-  aristas: 0.4,
-  brillo: 0.25,
-  separa: 0.3,
-  alcance: 25
+  silueta: 0.45,
+  aristas: 0.5,
+  brillo: 0,
+  separa: 0.7,
+  alcance: 46
 };
-const TONOS_BASE = { on: true, sombra: 1, luz: 3, umbral: 0.1, unificar: 0.5, tramado: 0, fondo: 0 };
-const LEJOS_BASE = { on: true, fuerza: 0.5, nitida: 8, lados: 1 };
+const LEJOS_BASE = { on: true, fuerza: 0.6, nitida: 8, lados: 1 };
 ESTILO.objetos = { ...OBJ_BASE };
-ESTILO.tonos = { ...TONOS_BASE };
 ESTILO.lejos = { ...LEJOS_BASE };
 try {
   const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
   if (s && s.objetos) Object.assign(ESTILO.objetos, s.objetos);
-  if (s && s.tonos) Object.assign(ESTILO.tonos, s.tonos);
   if (s && s.lejos) Object.assign(ESTILO.lejos, s.lejos);
 } catch (e) {}
-delete ESTILO.masas; // (las "sombras en masas" de antes ya no existen)
+delete ESTILO.masas; // (las "sombras en masas" y "menos tonos" de antes ya no existen)
+delete ESTILO.tonos;
+delete ESTILO.shader;
 
 function objetosFrame() {
   const O = ESTILO.objetos,
-    L = ESTILO.lejos,
-    T = ESTILO.tonos;
+    L = ESTILO.lejos;
+  if (MAP.e > 0.5) return {};
   return {
-    tn: T.on ? [1, T.sombra, T.luz, T.fondo] : undefined,
-    tn2: [T.umbral, T.unificar, 0, 0],
-    trs: T.on ? [T.tramado, T.umbral] : undefined,
-    ...(MAP.e > 0.5
-      ? {}
-      : {
-          oo: O.on
-            ? [O.fuerza, O.tono, O.grosor, O.limpiar, O.silueta, O.aristas, O.brillo, O.separa, O.alcance]
-            : undefined,
-          bl: L.on && L.fuerza > 0 ? [L.fuerza * 4, L.nitida, 4 + L.nitida * 0.6, L.lados] : undefined
-        })
+    oo: O.on ? [O.fuerza, O.tono, O.grosor, O.limpiar, O.silueta, O.aristas, O.brillo, O.separa, O.alcance] : undefined,
+    bl: L.on && L.fuerza > 0 ? [L.fuerza * 4, L.nitida, 4 + L.nitida * 0.6, L.lados] : undefined
   };
 }
 
@@ -106,33 +93,6 @@ function objetosMenu() {
       [0, 'No'],
       [1, 'Sí']
     ]) +
-    `<h4 class="esth">Menos tonos</h4>` +
-    botones('tonos', 'on', 'Menos tonos', 'Caras oscuras de un color, sin tantos verdes y grises sueltos', onoff) +
-    slider(
-      'tonos',
-      'sombra',
-      'Tonos en la sombra',
-      'Cuántos escalones de brillo quedan en la parte oscura (0 = como está)',
-      0,
-      6,
-      1
-    ) +
-    slider('tonos', 'luz', 'Tonos en la luz', 'Lo mismo para la parte iluminada (0 = como está)', 0, 8, 1) +
-    slider(
-      'tonos',
-      'umbral',
-      'Dónde empieza la sombra',
-      'Por debajo de este brillo cuenta como sombra',
-      0.05,
-      0.7,
-      0.01
-    ) +
-    slider('tonos', 'unificar', 'Unificar color en la sombra', 'Junta los tintes parecidos (varios verdes en uno)') +
-    slider('tonos', 'tramado', 'Tramado en la sombra', 'Cuadritos del degradado en lo oscuro (0 = sin tramado)') +
-    botones('tonos', 'fondo', 'Aplicar a', 'Solo a los objetos, o también al suelo y la hierba', [
-      [0, 'Objetos'],
-      [1, 'Todo']
-    ]) +
     `<h4 class="esth">Desenfoque de lo lejano</h4>` +
     botones('lejos', 'on', 'Desenfoque de lo lejano', 'Lo cercano al personaje nítido; lo lejano, suave', onoff) +
     slider('lejos', 'fuerza', 'Desenfoque de lo lejano', 'Cuánto se suaviza lo de lejos') +
@@ -152,7 +112,7 @@ function objetosMenu() {
     box.querySelectorAll('input[data-obj]').forEach(r => {
       const [o, k] = val(r.dataset.obj);
       r.value = o[k];
-      r.nextElementSibling.textContent = (+o[k]).toFixed(['alcance', 'nitida', 'sombra', 'luz'].includes(k) ? 0 : 2);
+      r.nextElementSibling.textContent = (+o[k]).toFixed(['alcance', 'nitida'].includes(k) ? 0 : 2);
     });
     box.querySelectorAll('[data-objb]').forEach(b => {
       const [o, k] = val(b.dataset.objb);
@@ -180,7 +140,6 @@ function objetosMenu() {
   });
   document.getElementById('estReset').addEventListener('click', () => {
     Object.assign(ESTILO.objetos, OBJ_BASE);
-    Object.assign(ESTILO.tonos, TONOS_BASE);
     Object.assign(ESTILO.lejos, LEJOS_BASE);
     estiloGuardar();
     pinta();

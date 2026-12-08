@@ -1,14 +1,12 @@
 /* ---------------- estilo visual (admin → Estilo) ----------------
-   Tres bloques para probar el aspecto del juego sin perder el de siempre:
+   Bloques para probar el aspecto del juego sin perder el de siempre:
    - Paleta: no cambia qué color tiene cada cosa, solo cómo se ve (saturación de fondo, objetos y personaje; brillo,
      contraste, calidez y un toque pastel). "Original" = como siempre.
-   - Shader nuevo (interruptor viejo/nuevo): separa por brillo el fondo de los objetos y destaca al personaje.
    - Iluminación nueva (interruptor vieja/nueva): menos luz ambiente de noche, respetando luces y zonas iluminadas.
    Todo se aplica en la pasada de píxel del motor (islaEstilo en engine/src/webgl/shaders.mjs). Con la paleta en
-   Original y los dos interruptores en viejo no se toca ni un píxel. Se guarda en el navegador (isla-estilo1). */
+   Original y la iluminación en vieja no se toca ni un píxel. Se guarda en el navegador (isla-estilo1). */
 const ESTILO_BASE = {
-  pal: { satFondo: 0.6, satObj: 0.8, satHero: 1, bri: 0.97, con: 0.83, warm: 0, pastel: 0 },
-  shader: { on: false, sep: 0, hero: 0, dureza: 0, bandas: 0, contorno: 0 },
+  pal: { satFondo: 0.5, satObj: 0.8, satHero: 1, bri: 0.97, con: 0.83, warm: 0, pastel: 0 },
   luz: { on: true, noche: 0.8, luces: 1, personaje: 1.6, reflejos: 1.2, causticas: 0.45, haces: 0.3, brillo: 0.35 }
 };
 const ESTILO_PALETAS = {
@@ -23,7 +21,7 @@ const ESTILO_PALETAS = {
 const ESTILO = JSON.parse(JSON.stringify(ESTILO_BASE));
 try {
   const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
-  if (s) for (const k of ['pal', 'shader', 'luz']) Object.assign(ESTILO[k], s[k] || {});
+  if (s) for (const k of ['pal', 'luz']) Object.assign(ESTILO[k], s[k] || {});
 } catch (e) {}
 function estiloGuardar() {
   try {
@@ -65,6 +63,8 @@ function estiloMarcarFondo() {
   }
   // agua (río, estanque, charcos): -72, para sus reflejos y cáusticas
   for (const w of G.water || []) D[w.i * 16 + 12] = B[w.i * 16 + 12] = -72;
+  // las gotas de la cascada también son agua: mismo trato (color, reflejos) que el río
+  for (let k = 0; k < (G.falls || []).length; k++) D[(G.fall0 + k) * 16 + 12] = B[(G.fall0 + k) * 16 + 12] = -72;
   for (let r = 0; r < G.stage.rows.length; r++) G.stage.rows[r] = 1;
   return n;
 }
@@ -141,20 +141,17 @@ function estiloLuces(t, nw) {
 // lo que va al render cada fotograma (frame.style), o nada si todo está como siempre
 function estiloFrame(t) {
   const P = ESTILO.pal,
-    S = ESTILO.shader,
     L = ESTILO.luz;
   t3Hierba(!!(ESTILO.t3 && ESTILO.t3.on && ESTILO.t3.hierba > 0.5));
   if (
     estiloPaletaOriginal() &&
-    !S.on &&
     !L.on &&
     !ESTILO.capas &&
     !ESTILO.t3.on &&
     !ESTILO.calma.on &&
     !ESTILO.heroe.on &&
     !ESTILO.objetos.on &&
-    !ESTILO.lejos.on &&
-    !ESTILO.tonos.on
+    !ESTILO.lejos.on
   )
     return undefined;
   if (!G.estiloFondo) G.estiloFondo = estiloMarcarFondo();
@@ -173,8 +170,8 @@ function estiloFrame(t) {
   return t3Frame(
     {
       s0: [1, P.satFondo, P.satObj, P.satHero],
-      s1: [P.bri, P.con, P.warm, S.on ? 1 + S.hero : 1],
-      s2: [S.on ? S.sep : 0, S.on ? S.sep * 0.5 : 0, 0, P.pastel],
+      s1: [P.bri, P.con, P.warm, 1],
+      s2: [0, 0, 0, P.pastel],
       s3: [1, 0.93, 0.97, ESTILO.capas ? 1 : 0],
       hero: estiloHero,
       // iluminación nueva: la luz ambiente es el tinte del cielo (que entonces ya no se pinta encima), algo más oscuro de noche
@@ -183,12 +180,11 @@ function estiloFrame(t) {
         : [1, 1, 1, 0],
       L: estiloL,
       Lc: estiloLc,
-      fx: [L.on ? L.reflejos : 0, clamp(WX.rain * 1.4, 0, 1), L.on ? L.causticas : 0, S.on ? S.bandas : 0],
+      fx: [L.on ? L.reflejos : 0, clamp(WX.rain * 1.4, 0, 1), L.on ? L.causticas : 0, 0],
       eye,
       R: estiloR,
       Rc: L.on ? [1, 0.82, 0.55, L.haces * 0.35] : [0, 0, 0, 0],
       bloom: L.on ? L.brillo : 0,
-      ol: S.on ? S.contorno : 0,
       dith: calmaTramado(),
       paso: calmaPasos(),
       ...heroeFrame(nw),
@@ -198,68 +194,11 @@ function estiloFrame(t) {
   );
 }
 
-/* ---- punto intermedio entre quieto y en movimiento (shader nuevo, "dureza del píxel") ----
-   Quieto, cada fotograma se dibuja con la cámara movida una fracción de píxel y se mezcla con los anteriores en una capa
-   aparte (#accv): es lo que hace tu vista cuando te mueves, pero estable. Al moverte se vuelve a la imagen de siempre. */
-const accCv = document.createElement('canvas'),
-  accCtx = accCv.getContext('2d');
-accCv.id = 'accv';
-canvas.after(accCv);
-const ACC = { n: 0, last: null, on: false };
-const HALTON = [
-  [0.5, 0.333],
-  [0.25, 0.667],
-  [0.75, 0.111],
-  [0.125, 0.444],
-  [0.625, 0.778],
-  [0.375, 0.222],
-  [0.875, 0.556],
-  [0.0625, 0.889]
-];
 function estiloAntesDeDibujar() {
-  const S = ESTILO.shader,
-    activo = S.on && S.dureza < 0.99 && MAP.e < 0.01;
-  const k = [RC.yaw, RC.pitch, RC.dist, RC.tx, RC.ty, RC.tz],
-    quieto =
-      activo && ACC.last && k.every((v, i) => Math.abs(v - ACC.last[i]) < 1e-4) && Math.hypot(hero.vx, hero.vz) < 0.05;
-  ACC.last = k;
-  ACC.n = quieto ? ACC.n + 1 : 0;
-  ACC.on = activo;
   t3Ajustar();
-  if (!quieto) return;
-  // desplazamiento subpíxel de la cámara (en unidades del mundo: lo que mide un píxel a la distancia del objetivo)
-  const [jx, jy] = HALTON[ACC.n % 8],
-    px = (2 * RC.dist * Math.tan(0.31)) / AH,
-    a = (1 - S.dureza) * px,
-    cy = Math.cos(RC.yaw),
-    sy = Math.sin(RC.yaw),
-    sp = Math.sin(RC.pitch),
-    ox = (jx - 0.5) * a,
-    oy = (jy - 0.5) * a;
-  // derecha = (cos yaw, 0, −sin yaw); arriba = (−sin pitch · sin yaw, cos pitch, −sin pitch · cos yaw)
-  RC = {
-    ...RC,
-    tx: RC.tx + cy * ox - sp * sy * oy,
-    ty: RC.ty + Math.cos(RC.pitch) * oy,
-    tz: RC.tz - sy * ox - sp * cy * oy
-  };
 }
 function estiloDespuesDeDibujar() {
   t3Lienzo();
-  if (!ACC.on || ACC.n === 0) {
-    if (accCv.style.display !== 'none') accCv.style.display = 'none';
-    return;
-  }
-  if (accCv.width !== canvas.width || accCv.height !== canvas.height) {
-    accCv.width = canvas.width;
-    accCv.height = canvas.height;
-    ACC.n = 1;
-  }
-  const max = Math.round(1 + (1 - ESTILO.shader.dureza) * 7);
-  accCtx.globalAlpha = ACC.n === 1 ? 1 : 1 / Math.min(ACC.n, max);
-  accCtx.drawImage(canvas, 0, 0);
-  accCv.style.filter = canvas.style.filter;
-  if (accCv.style.display !== 'block') accCv.style.display = 'block';
 }
 
 /* ---- el menú ---- */
@@ -282,37 +221,6 @@ function estiloMenu() {
     slider('pal', 'con', 'Contraste', '', 0.6, 1.5, 0.01) +
     slider('pal', 'warm', 'Calidez', 'Fría ← → cálida', -1, 1, 0.05) +
     slider('pal', 'pastel', 'Pastel', 'Aclara las sombras hacia un tono suave', 0, 0.6, 0.02) +
-    `<h4 class="esth">Shader de píxel</h4>` +
-    `<div class="opt"><div class="ol"><b>Shader</b><i>Viejo = el de siempre</i></div><div class="seg"><button data-on="shader" data-v="0">Viejo</button><button data-on="shader" data-v="1">Nuevo</button></div></div>` +
-    slider('shader', 'sep', 'Separación por brillo', 'El fondo baja y los objetos suben', 0, 0.5, 0.01) +
-    slider('shader', 'hero', 'Realce del personaje', 'Más brillo en el personaje', 0, 0.6, 0.01) +
-    slider(
-      'shader',
-      'dureza',
-      'Dureza del píxel',
-      '1 = pixel art literal (como ahora quieto) · 0 = suave, como al moverte',
-      0,
-      1,
-      0.01
-    ) +
-    slider(
-      'shader',
-      'bandas',
-      'Colores por material',
-      'Bandas de brillo por objeto (0 = sin agrupar; 3–5 = manchas limpias)',
-      0,
-      8,
-      1
-    ) +
-    slider(
-      'shader',
-      'contorno',
-      'Contorno por objeto',
-      'Borde de cada objeto en un tono oscuro de su color',
-      0,
-      0.7,
-      0.01
-    ) +
     `<h4 class="esth">Iluminación</h4>` +
     `<div class="opt"><div class="ol"><b>Iluminación</b><i>Vieja = la de siempre</i></div><div class="seg"><button data-on="luz" data-v="0">Vieja</button><button data-on="luz" data-v="1">Nueva</button></div></div>` +
     slider('luz', 'noche', 'Oscuridad de la noche', 'Menos luz ambiente de noche y al atardecer', 0, 0.9, 0.01) +
@@ -380,7 +288,7 @@ function estiloMenu() {
     pinta();
   };
   document.getElementById('estReset').onclick = () => {
-    for (const k of ['pal', 'shader', 'luz']) Object.assign(ESTILO[k], JSON.parse(JSON.stringify(ESTILO_BASE[k])));
+    for (const k of ['pal', 'luz']) Object.assign(ESTILO[k], JSON.parse(JSON.stringify(ESTILO_BASE[k])));
     estiloGuardar();
     pinta();
   };
@@ -480,7 +388,7 @@ function t3Ajustar() {
 }
 function t3Lienzo() {
   const tr = T3.dx || T3.dy ? `translate(${T3.dx.toFixed(2)}px,${T3.dy.toFixed(2)}px)` : '';
-  if (canvas.style.transform !== tr) canvas.style.transform = accCv.style.transform = tr;
+  if (canvas.style.transform !== tr) canvas.style.transform = tr;
 }
 function t3Frame(st, t) {
   const E = ESTILO.t3,
