@@ -14,7 +14,8 @@ const HEROE_BASE = {
   adapta: 0.9,
   luz: 0.55,
   contraluz: 0.3,
-  sombra: 0.6,
+  sombra: 0.4,
+  ancho: 0.4,
   hierba: 0.5
 };
 ESTILO.heroe = { ...HEROE_BASE };
@@ -81,7 +82,7 @@ function heroeFrame(nw) {
     hol: [E.contorno, E.calidez, E.adapta],
     hl: [...HL.dir, E.luz],
     hlc: [...HL.col, E.contraluz],
-    hs: [E.sombra * clamp(1 - alto / 1.5, 0, 1), 0.26, 0.55 + 0.25 * E.hierba, 0.22 + 0.4 * E.hierba],
+    hs: [E.sombra * clamp(1 - alto / 1.5, 0, 1), E.ancho, 0.55 + 0.25 * E.hierba, 0.22 + 0.4 * E.hierba],
     hg: [suelo === null ? -99 : suelo, hero.y + 0.45, 0, 0]
   };
 }
@@ -98,7 +99,8 @@ function heroeMenu() {
     slider('adapta', 'Contorno según el fondo', 'Cuánto se suaviza donde el fondo ya contrasta con el personaje') +
     slider('luz', 'Luz con dirección', 'Más brillo del lado que da al sol (o a la luz más cercana de noche)') +
     slider('contraluz', 'Contraluz', 'Borde suave y frío en el lado contrario a la luz') +
-    slider('sombra', 'Sombra de contacto', 'Sombra suave en el suelo, bajo los pies') +
+    slider('sombra', 'Sombra de contacto', 'Sombra suave en el suelo, bajo los pies (lo oscura que es)') +
+    slider('ancho', 'Tamaño de la sombra', 'Lo ancha que es la sombra de contacto', 0.15, 0.8, 0.01) +
     slider('hierba', 'Hierba apartada', 'Cuánto se aparta la hierba a su paso');
   el.insertBefore(box, el.lastElementChild);
   const pinta = () => {
