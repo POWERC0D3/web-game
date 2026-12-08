@@ -128,9 +128,12 @@ rs('hood', mul(YB, mul(rotM([1, 0, 0], CP.hp * (AN.stiff ? 0.4 : 1)), rotM([0, 0
   HP[2] + hdw[2]
 ]);
 // planeador
+const FLARE_Q = -0.45;
 hero.glideK = lerp(hero.glideK || 0, hero.gliding ? 1 : 0, 1 - Math.exp(-14 * dt));
 spring(CP, 'gr', clamp(-ls * 0.1 - (hero.as || 0) * 0.012, -0.5, 0.5), 40, 6, sdt);
-spring(CP, 'gq', clamp(-vy * 0.06 + lf * 0.02, -0.3, 0.3), 35, 5, sdt);
+// al frenar con S (como un ala delta) la vela levanta el morro
+const flareK = hero.gliding ? hero.flare || 0 : 0;
+spring(CP, 'gq', clamp(-vy * 0.06 + lf * 0.02, -0.3, 0.3) + flareK * FLARE_Q, 35, 5, sdt);
 spring(
   CP,
   'gt',
