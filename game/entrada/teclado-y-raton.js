@@ -254,7 +254,23 @@ canvas.addEventListener(
       }
       return;
     }
-    cam.zoom = clamp(cam.zoom * (e.deltaY > 0 ? 1.06 : 0.94), ZMIN, ZMAX);
+    // primer plano, como el mapa: al cruzar ZCERCA la cámara va sola hasta el encuadre del personaje; un paso de rueda
+    // hacia fuera la devuelve al zoom de antes (y un momento sin hacer caso a la rueda, para que la inercia no rebote)
+    if (now - (cam.saltoT || 0) < 350) return;
+    if (cam.zoom < ZCERCA) {
+      if (e.deltaY > 0) {
+        cam.zoom = Math.max(cam.zoomAntes || ZFOCUS, ZCERCA * 1.12);
+        cam.saltoT = now;
+      }
+      MAP.t = now;
+      return;
+    }
+    const nz = clamp(cam.zoom * (e.deltaY > 0 ? 1.06 : 0.94), ZMIN, ZMAX);
+    if (nz < ZCERCA) {
+      cam.zoomAntes = cam.zoom;
+      cam.zoom = ZMIN;
+      cam.saltoT = now;
+    } else cam.zoom = nz;
     MAP.t = now;
   },
   { passive: false }

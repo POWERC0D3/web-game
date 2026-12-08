@@ -31,7 +31,9 @@ const hero = {
 };
 const ZMIN = 0.3,
   ZMAX = 1.5,
-  ZFOCUS = ZMAX * 0.8; // el zoom empieza un 20 % por debajo del máximo alejamiento
+  ZFOCUS = ZMAX * 0.8, // el zoom empieza un 20 % por debajo del máximo alejamiento
+  // primer plano: por debajo de este zoom el fondo se desenfoca y, como con el mapa, la cámara se coloca sola (ZMIN)
+  ZCERCA = 0.65;
 const MAP = { on: false, k: 0, e: 0, t: 0, lastE: -1 }; // mapa: al alejar del todo, la cámara sube y ves todas las islas en miniatura
 let RC = { yaw: 0, pitch: 0.66, dist: 9.6, tx: 0, ty: 0, tz: 0 };
 const ZSTART = 1.32; // se empieza un poco más lejos (el rango sigue siendo el mismo)
