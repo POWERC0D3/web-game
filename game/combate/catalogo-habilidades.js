@@ -18,14 +18,14 @@ const ABIL = {
     slot: 'Q',
     name: 'Rojo',
     rar: 'raro',
-    desc: 'Inversión. Mantén para cargar en la mano izquierda; al soltar sale disparado y estalla repeliendo todo lo que hay alrededor.',
+    desc: 'Inversión. Mantén para cargar en la mano izquierda; al soltar sale disparado y estalla en una onda roja.',
     cost: 15
   },
   blue: {
     slot: 'E',
     name: 'Azul',
     rar: 'raro',
-    desc: 'Atracción. Mantén para cargar en la mano derecha; al soltar abre un punto delante que lo arrastra todo hacia su centro y lo aplasta.',
+    desc: 'Atracción. Mantén para cargar en la mano derecha; al soltar abre delante un punto azul con un remolino de luz que gira hacia su centro.',
     cost: 15
   },
   purple: {
@@ -39,14 +39,14 @@ const ABIL = {
     slot: 'LMB',
     name: 'Corte de viento',
     rar: 'comun',
-    desc: 'Clic: un tajo de viento que barre de lado a lado. Mantén y suelta: estocada que atraviesa paredes.',
+    desc: 'Clic: un tajo de viento que barre de lado a lado. Mantén y suelta: una estocada rápida que atraviesa paredes.',
     cost: 0
   },
   vortex: {
     slot: 'RMB',
     name: 'Torbellino',
     rar: 'comun',
-    desc: 'Mantén: un remolino delante de ti que levanta y hace girar lo que toca. Te mueves más despacio.',
+    desc: 'Mantén: un remolino de viento delante de ti. Te mueves más despacio.',
     cost: 0
   },
   dash: {
@@ -78,7 +78,7 @@ const ABIL = {
     kind: 'Dash',
     name: 'Cometa',
     rar: 'epico',
-    desc: 'Sales disparado envuelto en fuego, apartando todo lo que encuentras a tu paso.',
+    desc: 'Sales disparado envuelto en fuego.',
     cost: 10
   },
   ascend: {
@@ -86,7 +86,7 @@ const ABIL = {
     kind: 'Dash',
     name: 'Corriente ascendente',
     rar: 'raro',
-    desc: 'Una ráfaga de viento te lanza hacia arriba y adelante. Perfecta para abrir el planeador.',
+    desc: 'Una ráfaga de viento te lanza hacia arriba y adelante. Aparta un poco lo que tienes cerca. Perfecta para abrir el planeador.',
     cost: 12
   },
   shadow: {
@@ -109,7 +109,7 @@ const ABIL = {
     slot: 'LMB',
     name: 'Rayo',
     rar: 'raro',
-    desc: 'Un rayo sale de tu mano hasta lo primero que toca y lo sacude.',
+    desc: 'Un rayo sale de tu mano hasta lo primero que toca.',
     cost: 0
   },
   arcane: {
@@ -123,28 +123,28 @@ const ABIL = {
     slot: 'RMB',
     name: 'Barrera',
     rar: 'raro',
-    desc: 'Mantén: una esfera de energía te rodea y aparta todo lo que tienes cerca. Te mueves más despacio.',
+    desc: 'Mantén: una esfera de energía te rodea. Te mueves más despacio.',
     cost: 0
   },
   frost: {
     slot: 'RMB',
     name: 'Aliento helado',
     rar: 'epico',
-    desc: 'Mantén: un chorro de escarcha que abre un pasillo delante de ti.',
+    desc: 'Mantén: un chorro de escarcha delante de ti.',
     cost: 0
   },
   meteor: {
     slot: 'Q',
     name: 'Meteoro',
     rar: 'epico',
-    desc: 'Una roca en llamas cae del cielo delante de ti, revienta el suelo y deja un cráter un par de segundos.',
+    desc: 'Una roca en llamas cae del cielo delante de ti, revienta el suelo y deja un hueco un par de segundos.',
     cost: 20
   },
   geyser: {
     slot: 'E',
     name: 'Géiser arcano',
     rar: 'raro',
-    desc: 'Abre una columna de energía delante de ti que lo levanta todo. Si te metes dentro, te lanza hacia arriba.',
+    desc: 'Abre una columna de energía delante de ti. Si te metes dentro, te lanza hacia arriba.',
     cost: 15
   },
   storm: {
@@ -166,7 +166,7 @@ const ABIL = {
     slot: 'RMB',
     name: 'Aliento de dragón',
     rar: 'epico',
-    desc: 'Mantén: un chorro de fuego en cono que empuja y aparta todo lo que tienes delante.',
+    desc: 'Mantén: un chorro de fuego en cono delante de ti.',
     cost: 0
   },
   boomerang: {
@@ -187,35 +187,35 @@ const ABIL = {
     slot: 'X',
     name: 'Singularidad',
     rar: 'leg',
-    desc: 'Abres un agujero negro delante de ti que lo arrastra todo durante unos segundos y luego estalla.',
+    desc: 'Abres un agujero negro delante de ti que gira unos segundos y luego estalla.',
     cost: 0
   },
   fireball: {
     slot: 'Q',
     name: 'Bola de fuego',
     rar: 'raro',
-    desc: 'Una bola de fuego que vuela recta y explota al chocar, empujando todo lo que pilla.',
+    desc: 'Una bola de fuego que vuela recta y explota al chocar.',
     cost: 15
   },
   roots: {
     slot: 'Q',
     name: 'Raíces',
     rar: 'comun',
-    desc: 'Una fila de raíces brota del suelo delante de ti, una tras otra, levantándolo todo.',
+    desc: 'Una fila de raíces brota del suelo delante de ti, una tras otra.',
     cost: 12
   },
   frostnova: {
     slot: 'E',
     name: 'Nova de escarcha',
     rar: 'raro',
-    desc: 'Un anillo de hielo sale de ti en todas direcciones y aparta lo que hay alrededor.',
+    desc: 'Un anillo de hielo sale de ti en todas direcciones.',
     cost: 15
   },
   leafstorm: {
     slot: 'E',
     name: 'Torbellino de hojas',
     rar: 'epico',
-    desc: 'Un remolino de hojas avanza delante de ti y levanta todo lo que encuentra.',
+    desc: 'Un remolino de hojas avanza delante de ti.',
     cost: 15
   },
   phoenix: {
