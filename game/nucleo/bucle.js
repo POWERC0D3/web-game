@@ -398,6 +398,7 @@ globalThis.__game = {
   techKey,
   ABX,
   EQUIP,
+  saveInv,
   castDash,
   castDodge,
   castBasic,

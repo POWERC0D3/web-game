@@ -18,6 +18,7 @@ function setChar(i, quiet) {
   CHI = i;
   CH = CHARS[i];
   CH.sfx = sfxOf(i);
+  grimCargar(CH.id);
   const fl = G.charFl[i];
   G.flame0 = fl[0];
   G.flame1 = fl[1];

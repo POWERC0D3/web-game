@@ -87,7 +87,8 @@ tiempo, lo que hace cada fotograma en `game/combate/efectos-de-habilidades.js`.
 **Añadir un personaje**: su modelo en `game/mundo/construir/16-otros-personajes.part.js` (sufijo `@N`), su ficha en
 `CHARS` (`game/personajes/personajes.js`), su retrato en `game/ui/iconos-voxel.js`, su paleta de parapente en
 `game/personajes/parapente-formas.js`, sus sonidos en `game/audio/sonido.js` y su personalidad (saludo, aburrimiento,
-ojos, rastro y huellas) en `game/personajes/personalidad.js`, con la misma clave que su `id`.
+ojos, rastro y huellas) en `game/personajes/personalidad.js` y su grimorio de salida en `PRESETS`
+(`game/combate/catalogo-habilidades.js`), con la misma clave que su `id`.
 
 ## Siguiente paso posible
 

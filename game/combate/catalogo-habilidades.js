@@ -226,17 +226,42 @@ const ABIL = {
     cost: 0
   }
 };
-const EQUIP = { Q: 'meteor', E: 'geyser', LMB: 'arcane', RMB: 'dragon', Shift: 'ascend', X: 'purple' };
+// cada personaje lleva su propio grimorio: de salida, uno a su estilo (esto); lo que cambies se guarda para ese personaje
+const PRESETS = {
+  mago: { X: 'purple', Q: 'meteor', E: 'geyser', LMB: 'arcane', RMB: 'barrier', Shift: 'blink' },
+  kitsune: { X: 'storm', Q: 'fireball', E: 'frostnova', LMB: 'stars', RMB: 'frost', Shift: 'shadow' },
+  caballero: { X: 'purple', Q: 'red', E: 'blue', LMB: 'slash', RMB: 'barrier', Shift: 'dash' },
+  seta: { X: 'storm', Q: 'roots', E: 'leafstorm', LMB: 'stars', RMB: 'vortex', Shift: 'roll' },
+  bruja: { X: 'singularity', Q: 'roots', E: 'frostnova', LMB: 'boomerang', RMB: 'frost', Shift: 'shadow' },
+  rana: { X: 'storm', Q: 'roots', E: 'leafstorm', LMB: 'bolt', RMB: 'vortex', Shift: 'grapple' },
+  golem: { X: 'phoenix', Q: 'meteor', E: 'geyser', LMB: 'slash', RMB: 'dragon', Shift: 'comet' },
+  polilla: { X: 'storm', Q: 'fireball', E: 'geyser', LMB: 'stars', RMB: 'barrier', Shift: 'ascend' }
+};
+const presetDe = id => PRESETS[id] || PRESETS.mago;
+// lo guardado, limpio: cada hueco con una habilidad de su tipo (o vacío); lo que falte, del preset del personaje
+function grimLimpio(sv, id) {
+  const r = { ...presetDe(id) };
+  if (sv) for (const k in r) r[k] = sv[k] === null ? null : ABIL[sv[k]] && ABIL[sv[k]].slot === k ? sv[k] : r[k];
+  return r;
+}
+const GRIM = {};
 try {
-  const sv = JSON.parse(localStorage.getItem('isla-inv2') || 'null');
-  if (sv && 'Ctrl' in sv) {
-    sv.Shift = sv.Shift === 'dash' && sv.Ctrl ? sv.Ctrl : sv.Shift;
-    delete sv.Ctrl;
-  }
-  if (sv) for (const k in EQUIP) EQUIP[k] = sv[k] === null ? null : ABIL[sv[k]] ? sv[k] : EQUIP[k];
+  const s3 = JSON.parse(localStorage.getItem('isla-inv3') || 'null');
+  if (s3) Object.assign(GRIM, s3);
 } catch (e) {}
+const EQUIP = grimLimpio(GRIM[CHARS[CHI].id], CHARS[CHI].id);
+// al cambiar de personaje, su grimorio
+function grimCargar(id) {
+  Object.assign(EQUIP, grimLimpio(GRIM[id], id));
+}
+function grimReiniciar(id) {
+  delete GRIM[id];
+  grimCargar(id);
+  saveInv();
+}
 const saveInv = () => {
+  GRIM[CHARS[CHI].id] = { ...EQUIP };
   try {
-    localStorage.setItem('isla-inv2', JSON.stringify(EQUIP));
+    localStorage.setItem('isla-inv3', JSON.stringify(GRIM));
   } catch (e) {}
 };
