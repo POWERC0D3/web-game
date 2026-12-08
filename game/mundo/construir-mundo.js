@@ -89,6 +89,7 @@ async function buildWorld() {
     ldir,
     foot0,
     feet,
+    huella0,
     mist0,
     mist,
     leaf0,

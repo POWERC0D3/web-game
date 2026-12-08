@@ -8,3 +8,4 @@
     D[o + 3] = age < 3.5 ? 2.4 * f.w * (1 - age / 3.5) : 0;
   });
   markRange(G.foot0, G.foot0 + G.feet.length);
+  persHuellas();

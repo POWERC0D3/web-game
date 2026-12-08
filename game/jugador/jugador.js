@@ -428,6 +428,7 @@ function stepHero(dt, t) {
       if (!hero.inW) {
         Snd.step(sp > 3);
         if (hero.wetT > 0) footprint(ph);
+        persPisada(ph, sp);
       }
     }
   }

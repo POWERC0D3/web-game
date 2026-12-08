@@ -468,31 +468,7 @@ function updateAbilities(t, dt) {
       Snd.tone(400, 60, 1, 0.12, 'sawtooth');
     }
   }
-  // estela del personaje
-  {
-    const T = CH.trail,
-      spd = Math.hypot(hero.vx, hero.vz);
-    if (T && T.rate > 0 && spd > 0.8 && Math.random() < T.rate * Math.min(1, spd / 2.5)) {
-      const p = [
-        hero.x + rr(0.12),
-        hero.y + (T.smoke ? 0.1 + Math.random() * 0.3 : 0.08 + Math.random() * 0.15),
-        hero.z + rr(0.12)
-      ];
-      fx(
-        p,
-        [-hero.vx * 0.1 + rr(0.2), T.up * (0.5 + Math.random() * 0.5), -hero.vz * 0.1 + rr(0.2)],
-        T.slow ? 1.4 : T.smoke ? 0.9 : 0.55,
-        T.cols,
-        T.smoke ? 1 : 0,
-        T.drop ? 4 : 0,
-        T.slow ? 0.6 : 1.2,
-        T.smoke ? 1.4 : 2.6
-      );
-    }
-    if (T && T.land && hero.land > 0.35 && !ABX.landFx) {
-      ABX.landFx = true;
-      burst([hero.x, hero.y + 0.05, hero.z], 16, 2.2, T.cols, 0, 0.35, 5, 1.2);
-    } else if (!(hero.land > 0.35)) ABX.landFx = false;
-  }
+  // estela del personaje: la propia de cada uno (personajes/personalidad.js)
+  persEstela();
   fxUpdate(dt);
 }

@@ -8,6 +8,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) moveKey();
   if (e.ctrlKey) e.preventDefault();
   keys.add(e.code);
+  persActividad();
   if (!Snd.ctx) startAudio();
   if (e.code === 'Space') {
     if (!e.repeat) jumpQ = true;
@@ -119,6 +120,7 @@ document.addEventListener('mousedown', e => {
   if (MAP.on) return;
   if (e.target === canvas || document.pointerLockElement === canvas) {
     vbCancelar();
+    persActividad();
     attackDown(e.button);
   }
 });

@@ -191,7 +191,7 @@ const Snd = {
     const c = this.ctx;
     if (this.mus) return;
     const mg = (this.mus = c.createGain());
-    mg.gain.value = SND.music * 0.11;
+    mg.gain.value = SND.music * 0.11 * this.musK;
     const lp = c.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 2400;
@@ -400,7 +400,13 @@ const Snd = {
       for (const k of ['amb', 'anim', 'ply'])
         for (const n of [this.bus[k], this.busRev[k]]) n.gain.setTargetAtTime(SND[k], c, 0.1);
     this.master.gain.setTargetAtTime(this.on ? SND.master : 0, c, 0.1);
-    if (this.mus) this.mus.gain.setTargetAtTime(SND.music * 0.11, c, 0.1);
+    if (this.mus) this.mus.gain.setTargetAtTime(SND.music * 0.11 * this.musK, c, 0.1);
+  },
+  // la música sube (k = 2: el doble) en primer plano del personaje y vuelve al alejarse, poco a poco
+  musK: 1,
+  musica(k) {
+    this.musK = k;
+    if (this.mus) this.mus.gain.setTargetAtTime(SND.music * 0.11 * k, this.ctx.currentTime, 0.5);
   },
   toggle() {
     if (!this.ctx) return this.init();
