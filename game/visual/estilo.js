@@ -144,6 +144,7 @@ function estiloLuces(t, nw) {
 function estiloFrame(t) {
   const P = ESTILO.pal,
     L = ESTILO.luz;
+  vinetaPaso();
   t3Hierba(!!(ESTILO.t3 && ESTILO.t3.on && ESTILO.t3.hierba > 0.5));
   if (
     estiloPaletaOriginal() &&
@@ -305,8 +306,8 @@ estiloMenu();
      desplaza la fracción que falta, para que el movimiento siga siendo suave;
    - contorno de un píxel en el borde exterior de cada cosa (tono oscuro de su color) y brillo en las aristas convexas;
    - hierba con su color en manchas grandes por zonas (más clara en la punta) en vez de un verde al azar por brizna;
-   - olas del agua, brillo del personaje, sombras de nubes de día y una viñeta que sigue a la oscuridad (va siempre,
-     aunque el pixel art 3D esté apagado). */
+   - olas del agua, brillo del personaje y sombras de nubes de día.
+   La viñeta (bordes y esquinas oscurecidos, sobre todo de noche) va aparte, en #vineta, y sale siempre. */
 const T3_BASE = {
   on: true,
   snap: true,
@@ -316,8 +317,8 @@ const T3_BASE = {
   nubes: 0.2,
   olas: 0,
   heroe: 0,
-  vin: 0.26,
-  vinDia: 0.07
+  vinNoche: 0.75,
+  vinDia: 0.06
 };
 ESTILO.t3 = { ...T3_BASE, ...(ESTILO.t3 || {}) };
 try {
@@ -394,26 +395,25 @@ function t3Lienzo() {
   const tr = T3.dx || T3.dy ? `translate(${T3.dx.toFixed(2)}px,${T3.dy.toFixed(2)}px)` : '';
   if (canvas.style.transform !== tr) canvas.style.transform = tr;
 }
-// viñeta: oscurece los bordes según lo oscura que esté la escena (poco de día, más al atardecer, lo más de noche o con
-// lluvia fuerte); nunca desaparece del todo
-function t3Vineta(E, nw) {
-  const osc = clamp(nw + (WX.rain || 0) * 0.35 * (1 - nw), 0, 1);
-  return E.vinDia + (E.vin - E.vinDia) * smooth01(osc);
+// viñeta: una capa encima del juego (#vineta) que oscurece bordes y esquinas; su opacidad sigue a la oscuridad (casi
+// nada de día, sube al atardecer, lo más de noche o con lluvia fuerte)
+const vinetaEl = document.getElementById('vineta');
+let vinetaVa = -1;
+function vinetaPaso() {
+  const E = ESTILO.t3,
+    nw = clamp(G.nightWas ?? 0, 0, 1),
+    osc = clamp(nw + (WX.rain || 0) * 0.35 * (1 - nw), 0, 1),
+    v = Math.round((E.vinDia + (E.vinNoche - E.vinDia) * smooth01(osc)) * 100) / 100;
+  if (v !== vinetaVa) vinetaEl.style.opacity = String((vinetaVa = v));
 }
 function t3Frame(st, t) {
   const E = ESTILO.t3,
-    nw = clamp(G.nightWas ?? 0, 0, 1),
-    vin = t3Vineta(E, nw);
-  // (sin grano: parpadeaba en el suelo)
-  st.t3c = [vin, 0, 0, 0];
-  if (!E.on) {
-    // apagado: solo la viñeta (el resto de efectos a cero no hace nada)
-    st.t3a = [vin > 0 ? 1 : 0, 0, 0, 0];
-    st.t3b = [0, 0, 0, 0];
-    return st;
-  }
+    nw = clamp(G.nightWas ?? 0, 0, 1);
+  if (!E.on) return st;
   st.t3a = [1, E.contorno, E.brillos, 0];
   st.t3b = [0, E.nubes * (1 - nw) * (1 - WX.rain), E.olas, E.heroe];
+  // (sin grano: parpadeaba en el suelo; la viñeta del motor no se usa: va en #vineta)
+  st.t3c = [0, 0, 0, 0];
   return st;
 }
 function t3Menu() {
@@ -437,8 +437,8 @@ function t3Menu() {
     slider('olas', 'Olas del agua', 'Líneas horizontales que se mueven', 0, 1.5, 0.05) +
     slider('heroe', 'Brillo del personaje', '', 0, 0.8, 0.01) +
     slider('nubes', 'Sombras de nubes', 'De día, manchas de sombra que pasan por el suelo', 0, 0.6, 0.01) +
-    slider('vin', 'Viñeta de noche', 'Bordes oscuros cuando todo está oscuro (noche, tormenta)', 0, 0.5, 0.01) +
-    slider('vinDia', 'Viñeta de día', 'Lo mínimo, a pleno día; sube con la oscuridad', 0, 0.25, 0.01);
+    slider('vinNoche', 'Viñeta de noche', 'Bordes y esquinas oscurecidos de noche (y con tormenta)', 0, 1, 0.01) +
+    slider('vinDia', 'Viñeta de día', 'Lo que queda a pleno día; sube al oscurecer', 0, 0.4, 0.01);
   el.insertBefore(box, el.lastElementChild);
   const pinta = () => {
     const E = ESTILO.t3;
