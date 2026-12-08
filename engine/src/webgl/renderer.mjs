@@ -1673,7 +1673,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         u_styL: frame.style?.L || new Float32Array(48), u_styLc: frame.style?.Lc || new Float32Array(48),
         u_styAmb: frame.style?.amb || [1, 1, 1, 0], u_styFx: frame.style?.fx || [0, 0, 0, 0], u_styEye: frame.style?.eye || [0, 0, 0, 0], u_t3a: frame.style?.t3a || [0, 0, 0, 1], u_t3b: frame.style?.t3b || [0, 0, 0, 0], u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
         u_motionCadence: hasCadence, u_islaPaso: frame.style?.paso || 0,
-        u_islaHL: frame.style?.hl || [0, 1, 0, 0], u_islaHLc: frame.style?.hlc || [1, 1, 1, 0], u_islaHS: frame.style?.hs || [0, 0, 0, 0], u_islaHG: frame.style?.hg || [0, 0, 0, 0], u_rainWind:rainWind,
+        u_islaTn: frame.style?.tn || [0, 0, 0, 0], u_islaTn2: frame.style?.tn2 || [0.3, 0, 0, 0], u_islaHL: frame.style?.hl || [0, 1, 0, 0], u_islaHLc: frame.style?.hlc || [1, 1, 1, 0], u_islaHS: frame.style?.hs || [0, 0, 0, 0], u_islaHG: frame.style?.hg || [0, 0, 0, 0], u_rainWind:rainWind,
         u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
         ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
           u_waterAndRainTime:[motion.water,rainClocks[1]] }),
@@ -2357,7 +2357,9 @@ function islaObjetos(style, camera, ok) {
     u_islaOo: oo ? oo.slice(0, 4) : [0, 0, 1, 0],
     u_islaOo2: oo ? [oo[4], oo[5], oo[6], oo[7] / (d1 - d0)] : [0, 0, 0, 1],
     u_islaOo3: [oo ? foco + oo[8] : 1e9, oo ? foco + oo[8] * 1.6 + 2 : 2e9, d0, d1 - d0],
-    u_islaBl: bl ? [bl[0], foco + bl[1], bl[2], 0] : [0, 0, 1, 0]
+    u_islaBl: bl ? [bl[0], bl[1], bl[2], camera.ortho ? 0 : camera.tangent] : [0, 0, 1, 0],
+    u_islaBl2: [bl ? bl[3] ?? 1 : 0, 0, 0, 0],
+    u_islaTramS: style?.trs || [1, 0]
   };
 }
 export function createRenderer(canvas, { toolkit, specialize = true, reuseOrder = true, resolve = 'auto', contextAttributes, input } = {}) {

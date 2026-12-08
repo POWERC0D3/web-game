@@ -69,7 +69,7 @@ uniform mat4 u_view, u_proj;
 uniform bool u_geometryDepth;
 uniform vec2 u_viewport;
 uniform float u_focal, u_time, u_scale, u_snap, u_dilate, u_near, u_ortho, u_idx;
-uniform vec4 u_islaHL, u_islaHLc, u_islaHS, u_islaHG;   // isla: luz con dirección en el personaje, sombra de contacto y hierba apartada
+uniform vec4 u_islaHL, u_islaHLc, u_islaHS, u_islaHG, u_islaTn, u_islaTn2;   // isla: luz con dirección en el personaje, sombra de contacto y hierba apartada
 uniform float u_islaPaso;   // isla: viento a pasos (fotogramas por segundo del vaivén de hierba y follaje; 0 = continuo)
 float islaPaso(float t) { return u_islaPaso > 0.0 ? floor(t * u_islaPaso) / u_islaPaso : t; }
 uniform bool u_motionCadence, u_motionWind;
@@ -353,10 +353,10 @@ void main(){
   else if (kind == 14) { float hg = max(0.0, pos.y - ex); pos.x += rg * hg * sin(foliageTime * sp + ph); pos.z += rg * 0.6 * hg * sin(foliageTime * sp * 0.73 + ph * 1.7); }   // sways as a whole from its foot (a placed copy: ex is where its foot is)
   // isla: la hierba de la isla principal (los splats [u_grass.z, u_grass.w)), que antes movía la CPU cerca del personaje:
   // vaivén con ráfagas en la dirección del viento y se aparta a su paso. rg = cuánto se mueve (más arriba, más). Mismas
-  // cuentas que tenía la CPU; a más de ~6,5 u del personaje se queda quieta, como antes
+  // cuentas que tenía la CPU; a más de ~15 u del personaje se queda quieta (fuera de la pantalla)
   if (u_grass.x > 0.0 && float(a_index) >= u_grass.z && float(a_index) < u_grass.w && rg > 0.0) {
     vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = islaPaso(u_time);
-    float gon = u_grass.x * (1.0 - smoothstep(6.0, 6.8, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
+    float gon = u_grass.x * (1.0 - smoothstep(15.0, 16.0, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
     float gsw = rg * (0.05 * sin(gt * 2.7 + gb.x * 1.7 + gb.y * 1.3) + 0.04 * sin(gt * 4.3 + gb.x * 3.1 - gb.y * 2.2) + 0.1 * gust * (0.6 + 0.4 * sin(gt * 1.1 + gb.x * 0.4)) * u_grass.y);
     pos.xz += gon * gsw * vec2(0.92, 0.38);
     float gr = u_islaHS.z > 0.0 ? u_islaHS.z : 0.55, gk = u_islaHS.z > 0.0 ? u_islaHS.w : 0.22;
@@ -658,6 +658,18 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
           float v = dot(pos, fw) * 7.0 + sin(dot(pos, rt) * 2.3 + tt * 0.6) * 0.6 - tt * 0.35, w = sin(dot(pos, rt) * 5.1 + floor(v) * 1.7);
           color += vec3(0.75, 0.9, 1.0) * u_t3b.z * step(0.86, fract(v)) * step(0.1, w) * 0.35; }
         if (u_t3b.w > 0.0 && cls > 1.5 && cls < 2.5) color = mix(color, color * 1.25 + 0.05, u_t3b.w);   // el personaje, un punto más claro
+      }
+      // isla: menos tonos. El brillo de cada splat se agrupa en pocos escalones, unos para la sombra y otros para la luz, y en la
+      // sombra los tintes parecidos se juntan en uno: las caras oscuras quedan como manchas de un color. u_islaTn = (encendido,
+      // tonos en la sombra, tonos en la luz (0 = como está), también el fondo); u_islaTn2 = (dónde empieza la sombra, unificar color)
+      if (u_islaTn.x > 0.5 && !wat && (cls > 0.5 && cls < 1.5 || cls < 0.5 && u_islaTn.w > 0.5)) {
+        float l = max(dot(color, vec3(0.299, 0.587, 0.114)), 1e-3), th = u_islaTn2.x, n = l < th ? u_islaTn.y : u_islaTn.z;
+        if (n > 0.5) {
+          float lo = l < th ? 0.0 : th, hi = l < th ? th : 1.0, t = clamp((l - lo) / (hi - lo), 0.0, 0.999);
+          float lq = l < th ? (n < 1.5 ? th * 0.55 : th * max(1.0, round(t * n)) / n) : lo + (hi - lo) * round(t * n) / n;   // (al escalón más cercano: el brillo medio no cambia)
+          color *= lq / l;
+          if (l < th && u_islaTn2.y > 0.0) { float m = mix(14.0, 3.0, u_islaTn2.y); vec3 ch = color / lq; color = mix(color, round(ch * m) / m * lq, u_islaTn2.y); }
+        }
       }
       // isla: luz con dirección en el personaje. La "normal" de cada splat sale de dónde está respecto al eje del personaje
       // (como si fuera un cilindro con la cabeza redonda), así que al girarse cambia qué parte da a la luz. El lado de la luz
@@ -1194,8 +1206,8 @@ function islaTramado(glsl) {
   if (!glsl.includes(viejo)) throw new Error('isla: no encuentro el tramado de PixelLook');
   // y el personaje sin tramado (u_islaLimpio): con la luz con dirección sus tonos quedan entre dos de la paleta y el tramado lo
   // llenaría de cuadritos; sin él, salen bandas limpias de luz y sombra, como un sprite pintado a mano
-  return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio;
-` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
+  return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio; uniform vec2 u_islaTramS;
+` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0) * mix(u_islaTramS.x, 1.0, smoothstep(u_islaTramS.y * 0.8, u_islaTramS.y * 1.2, dot(native, vec3(0.299, 0.587, 0.114))));');
 }
 export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
   paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
@@ -1798,7 +1810,7 @@ vec3 islaContorno(vec3 c, ivec2 p) {
 // isla: contorno de los objetos (árboles, capilla, rocas, cristales...), en el borde de su propia silueta. u_islaMask.b vale
 // 0,5 en los objetos. u_islaOo = (fuerza, tono: 0 oscuro de su color / 1 tinta / 2 claro, grosor en píxeles, limpiar picos);
 // u_islaOo2 = (silueta, aristas interiores, brillo de aristas, separación); u_islaOo3 = (se apaga desde, hasta, prof. 0, tramo)
-uniform vec4 u_islaOo, u_islaOo2, u_islaOo3, u_islaBl;
+uniform vec4 u_islaOo, u_islaOo2, u_islaOo3, u_islaBl, u_islaBl2;
 bool islaObj(float m) { return m > 0.25 && m < 0.75; }
 float islaZ(float d) { return u_islaOo3.z + d * u_islaOo3.w; }
 vec3 islaObjContorno(vec3 c, ivec2 p) {
@@ -1831,11 +1843,18 @@ vec3 islaObjContorno(vec3 c, ivec2 p) {
 // isla: desenfoque de lo lejano. Lo que queda más allá de la distancia nítida (contada desde el personaje) se mezcla con lo que
 // tiene alrededor, en un círculo que crece con la distancia. Lo de delante no se derrama sobre lo de detrás (cada muestra pesa
 // según lo lejos que esté ella misma) y el cielo se queda como está. u_islaBl = (radio máximo en píxeles, nítido hasta, rampa)
+// la distancia cuenta hacia el fondo desde el personaje y también hacia los lados (u_islaBl.w = tangente del campo de visión,
+// u_islaBl2.x = cuánto cuentan los lados): sale una media luna por arriba que baja por las esquinas
+float islaLejosK(ivec2 q, float d) {
+  vec2 sz = vec2(textureSize(u_islaMask, 0));
+  float z = islaZ(d), foco = u_islaOo3.z + u_islaOo3.w * 0.5, xv = ((float(q.x) + 0.5) / sz.x * 2.0 - 1.0) * u_islaBl.w * sz.x / sz.y * z;
+  return smoothstep(u_islaBl.y, u_islaBl.y + u_islaBl.z, length(vec2(xv * u_islaBl2.x, max(z - foco, 0.0))));
+}
 vec3 islaLejos(vec3 c, ivec2 p) {
   if (u_islaBl.x <= 0.0) return c;
   float dc = depthAt(p);
   if (dc >= 0.995 || islaHeroAt(p) > 0.75) return c;
-  float coc = u_islaBl.x * smoothstep(u_islaBl.y, u_islaBl.y + u_islaBl.z, islaZ(dc));
+  float coc = u_islaBl.x * islaLejosK(p, dc);
   if (coc < 0.5) return c;
   vec3 s = vec3(0.0); float w = 0.0;
   for (int k = 0; k < 12; k++) {
@@ -1843,7 +1862,7 @@ vec3 islaLejos(vec3 c, ivec2 p) {
     ivec2 q = clamp(p + ivec2(round(vec2(cos(a), sin(a)) * r)), ivec2(0), textureSize(u_islaMask, 0) - 1);
     float dq = depthAt(q);
     if (dq >= 0.995) continue;
-    float wq = smoothstep(u_islaBl.y, u_islaBl.y + u_islaBl.z, islaZ(dq));
+    float wq = islaLejosK(q, dq);
     s += islaRaw(q) * wq; w += wq;
   }
   if (w < 0.5) return c;
