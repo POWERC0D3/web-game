@@ -37,7 +37,7 @@ gfxEl.querySelectorAll('[data-tog]').forEach(
 );
 document.getElementById('mReset').onclick = () => {
   Object.assign(GFX, {
-    res: 400,
+    res: 0,
     radius: 14,
     pop: 18,
     outline: 60,

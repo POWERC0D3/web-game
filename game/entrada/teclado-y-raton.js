@@ -117,11 +117,28 @@ document.addEventListener('mousedown', e => {
 });
 document.addEventListener('mouseup', e => attackUp(e.button));
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+// Chrome en Windows, con el ratón capturado, a veces manda un movimiento enorme y falso cuando se mueve muy deprisa (y el
+// primero tras capturarlo puede venir con el salto acumulado): la cámara saltaba de golpe. Esos se ignoran: un movimiento
+// de verdad crece poco a poco de un evento al siguiente, el falso aparece de repente
+const RATON = { ultimo: 0, saltar: true };
+document.addEventListener('pointerlockchange', () => {
+  RATON.saltar = true;
+  RATON.ultimo = 0;
+});
 addEventListener('mousemove', e => {
   if (document.pointerLockElement !== canvas || MAP.on) return;
-  cam.yawT -= e.movementX * 0.0032;
+  const dx = e.movementX,
+    dy = e.movementY,
+    m = Math.max(Math.abs(dx), Math.abs(dy));
+  if (RATON.saltar) {
+    RATON.saltar = false;
+    return;
+  }
+  if (m > 150 && m > RATON.ultimo * 3 + 60) return;
+  RATON.ultimo = m;
+  cam.yawT -= dx * 0.0032;
   cam.yaw = cam.yawT;
-  if (ADM.cam) inclinarCamara(e.movementY * 0.0032);
+  if (ADM.cam) inclinarCamara(dy * 0.0032);
 });
 // admin → cámara libre: de casi cenital a mirar desde debajo de las islas
 function inclinarCamara(d) {

@@ -1,13 +1,13 @@
 /* ---------------- bucle ---------------- */
 let AW = 384,
   AH = 240;
-// resolución automática (GFX.res = 0): sigue al zoom. Cámara pegada al personaje → Low res (250); alejada del todo
-// o en el mapa → HD (400); en medio pasa por Bajo (300) y Por defecto (350). Va de 10 en 10 para no cambiar cada fotograma.
+// resolución automática (GFX.res = 0): sigue al zoom. Cámara pegada al personaje → 300; alejada del todo o en el mapa
+// → 480 (un 20 % más que las fijas de 250 y 400). Va de 10 en 10 para no cambiar cada fotograma.
 let resAhora = 0;
 function resAuto() {
   const z = clamp(cam.dist / cam.distT, ZMIN, ZMAX),
     k = Math.max(Math.log(z / ZMIN) / Math.log(ZMAX / ZMIN), MAP.e);
-  return Math.round(lerp(250, 400, k) / 10) * 10;
+  return Math.round(lerp(300, 480, k) / 10) * 10;
 }
 function size() {
   const a = innerWidth / innerHeight;
