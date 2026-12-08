@@ -125,8 +125,8 @@
     }
   }
   S.pre = (x, y, z) => !splatOculto(x, y, z); // sin la tapa de la losa, que la tapa el césped (ver geografia.js)
-  S.bake();
+  await S.bakeAsync();
   S.pre = null;
   const base1 = B.count();
 
-  S.bake();
+  await S.bakeAsync();

@@ -1,4 +1,4 @@
-function buildWorld() {
+async function buildWorld() {
   rs = 2027;
   const B = makeBuilder(17, PAL),
     S = K.sculpt(makeSculpt(B)),
@@ -15,47 +15,47 @@ function buildWorld() {
     crys = { r: [3, 56, 57], em: true },
     rockU = { r: [1, 16, 17, 18, 19] };
 
-  cargaPaso(0);
+  await cargaPaso(0);
   //@include construir/01-terreno-e-islitas.part.js
-  cargaPaso(1);
+  await cargaPaso(1);
   //@include construir/02-plaza-de-inicio.part.js
-  cargaPaso(2);
+  await cargaPaso(2);
   //@include construir/03-caminos.part.js
-  cargaPaso(3);
+  await cargaPaso(3);
   //@include construir/04-capilla.part.js
-  cargaPaso(4);
+  await cargaPaso(4);
   //@include construir/05-santuario-del-dado.part.js
-  cargaPaso(5);
+  await cargaPaso(5);
   //@include construir/06-pinos.part.js
-  cargaPaso(6);
+  await cargaPaso(6);
   //@include construir/07-farolillos.part.js
-  cargaPaso(7);
+  await cargaPaso(7);
   //@include construir/08-fauna-modelos.part.js
-  cargaPaso(8);
+  await cargaPaso(8);
   //@include construir/09-rocas.part.js
-  cargaPaso(9);
+  await cargaPaso(9);
   //@include construir/10-base-de-las-islas.part.js
-  cargaPaso(10);
+  await cargaPaso(10);
   //@include construir/11-vidriera-y-haz.part.js
-  cargaPaso(11);
+  await cargaPaso(11);
   //@include construir/12-agua.part.js
-  cargaPaso(12);
+  await cargaPaso(12);
   //@include construir/13-hierba.part.js
-  cargaPaso(13);
+  await cargaPaso(13);
   //@include construir/14-personaje.part.js
-  cargaPaso(14);
+  await cargaPaso(14);
   //@include construir/15-parapente.part.js
-  cargaPaso(15);
+  await cargaPaso(15);
   //@include construir/16-otros-personajes.part.js
-  cargaPaso(16);
+  await cargaPaso(16);
   //@include construir/17-luna.part.js
-  cargaPaso(17);
+  await cargaPaso(17);
   //@include construir/18-reservas-dinamicas.part.js
-  cargaPaso(18);
+  await cargaPaso(18);
   //@include construir/19-nubes.part.js
-  cargaPaso(19);
+  await cargaPaso(19);
   //@include construir/20-reservas-de-tecnicas.part.js
-  cargaPaso(CARGA_PASOS.length);
+  await cargaPaso(CARGA_PASOS.length);
   return {
     GLR,
     charFl,

@@ -61,5 +61,5 @@
   }
   const cap = K.light.capture(B, S);
   S.pre = (x, y, z) => !splatOculto(x, y, z); // sin la panza del césped, que nunca se ve (ver geografia.js)
-  S.bake();
+  await S.bakeAsync();
   S.pre = null;

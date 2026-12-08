@@ -1,5 +1,6 @@
 /* ---------------- entrada ---------------- */
 addEventListener('keydown', e => {
+  if (!G) return; // aún construyendo la isla (la pantalla de carga sigue delante)
   // con el panel de admin abierto se puede seguir andando (para ver los ajustes en movimiento), salvo escribiendo en él
   if (menuOpen && !(panelEl === adminEl && !/^(SELECT|TEXTAREA)$/.test(e.target.tagName))) return;
   if (e.code === 'Tab') e.preventDefault();
@@ -19,6 +20,7 @@ addEventListener('keydown', e => {
   if (!e.repeat) techKey(e.code, true);
 });
 addEventListener('keyup', e => {
+  if (!G) return;
   keys.delete(e.code);
   if (e.code === 'Space') jumpHeld = false;
   techKey(e.code, false);

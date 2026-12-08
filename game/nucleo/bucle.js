@@ -369,9 +369,9 @@ function frame(now) {
 }
 // la pantalla de carga (carga/carga.js) avisa cuando ya se ve; entonces se construye la isla, que deja ocupado el
 // hilo principal unos segundos, y la pantalla se quita sola al resolverse en el primer fotograma (cargaTrasDibujar)
-(globalThis.CARGA ? globalThis.CARGA.listo() : Promise.resolve()).then(() => {
+(globalThis.CARGA ? globalThis.CARGA.listo() : Promise.resolve()).then(async () => {
   try {
-    setup();
+    await setup();
     vbCargar(); // vuelve a donde lo dejaste
     started = true;
     requestAnimationFrame(frame);

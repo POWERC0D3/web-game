@@ -32,12 +32,14 @@ let cargaN = -1,
   cargaUltimo = 0,
   cargaFotos = 0;
 const cargaAviso = (f, frase) => globalThis.CARGA && globalThis.CARGA.paso(f, frase);
+// cada paso devuelve el control a la página un momento (para el ratón y la pantalla de carga)
 function cargaPaso(n) {
   cargaN = n;
   cargaDesde = 0;
   for (let i = 0; i < n && i < CARGA_PASOS.length; i++) cargaDesde += CARGA_PASOS[i][1];
   if (n >= CARGA_PASOS.length) cargaAviso(CARGA_FIN, 'Últimos retoques');
   else cargaAviso(CARGA_INI + ((CARGA_FIN - CARGA_INI) * cargaDesde) / CARGA_TOTAL, CARGA_PASOS[n][0] + '…');
+  return new Promise(r => setTimeout(r, 0));
 }
 // el horneado avisa muchas veces: basta con una cada ~50 ms
 function cargaSub(f) {
