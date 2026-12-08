@@ -44856,6 +44856,12 @@ function makeSculpt(B, rest) {
   const MARG = 1.0;
   let grid = null,
     always = [],
+    // (isla) the same lists as indices, with each solid's centre, radius, group and blend packed flat: the field's
+    // rejection test then reads numbers instead of many-shaped objects. Same solids, same order, same result.
+    gridI = null,
+    alwaysI = new Int32Array(0),
+    PS = [],
+    PF = new Float64Array(0),
     gmin = [0, 0, 0],
     gdim = [1, 1, 1],
     CS = 1.25;
@@ -44879,10 +44885,18 @@ function makeSculpt(B, rest) {
       lo = [0, 0, 0];
       hi = [1, 1, 1];
     }
-    CS = Math.max(0.9, Math.cbrt(((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])) / 50000));
+    CS = Math.max(0.45, Math.cbrt(((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])) / 400000)); // (isla) finer: fewer solids to reject per lookup
     gmin = lo;
     gdim = [0, 1, 2].map(k => Math.max(1, Math.ceil((hi[k] - lo[k]) / CS)));
     grid = new Array(gdim[0] * gdim[1] * gdim[2]);
+    PS = pos.slice();
+    PF = new Float64Array(PS.length * 6);
+    const ids = new Map();
+    for (let i = 0; i < PS.length; i++) {
+      const p = PS[i], o = i * 6;
+      ids.set(p, i);
+      PF[o] = p.bc[0]; PF[o + 1] = p.bc[1]; PF[o + 2] = p.bc[2]; PF[o + 3] = p.br; PF[o + 4] = p.g; PF[o + 5] = p.k;
+    }
     for (const p of pos) {
       const inf = p.br > 1e8,
         e = p.br + p.k + MARG,
@@ -44895,6 +44909,9 @@ function makeSculpt(B, rest) {
             (grid[c] || (grid[c] = [])).push(p);
           }
     }
+    gridI = new Array(grid.length);
+    for (let c = 0; c < grid.length; c++) if (grid[c]) gridI[c] = Int32Array.from(grid[c], p => ids.get(p));
+    alwaysI = Int32Array.from(always, p => ids.get(p));
   }
   function field(x, y, z, exclude, proxyOnly, castOnly) {
     let d = 1e9,
@@ -44903,32 +44920,38 @@ function makeSculpt(B, rest) {
       gk = 0,
       o = null,
       go = null,
-      list = always;
+      list = alwaysI;
     const ix = Math.floor((x - gmin[0]) / CS),
       iy = Math.floor((y - gmin[1]) / CS),
       iz = Math.floor((z - gmin[2]) / CS);
-    if (ix >= 0 && iy >= 0 && iz >= 0 && ix < gdim[0] && iy < gdim[1] && iz < gdim[2])
-      list = grid[(ix * gdim[1] + iy) * gdim[2] + iz] || always;
+    if (gridI && ix >= 0 && iy >= 0 && iz >= 0 && ix < gdim[0] && iy < gdim[1] && iz < gdim[2])
+      list = gridI[(ix * gdim[1] + iy) * gdim[2] + iz] || alwaysI;
+    const flagged = exclude || proxyOnly || castOnly;
     for (let i = 0; i < list.length; i++) {
-      const p = list[i];
-      if (p === exclude || proxyOnly && p.mat.omitFromProxy || castOnly && p.shadowCaster === false) continue;
-      if (p.g !== cur) {
+      const j = list[i], q = j * 6;
+      if (flagged) {
+        const p = PS[j];
+        if (p === exclude || proxyOnly && p.mat.omitFromProxy || castOnly && p.shadowCaster === false) continue;
+      }
+      if (PF[q + 4] !== cur) {
         if (gd < d) {
           d = gd;
           o = go;
         }
-        cur = p.g;
+        cur = PF[q + 4];
         gd = 1e9;
         go = null;
-        gk = p.k;
+        gk = PF[q + 5];
       }
-      if (p.br < 1e8) {
-        const m = (gd < d ? gd : d) + gk + p.br,
-          dx = x - p.bc[0],
-          dy = y - p.bc[1],
-          dz = z - p.bc[2];
+      const br = PF[q + 3];
+      if (br < 1e8) {
+        const m = (gd < d ? gd : d) + gk + br,
+          dx = x - PF[q],
+          dy = y - PF[q + 1],
+          dz = z - PF[q + 2];
         if (m <= 0 || dx * dx + dy * dy + dz * dz > m * m) continue;
       }
+      const p = PS[j];
       if (p.lowerBound) {
         const limit = Math.min(d,gd) + gk + (p.bump ? p.bump[0] : 0) + 1e-9;
         if (p.lowerBound(x,y,z,limit) > limit) continue;
