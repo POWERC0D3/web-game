@@ -162,9 +162,8 @@ document.getElementById('aSpawn').onclick = () => {
   closeMenu(true);
 };
 document.getElementById('aInv').onclick = () => {
-  Object.assign(EQUIP, { Q: 'meteor', E: 'geyser', LMB: 'arcane', RMB: 'dragon', Shift: 'ascend', X: 'purple' });
-  saveInv();
-  toast('Grimorio reiniciado');
+  grimReiniciar(CH.id);
+  toast('Grimorio de ' + CH.name + ' reiniciado');
 };
 // música: elegir canción, rotación automática y siguiente
 const saveMus = () => {

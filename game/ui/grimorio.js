@@ -51,7 +51,7 @@ function buildInv() {
 function buildChars() {
   const host = document.getElementById('invCats');
   host.innerHTML =
-    `<section class="icat"><h5>Personajes<em>Solo cambian el aspecto, las animaciones, los sonidos, la estela y la luz de la mano.</em></h5><div class="icards">` +
+    `<section class="icat"><h5>Personajes<em>Cambian el aspecto, las animaciones, los sonidos, la estela y la luz de la mano. Cada uno lleva su propio grimorio, y lo que cambies en él se queda con ese personaje.</em></h5><div class="icards">` +
     CHARS.map(
       (c, i) =>
         `<button class="icard cchar${i === CHI ? ' on' : ''}" data-ch="${i}" style="--rar:rgb(${c.glow})"><canvas width="104" height="104"></canvas><span class="iname">${c.name}</span><span class="ikind">${c.title.replace(/^(El|La) /, '')}</span>${i === CHI ? '<span class="ion">elegido</span>' : ''}</button>`
