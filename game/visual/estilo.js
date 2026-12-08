@@ -305,7 +305,8 @@ estiloMenu();
      desplaza la fracción que falta, para que el movimiento siga siendo suave;
    - contorno de un píxel en el borde exterior de cada cosa (tono oscuro de su color) y brillo en las aristas convexas;
    - hierba con su color en manchas grandes por zonas (más clara en la punta) en vez de un verde al azar por brizna;
-   - olas del agua, brillo del personaje, sombras de nubes de día y, de noche, una viñeta suave. */
+   - olas del agua, brillo del personaje, sombras de nubes de día y una viñeta que sigue a la oscuridad (va siempre,
+     aunque el pixel art 3D esté apagado). */
 const T3_BASE = {
   on: true,
   snap: true,
@@ -315,7 +316,8 @@ const T3_BASE = {
   nubes: 0.2,
   olas: 0,
   heroe: 0,
-  vin: 0.2
+  vin: 0.26,
+  vinDia: 0.07
 };
 ESTILO.t3 = { ...T3_BASE, ...(ESTILO.t3 || {}) };
 try {
@@ -392,14 +394,26 @@ function t3Lienzo() {
   const tr = T3.dx || T3.dy ? `translate(${T3.dx.toFixed(2)}px,${T3.dy.toFixed(2)}px)` : '';
   if (canvas.style.transform !== tr) canvas.style.transform = tr;
 }
+// viñeta: oscurece los bordes según lo oscura que esté la escena (poco de día, más al atardecer, lo más de noche o con
+// lluvia fuerte); nunca desaparece del todo
+function t3Vineta(E, nw) {
+  const osc = clamp(nw + (WX.rain || 0) * 0.35 * (1 - nw), 0, 1);
+  return E.vinDia + (E.vin - E.vinDia) * smooth01(osc);
+}
 function t3Frame(st, t) {
   const E = ESTILO.t3,
-    nw = clamp(G.nightWas ?? 0, 0, 1);
-  if (!E.on) return st;
+    nw = clamp(G.nightWas ?? 0, 0, 1),
+    vin = t3Vineta(E, nw);
+  // (sin grano: parpadeaba en el suelo)
+  st.t3c = [vin, 0, 0, 0];
+  if (!E.on) {
+    // apagado: solo la viñeta (el resto de efectos a cero no hace nada)
+    st.t3a = [vin > 0 ? 1 : 0, 0, 0, 0];
+    st.t3b = [0, 0, 0, 0];
+    return st;
+  }
   st.t3a = [1, E.contorno, E.brillos, 0];
   st.t3b = [0, E.nubes * (1 - nw) * (1 - WX.rain), E.olas, E.heroe];
-  // (sin grano: parpadeaba en el suelo; la viñeta, suave y apagada por defecto)
-  st.t3c = [E.vin * nw, 0, 0, 0];
   return st;
 }
 function t3Menu() {
@@ -423,14 +437,15 @@ function t3Menu() {
     slider('olas', 'Olas del agua', 'Líneas horizontales que se mueven', 0, 1.5, 0.05) +
     slider('heroe', 'Brillo del personaje', '', 0, 0.8, 0.01) +
     slider('nubes', 'Sombras de nubes', 'De día, manchas de sombra que pasan por el suelo', 0, 0.6, 0.01) +
-    slider('vin', 'Viñeta de noche', 'Oscurece un poco los bordes de noche', 0, 0.3, 0.01);
+    slider('vin', 'Viñeta de noche', 'Bordes oscuros cuando todo está oscuro (noche, tormenta)', 0, 0.5, 0.01) +
+    slider('vinDia', 'Viñeta de día', 'Lo mínimo, a pleno día; sube con la oscuridad', 0, 0.25, 0.01);
   el.insertBefore(box, el.lastElementChild);
   const pinta = () => {
     const E = ESTILO.t3;
     box.querySelectorAll('input[data-t3]').forEach(r => {
       r.value = E[r.dataset.t3];
       r.nextElementSibling.textContent = (+E[r.dataset.t3]).toFixed(2);
-      r.closest('.opt').classList.toggle('off', !E.on);
+      r.closest('.opt').classList.toggle('off', !E.on && !r.dataset.t3.startsWith('vin'));
     });
     box.querySelectorAll('[data-t3on]').forEach(b => b.setAttribute('aria-pressed', String(+E.on === +b.dataset.t3on)));
     box.querySelectorAll('[data-t3tog]').forEach(b => b.setAttribute('aria-pressed', String(!!E[b.dataset.t3tog])));
