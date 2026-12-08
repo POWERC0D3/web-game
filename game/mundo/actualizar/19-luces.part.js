@@ -8,8 +8,8 @@
   }
   if (G.litH && GFX.lights) {
     const Lh = G.lamp,
-      fl = FL.v;
-    Lh.p = handPos(0.34);
+      fl = ESTILO.calma.on ? 1 : FL.v;
+    Lh.p = ESTILO.calma.on ? calmaLuzHeroe(handPos(0.34)) : handPos(0.34);
     const moved = Math.hypot(Lh.p[0] - (G.lpx ?? 1e9), Lh.p[1] - (G.lpy ?? 0), Lh.p[2] - (G.lpz ?? 0)) > 0.03;
     G.lfc = (G.lfc || 0) + 1;
     if (moved || (G.lfc % 3 === 0 && (Math.abs(fl - (G.lfl ?? 0)) > 0.04 || G.lnw !== G.nightWas))) {

@@ -96,7 +96,14 @@ function frame(now) {
       tz: lerp(ctz, hero.z, e)
     };
   }
-  if (!GFX.res && resAuto() !== resAhora) size();
+  // (la resolución automática solo cambia con el zoom ya quieto, o en el mapa: si cambiara durante el zoom, todos los píxeles
+  // se recolocarían a saltos)
+  if (
+    !GFX.res &&
+    resAuto() !== resAhora &&
+    (MAP.e > 0.01 || Math.abs(cam.dist - cam.distT * cam.zoom) < 0.01 * cam.dist)
+  )
+    size();
   if (HOL.shake > 0.01) {
     const a = HOL.shake * HOL.shake * 0.12;
     RC.tx += (Math.random() - 0.5) * a;
@@ -184,6 +191,7 @@ function frame(now) {
   // el motor guarda la profundidad en un margen de ±radius alrededor del objetivo de la cámara: más allá todo cuenta
   // como cielo y no lleva contorno. Este ajuste lo amplía (en el mapa, lo bastante para verlo todo)
   G.world.radius = Math.max(GFX.outline, lerp(0, 90, MAP.e));
+  calmaPinos();
   estiloAntesDeDibujar();
   perfMark('prep');
   const gq = perfGpuBegin();
@@ -216,7 +224,7 @@ function frame(now) {
     main: ISL_MAIN,
     isle2: [G.die0, G.moon0, G.dyn0, G.star0],
     actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y],
-    grass: [GFX.wind ? 1 : 0, 0.7 + WX.wind, G.grassStart, G.staticEnd],
+    grass: [calmaHierba(), 0.7 + WX.wind, G.grassStart, G.staticEnd],
     style: estiloFrame(t)
   });
   perfGpuEnd(gq);
