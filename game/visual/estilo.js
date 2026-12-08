@@ -96,6 +96,7 @@ function estiloTramosHeroe() {
 }
 // luces de verdad para la iluminación nueva: farolillos, hogueras, velas del altar y la luz del personaje (hasta 12, las más
 // cercanas a la cámara), y los haces bajo los farolillos (hasta 8, en píxeles de la imagen)
+let estiloFuentes = [];
 const estiloL = new Float32Array(48),
   estiloLc = new Float32Array(48),
   estiloR = new Float32Array(32);
@@ -116,6 +117,7 @@ function estiloLuces(t, nw) {
     hc = (CH.glow || [255, 190, 140]).map(v => v / 255);
   src.push([hp[0], hp[1], hp[2], 2.2, hc, L.personaje, false]);
   src.sort((a, b) => Math.hypot(a[0] - RC.tx, a[2] - RC.tz) - Math.hypot(b[0] - RC.tx, b[2] - RC.tz));
+  estiloFuentes = src;
   estiloL.fill(0);
   estiloLc.fill(0);
   estiloR.fill(0);
@@ -142,7 +144,16 @@ function estiloFrame(t) {
     S = ESTILO.shader,
     L = ESTILO.luz;
   t3Hierba(!!(ESTILO.t3 && ESTILO.t3.on && ESTILO.t3.hierba > 0.5));
-  if (estiloPaletaOriginal() && !S.on && !L.on && !ESTILO.capas && !ESTILO.t3.on && !ESTILO.calma.on) return undefined;
+  if (
+    estiloPaletaOriginal() &&
+    !S.on &&
+    !L.on &&
+    !ESTILO.capas &&
+    !ESTILO.t3.on &&
+    !ESTILO.calma.on &&
+    !ESTILO.heroe.on
+  )
+    return undefined;
   if (!G.estiloFondo) G.estiloFondo = estiloMarcarFondo();
   estiloTramosHeroe();
   const nw = clamp(G.nightWas ?? 0, 0, 1),
@@ -176,7 +187,8 @@ function estiloFrame(t) {
       bloom: L.on ? L.brillo : 0,
       ol: S.on ? S.contorno : 0,
       dith: calmaTramado(),
-      paso: calmaPasos()
+      paso: calmaPasos(),
+      ...heroeFrame(nw)
     },
     t
   );
