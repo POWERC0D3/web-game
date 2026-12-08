@@ -86,7 +86,7 @@ function frame(now) {
   // primer plano: al acercar del todo la cámara baja, se centra en el personaje (sin adelantarse) y se acerca más
   {
     const e = MAP.e,
-      ck = ADM.cam ? 0 : smooth01((0.62 - cam.dist / cam.distT) / 0.3) * (1 - e),
+      ck = ADM.cam ? 0 : smooth01((ZCERCA - 0.09 - cam.dist / cam.distT) / 0.26) * (1 - e),
       cp = lerp(cam.pitch, 0.3, ck),
       ctx = lerp(cam.tx, hero.x, ck),
       cty = lerp(cam.ty, hero.y + 0.34, ck),
@@ -265,7 +265,7 @@ function frame(now) {
   // zoom muy cerca: desenfoque gaussiano de todo menos el mago (capa borrosa con un hueco en él)
   {
     const z = cam.dist / cam.distT,
-      bk = GFX.dof ? smooth01((0.72 - z) / 0.22) * (1 - MAP.e) : 0;
+      bk = GFX.dof ? smooth01((ZCERCA - z) / 0.22) * (1 - MAP.e) : 0;
     if (bk > 0.02) {
       // capa borrosa encima de todo y, por encima, el mago nítido recortado por su propia silueta (sus splats proyectados)
       blurCv.style.display = 'block';

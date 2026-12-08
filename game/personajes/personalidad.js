@@ -1303,7 +1303,7 @@ function persPaso(dt, sp) {
   // primer plano: al cruzar el zoom en que empieza el desenfoque
   const z = cam.dist / cam.distT,
     puede = started && !ADM.cam && MAP.e < 0.01,
-    cerca = puede && !DORM.on && (PERS.cerca ? z < 0.78 : z < 0.72);
+    cerca = puede && !DORM.on && (PERS.cerca ? z < ZCERCA + 0.03 : z < ZCERCA);
   if (cerca !== PERS.cerca) {
     PERS.cerca = cerca;
     if (cerca) pRetrato();
