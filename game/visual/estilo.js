@@ -102,7 +102,7 @@ const estiloL = new Float32Array(48),
 function estiloLuces(t, nw) {
   const L = ESTILO.luz,
     // parpadeo lento y pequeño: si es rápido, la imagen con paleta y tramado salta de color en cada fotograma (puntos que parpadean)
-    fl = k => 0.95 + 0.05 * Math.sin(t * 1.3 + k * 2.3),
+    fl = k => (ESTILO.calma.on ? 1 : 0.95 + 0.05 * Math.sin(t * 1.3 + k * 2.3)),
     src = [
       ...DEAD_TIPS.map((d, k) => [d[0], d[1] - 0.26, d[2], 4.2, [1, 0.74, 0.45], 1.6 * fl(k), true]),
       ...GEYSERS.map(([gx, gz, gy], k) =>
@@ -112,7 +112,7 @@ function estiloLuces(t, nw) {
       ),
       [C[0], GY + 0.7, C[2] - 0.9, 2, [1, 0.78, 0.5], 1.1 * fl(20), false]
     ].filter(Boolean);
-  const hp = handPos(0.34),
+  const hp = calmaLuzHeroe(handPos(0.34)),
     hc = (CH.glow || [255, 190, 140]).map(v => v / 255);
   src.push([hp[0], hp[1], hp[2], 2.2, hc, L.personaje, false]);
   src.sort((a, b) => Math.hypot(a[0] - RC.tx, a[2] - RC.tz) - Math.hypot(b[0] - RC.tx, b[2] - RC.tz));
@@ -142,7 +142,7 @@ function estiloFrame(t) {
     S = ESTILO.shader,
     L = ESTILO.luz;
   t3Hierba(!!(ESTILO.t3 && ESTILO.t3.on && ESTILO.t3.hierba > 0.5));
-  if (estiloPaletaOriginal() && !S.on && !L.on && !ESTILO.capas && !ESTILO.t3.on) return undefined;
+  if (estiloPaletaOriginal() && !S.on && !L.on && !ESTILO.capas && !ESTILO.t3.on && !ESTILO.calma.on) return undefined;
   if (!G.estiloFondo) G.estiloFondo = estiloMarcarFondo();
   estiloTramosHeroe();
   const nw = clamp(G.nightWas ?? 0, 0, 1),
@@ -153,7 +153,7 @@ function estiloFrame(t) {
       RC.tx + Math.sin(RC.yaw) * cp * RC.dist,
       RC.ty + Math.sin(RC.pitch) * RC.dist,
       RC.tz + Math.cos(RC.yaw) * cp * RC.dist,
-      t
+      calmaReloj(t)
     ],
     oscuro = 1 - L.noche * nw * 0.55;
   return t3Frame(
@@ -164,7 +164,9 @@ function estiloFrame(t) {
       s3: [1, 0.93, 0.97, ESTILO.capas ? 1 : 0],
       hero: estiloHero,
       // iluminación nueva: la luz ambiente es el tinte del cielo (que entonces ya no se pinta encima), algo más oscuro de noche
-      amb: L.on ? [(m[0] / 255) * oscuro, (m[1] / 255) * oscuro, (m[2] / 255) * oscuro, 1] : [1, 1, 1, 0],
+      amb: L.on
+        ? calmaAmbiente([(m[0] / 255) * oscuro, (m[1] / 255) * oscuro, (m[2] / 255) * oscuro, 1])
+        : [1, 1, 1, 0],
       L: estiloL,
       Lc: estiloLc,
       fx: [L.on ? L.reflejos : 0, clamp(WX.rain * 1.4, 0, 1), L.on ? L.causticas : 0, S.on ? S.bandas : 0],
@@ -172,7 +174,9 @@ function estiloFrame(t) {
       R: estiloR,
       Rc: L.on ? [1, 0.82, 0.55, L.haces * 0.35] : [0, 0, 0, 0],
       bloom: L.on ? L.brillo : 0,
-      ol: S.on ? S.contorno : 0
+      ol: S.on ? S.contorno : 0,
+      dith: calmaTramado(),
+      paso: calmaPasos()
     },
     t
   );
@@ -538,3 +542,131 @@ function t3Menu() {
   pinta();
 }
 t3Menu();
+
+/* ---- imagen estable (legibilidad, fase 1): menos píxeles que cambian solos, quieto y en movimiento ----
+   - el tramado acompaña a la cámara (se desplaza los mismos píxeles enteros que la imagen: no "repta" al caminar);
+   - las luces no parpadean, y la luz ambiente (que sigue la hora) solo se actualiza cuando cambia de verdad (o te mueves);
+   - la luz del personaje sigue su posición con un margen, no cada vaivén;
+   - el viento mueve menos la hierba y los pinos, y el agua va más despacio.
+   Cada píxel que cambia de color sin que nada se mueva es un salto entre dos colores de la paleta: eso es lo que cansa. */
+const CALMA_BASE = { on: true, viento: 0.45, agua: 0.5, pasos: 12 };
+ESTILO.calma = { ...CALMA_BASE };
+try {
+  const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
+  if (s && s.calma) Object.assign(ESTILO.calma, s.calma);
+} catch (e) {}
+// cuánto se mueve la hierba con el viento (u_grass.x en el shader: 0 quieta, 1 como siempre)
+const calmaHierba = () => (!GFX.wind ? 0 : ESTILO.calma.on ? ESTILO.calma.viento : 1);
+// los pinos se mecen desde el pie (tipo 14): amplitud en el campo 14 de cada splat de copa (0,032 como siempre)
+function calmaPinos() {
+  const amp = 0.032 * (ESTILO.calma.on ? ESTILO.calma.viento : 1);
+  if (G.pinoAmp === amp || !G.treeIdx) return;
+  G.pinoAmp = amp;
+  const D = G.D,
+    B = G.base;
+  for (const i of G.treeIdx) {
+    D[i * 16 + 14] = B[i * 16 + 14] = amp;
+    G.stage.rows[i >> 9] = 1;
+  }
+}
+// reloj del agua (destellos, espuma, cáusticas y sombras de nubes): más lento y a pasos con la imagen estable. A pasos = el
+// dibujo cambia unas pocas veces por segundo, como una animación de pixel art hecha a mano, en vez de en cada fotograma
+const calmaPasos = () => (ESTILO.calma.on ? ESTILO.calma.pasos : 0);
+function calmaReloj(t) {
+  if (!ESTILO.calma.on) return t;
+  const f = calmaPasos();
+  return (f > 0 ? Math.floor(t * f) / f : t) * ESTILO.calma.agua;
+}
+// cámara moviéndose este fotograma (o el personaje): mientras, los cambios de luz se disimulan con el movimiento
+const CALMA = { last: null, mov: 0, amb: null, luz: null };
+function calmaMovimiento() {
+  const k = [RC.yaw, RC.pitch, RC.dist, RC.tx, RC.ty, RC.tz],
+    mov = !CALMA.last || k.some((v, i) => Math.abs(v - CALMA.last[i]) > 1e-4) || Math.hypot(hero.vx, hero.vz) > 0.05;
+  CALMA.last = k;
+  CALMA.mov = mov ? 0.4 : Math.max(0, CALMA.mov - 1 / 60);
+  return CALMA.mov > 0;
+}
+// luz ambiente: se mantiene hasta que cambie más de un 3 % (quieto) o un 0,4 % (moviéndote)
+function calmaAmbiente(a) {
+  if (!ESTILO.calma.on || !CALMA.amb) return (CALMA.amb = a);
+  const tol = calmaMovimiento() ? 0.004 : 0.03;
+  if (a.some((v, i) => Math.abs(v - CALMA.amb[i]) > tol)) CALMA.amb = a;
+  return CALMA.amb;
+}
+// luz del personaje: no se mueve hasta que la mano se aleje más de 0,06 de donde estaba
+function calmaLuzHeroe(p) {
+  if (
+    !ESTILO.calma.on ||
+    !CALMA.luz ||
+    Math.hypot(p[0] - CALMA.luz[0], p[1] - CALMA.luz[1], p[2] - CALMA.luz[2]) > 0.06
+  )
+    CALMA.luz = p;
+  return CALMA.luz;
+}
+// el tramado se desplaza con la cámara: los píxeles enteros que se ha movido el objetivo en el plano de la imagen
+function calmaTramado() {
+  if (!ESTILO.calma.on) return [0, 0];
+  const px = (2 * RC.dist * Math.tan(0.31)) / AH,
+    cy = Math.cos(RC.yaw),
+    sy = Math.sin(RC.yaw),
+    sp = Math.sin(RC.pitch),
+    a = RC.tx * cy - RC.tz * sy,
+    b = -RC.tx * sp * sy + RC.ty * Math.cos(RC.pitch) - RC.tz * sp * cy,
+    m = n => ((n % 4) + 4) % 4;
+  return [m(Math.round(a / px) * CALMA_SIGNO[0]), m(Math.round(b / px) * CALMA_SIGNO[1])];
+}
+const CALMA_SIGNO = [1, 1];
+function calmaMenu() {
+  const el = document.getElementById('estilo');
+  const box = document.createElement('div');
+  const slider = (k, nombre, ayuda, min = 0, max = 1, step = 0.05) =>
+    `<div class="opt"><div class="ol"><b>${nombre}</b><i>${ayuda}</i></div><div class="sl"><input type="range" data-calma="${k}" min="${min}" max="${max}" step="${step}"><span class="val"></span></div></div>`;
+  box.innerHTML =
+    `<h4 class="esth">Imagen estable</h4>` +
+    `<div class="opt"><div class="ol"><b>Imagen estable</b><i>Menos píxeles que cambian solos: tramado que acompaña a la cámara, luces sin parpadeo, viento y agua más tranquilos</i></div><div class="seg"><button data-calmaon="0">Apagada</button><button data-calmaon="1">Encendida</button></div></div>` +
+    slider('viento', 'Viento', 'Cuánto se mueven la hierba y los pinos (1 = como antes)') +
+    slider('agua', 'Agua', 'Velocidad de destellos, espuma y cáusticas (1 = como antes)') +
+    slider(
+      'pasos',
+      'Animación a pasos',
+      'Veces por segundo que cambian viento y agua, como el pixel art a mano (0 = en cada fotograma)',
+      0,
+      30,
+      1
+    );
+  el.insertBefore(box, el.lastElementChild);
+  const pinta = () => {
+    const E = ESTILO.calma;
+    box.querySelectorAll('input[data-calma]').forEach(r => {
+      r.value = E[r.dataset.calma];
+      r.nextElementSibling.textContent = (+E[r.dataset.calma]).toFixed(2);
+      r.closest('.opt').classList.toggle('off', !E.on);
+    });
+    box
+      .querySelectorAll('[data-calmaon]')
+      .forEach(b => b.setAttribute('aria-pressed', String(+E.on === +b.dataset.calmaon)));
+  };
+  box.querySelectorAll('input[data-calma]').forEach(
+    r =>
+      (r.oninput = () => {
+        ESTILO.calma[r.dataset.calma] = +r.value;
+        estiloGuardar();
+        pinta();
+      })
+  );
+  box.querySelectorAll('[data-calmaon]').forEach(
+    b =>
+      (b.onclick = () => {
+        ESTILO.calma.on = b.dataset.calmaon === '1';
+        estiloGuardar();
+        pinta();
+      })
+  );
+  document.getElementById('estReset').addEventListener('click', () => {
+    Object.assign(ESTILO.calma, CALMA_BASE);
+    estiloGuardar();
+    pinta();
+  });
+  pinta();
+}
+calmaMenu();

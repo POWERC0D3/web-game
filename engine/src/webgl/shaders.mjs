@@ -69,6 +69,8 @@ uniform mat4 u_view, u_proj;
 uniform bool u_geometryDepth;
 uniform vec2 u_viewport;
 uniform float u_focal, u_time, u_scale, u_snap, u_dilate, u_near, u_ortho, u_idx;
+uniform float u_islaPaso;   // isla: viento a pasos (fotogramas por segundo del vaivén de hierba y follaje; 0 = continuo)
+float islaPaso(float t) { return u_islaPaso > 0.0 ? floor(t * u_islaPaso) / u_islaPaso : t; }
 uniform bool u_motionCadence, u_motionWind;
 uniform vec4 u_effectTimes, u_effectWind;
 uniform vec2 u_waterAndRainTime, u_rainWind; uniform float u_emissiveWind;
@@ -315,7 +317,7 @@ void main(){
     else if (veg && eco.b > hb * 0.8 + 0.1 && up < 1.2) { float lm = dot(color, vec3(0.3, 0.59, 0.11)); veg = false; green = false; color = lm < 0.45 ? vec3(0.54, 0.52, 0.58) : lm < 0.62 ? vec3(0.56, 0.77, 0.96) : vec3(0.96, 0.95, 0.92); }   // rime on the grass
   }
   bool fabric = (kraw & 6144) == 4096;
-  float foliageTime = u_motionCadence ? u_effectTimes.x : u_time;
+  float foliageTime = u_motionCadence ? u_effectTimes.x : islaPaso(u_time);
   float bendTime = fabric && u_motionCadence ? u_effectTimes.y : foliageTime;
   float fallTime = u_motionCadence ? ((kraw & 8192) != 0 ? u_waterAndRainTime.y : u_effectTimes.z) : u_time;
   float flickerTime = u_motionCadence ? u_effectTimes.w : u_time;
@@ -351,7 +353,7 @@ void main(){
   // vaivén con ráfagas en la dirección del viento y se aparta a su paso. rg = cuánto se mueve (más arriba, más). Mismas
   // cuentas que tenía la CPU; a más de ~6,5 u del personaje se queda quieta, como antes
   if (u_grass.x > 0.0 && float(a_index) >= u_grass.z && float(a_index) < u_grass.w && rg > 0.0) {
-    vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = u_time;
+    vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = islaPaso(u_time);
     float gon = u_grass.x * (1.0 - smoothstep(6.0, 6.8, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
     float gsw = rg * (0.05 * sin(gt * 2.7 + gb.x * 1.7 + gb.y * 1.3) + 0.04 * sin(gt * 4.3 + gb.x * 3.1 - gb.y * 2.2) + 0.1 * gust * (0.6 + 0.4 * sin(gt * 1.1 + gb.x * 0.4)) * u_grass.y);
     pos.xz += gon * gsw * vec2(0.92, 0.38);
@@ -1165,6 +1167,14 @@ bool constrainPalette(ivec2 p, vec3 inputColor, out vec3 color) {
 }`;
 }
 
+// isla: el tramado acompaña a la cámara (frame.style.dith = desplazamiento entero de la cámara en píxeles): con la cámara
+// pixel-perfect la imagen se mueve de píxel en píxel, y si el tramado se quedara fijo en la pantalla los degradados "reptarían"
+function islaTramado(glsl) {
+  const viejo = 'float noise = ((BAYER[(p.x & 3) + ((p.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither;';
+  if (!glsl.includes(viejo)) throw new Error('isla: no encuentro el tramado de PixelLook');
+  return `uniform vec2 u_ditherOff;
+` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither;');
+}
 export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
   paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
   environment = false, emitterFog=false, relighting = false, packedTone = false, cutaway, facingColors = false,
@@ -1636,7 +1646,7 @@ vec3 refractContributions(ivec2 p, vec3 color) {
   vec3 shifted=rear?texelFetch(u_glassBack,source,0).rgb:texelFetch(u_scene,source,0).rgb;
   return clamp(color + (shifted-texelFetch(u_glassBack,p,0).rgb)*through,0.0,1.0);
 }` : ''}
-${PixelLook.glsl}
+${islaTramado(PixelLook.glsl)}
 ${marks ? markResolve : ''}
 ${paletteConstraints ? constraintGlsl(masked,marks) : ''}
 ${protectGaps ? detailFlagsGLSL : ''}
@@ -1712,7 +1722,7 @@ ${water || environment || relighting ? '      vec4 sl = texelFetch(u_sprLayer, p
   ${contributions ? '' : 'else {'}
 ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, c, constrained)) { g_constrained = true; return constrained; }' : ''}
     if (u_toneOn > 0.5) return toneAt(c, artPixel);
-    ivec2 grid=${marks ? 'markCoordinates(p,artPixel)' : 'p'};
+    ivec2 grid=${marks ? 'markCoordinates(p,artPixel)' : 'p + ivec2(u_ditherOff)'};
     float th = (BAYER[(grid.x & 3) + ((grid.y & 3) << 2)] + 0.5) / 16.0 - 0.5;
     c = clamp(c + th * u_dither, 0.0, 1.0);
   ${contributions ? '' : '}'}

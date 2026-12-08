@@ -65,19 +65,21 @@
        pipeline.setOrder(submitted(order,!!plan), !!plan);
        sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
          clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;
-@@ -1633,7 +1666,11 @@
+@@ -1633,8 +1666,12 @@
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
 -        u_proj: camera.projection, u_time: time, u_scale: scale, u_ortho: +camera.ortho,
+-        u_motionCadence: hasCadence, u_rainWind:rainWind,
 +        u_proj: camera.projection, u_time: time, u_actor: frame.actor || [0, 0, 0, 0], u_grass: frame.grass || [0, 0, 0, 0],
 +        u_sty0: frame.style?.s0 || [0, 1, 1, 1], u_sty1: frame.style?.s1 || [1, 1, 0, 1], u_sty2: frame.style?.s2 || [0, 0, 0, 0],
 +        u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16),
 +        u_styL: frame.style?.L || new Float32Array(48), u_styLc: frame.style?.Lc || new Float32Array(48),
 +        u_styAmb: frame.style?.amb || [1, 1, 1, 0], u_styFx: frame.style?.fx || [0, 0, 0, 0], u_styEye: frame.style?.eye || [0, 0, 0, 0], u_t3a: frame.style?.t3a || [0, 0, 0, 1], u_t3b: frame.style?.t3b || [0, 0, 0, 0], u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
-         u_motionCadence: hasCadence, u_rainWind:rainWind,
++        u_motionCadence: hasCadence, u_islaPaso: frame.style?.paso || 0, u_rainWind:rainWind,
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
+           u_waterAndRainTime:[motion.water,rainClocks[1]] }),
 @@ -1662,7 +1699,7 @@
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
@@ -87,7 +89,7 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1966,6 +2003,11 @@
+@@ -1966,8 +2003,13 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -97,11 +99,23 @@
 +        u_styR: frame.style?.R || new Float32Array(32), u_styRc: frame.style?.Rc || [0, 0, 0, 0], u_styB: [frame.style?.bloom || 0, frame.style?.ol || 0, 0.25 / (2 * camera.radius), 0],
 +        u_t3a: frame.style?.t3a ? [frame.style.t3a[0], frame.style.t3a[1], frame.style.t3a[2], 0.3 / (2 * camera.radius)] : [0, 0, 0, 1], u_t3c: frame.style?.t3c || [0, 0, 0, 0],
          u_sprLayer: 13, u_markA: +(cleaning || !!clusters), u_pal: pal, u_n: palCount, u_luma: 0,
-         u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1),
+-        u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1),
++        u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1), u_ditherOff: frame.style?.dith || [0, 0],
          u_line: rgb(world.pal[lineIndex] ?? 0),
+         u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
+         u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
 --- a/src/webgl/shaders.mjs
 +++ b/src/webgl/shaders.mjs
-@@ -85,7 +85,7 @@
+@@ -69,6 +69,8 @@
+ uniform bool u_geometryDepth;
+ uniform vec2 u_viewport;
+ uniform float u_focal, u_time, u_scale, u_snap, u_dilate, u_near, u_ortho, u_idx;
++uniform float u_islaPaso;   // isla: viento a pasos (fotogramas por segundo del vaivén de hierba y follaje; 0 = continuo)
++float islaPaso(float t) { return u_islaPaso > 0.0 ? floor(t * u_islaPaso) / u_islaPaso : t; }
+ uniform bool u_motionCadence, u_motionWind;
+ uniform vec4 u_effectTimes, u_effectWind;
+ uniform vec2 u_waterAndRainTime, u_rainWind; uniform float u_emissiveWind;
+@@ -85,7 +87,7 @@
  flat out vec4 v_optical;
  flat out vec3 v_scatterTint, v_reflectTint;
  flat out float v_opticalFog;` : ''}
@@ -110,7 +124,7 @@
  uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
  uniform vec4 u_sh[16]; uniform int u_shn;
  uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
-@@ -219,6 +219,38 @@
+@@ -219,6 +221,38 @@
    v_footprintStyle=vec2(footprintId,footprintSettings.x);
    ` : ''}
    vec3 pos = t0.xyz; float alpha = t0.w;
@@ -149,7 +163,16 @@
    if (alpha <= 0.0 || (!u_preserveSceneY && pos.y < -30.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (what is put away is put far below: it is not drawn from there)
    mat3 cov = mat3(t1.x, t1.y, t1.z,  t1.y, t2.x, t2.y,  t1.z, t2.y, t2.z);
    ${instances ? `if (a_instance != 0) {
-@@ -315,6 +347,15 @@
+@@ -283,7 +317,7 @@
+     else if (veg && eco.b > hb * 0.8 + 0.1 && up < 1.2) { float lm = dot(color, vec3(0.3, 0.59, 0.11)); veg = false; green = false; color = lm < 0.45 ? vec3(0.54, 0.52, 0.58) : lm < 0.62 ? vec3(0.56, 0.77, 0.96) : vec3(0.96, 0.95, 0.92); }   // rime on the grass
+   }
+   bool fabric = (kraw & 6144) == 4096;
+-  float foliageTime = u_motionCadence ? u_effectTimes.x : u_time;
++  float foliageTime = u_motionCadence ? u_effectTimes.x : islaPaso(u_time);
+   float bendTime = fabric && u_motionCadence ? u_effectTimes.y : foliageTime;
+   float fallTime = u_motionCadence ? ((kraw & 8192) != 0 ? u_waterAndRainTime.y : u_effectTimes.z) : u_time;
+   float flickerTime = u_motionCadence ? u_effectTimes.w : u_time;
+@@ -315,6 +349,15 @@
    else if (kind == 15) { float pr = fract(foliageTime * sp / rg + ph); pos.y -= pr * rg; pos.x += sin(pr * 11.0 + ph * 40.0) * ex; pos.z += cos(pr * 7.0 + ph * 23.0) * ex * 0.6;   // flutter down: a leaf or a flake, swinging as it falls
                           alpha *= smoothstep(0.0, 0.05, pr) * (1.0 - smoothstep(0.92, 1.0, pr)); }
    else if (kind == 14) { float hg = max(0.0, pos.y - ex); pos.x += rg * hg * sin(foliageTime * sp + ph); pos.z += rg * 0.6 * hg * sin(foliageTime * sp * 0.73 + ph * 1.7); }   // sways as a whole from its foot (a placed copy: ex is where its foot is)
@@ -157,7 +180,7 @@
 +  // vaivén con ráfagas en la dirección del viento y se aparta a su paso. rg = cuánto se mueve (más arriba, más). Mismas
 +  // cuentas que tenía la CPU; a más de ~6,5 u del personaje se queda quieta, como antes
 +  if (u_grass.x > 0.0 && float(a_index) >= u_grass.z && float(a_index) < u_grass.w && rg > 0.0) {
-+    vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = u_time;
++    vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = islaPaso(u_time);
 +    float gon = u_grass.x * (1.0 - smoothstep(6.0, 6.8, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
 +    float gsw = rg * (0.05 * sin(gt * 2.7 + gb.x * 1.7 + gb.y * 1.3) + 0.04 * sin(gt * 4.3 + gb.x * 3.1 - gb.y * 2.2) + 0.1 * gust * (0.6 + 0.4 * sin(gt * 1.1 + gb.x * 0.4)) * u_grass.y);
 +    pos.xz += gon * gsw * vec2(0.92, 0.38);
@@ -165,7 +188,7 @@
    if ((flags & 2) != 0 && (kind == 1 || (kind == 7 && ex != -7.0))) alpha *= 1.0 - u_emissiveWind;
    if ((flags & 32) != 0) { float gt = (u_time - u_born.x) * u_born.y; if (u_born.w > 0.0) gt = mod(gt, u_born.w); float gs = clamp((gt - ex) / u_born.z, 0.0, 1.0);   // born: not there till its time, then it grows to its size
                             if (gs <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } sc *= gs * (2.0 - gs); }
-@@ -456,6 +497,11 @@
+@@ -456,6 +499,11 @@
      variance = u_gaussianFilter.x*u_materialGridScale*u_materialGridScale;
      if (mod(u_gaussianFilter.y,2.0)>0.5) v_gaussianGain=gaussianOpacity(vec3(c2[0][0],c2[0][1],c2[1][1]),variance);
    }` : ''}
@@ -177,7 +200,7 @@
    float A = c2[0][0] + variance, B = c2[0][1], C = c2[1][1] + variance;
    ${stableDetail ? `
    v_detailTexture = 1.0;
-@@ -565,7 +611,50 @@
+@@ -565,7 +613,50 @@
    v_pixelFog = fogk;` : ''}
    ${facingColors ? `facingVertex(color == colorF ? record : -1, FM, u_view,
      alpha >= 1.0 && v_depth >= 0.0, fogk);` : ''}
@@ -229,7 +252,40 @@
    v_gl = (flags & 16) != 0 ? 1.0 : 0.0;   // glass
    ${textMask}
  
-@@ -1647,12 +1736,52 @@
+@@ -1076,6 +1167,14 @@
+ }`;
+ }
+ 
++// isla: el tramado acompaña a la cámara (frame.style.dith = desplazamiento entero de la cámara en píxeles): con la cámara
++// pixel-perfect la imagen se mueve de píxel en píxel, y si el tramado se quedara fijo en la pantalla los degradados "reptarían"
++function islaTramado(glsl) {
++  const viejo = 'float noise = ((BAYER[(p.x & 3) + ((p.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither;';
++  if (!glsl.includes(viejo)) throw new Error('isla: no encuentro el tramado de PixelLook');
++  return `uniform vec2 u_ditherOff;
++` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither;');
++}
+ export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
+   paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
+   environment = false, emitterFog=false, relighting = false, packedTone = false, cutaway, facingColors = false,
+@@ -1547,7 +1646,7 @@
+   vec3 shifted=rear?texelFetch(u_glassBack,source,0).rgb:texelFetch(u_scene,source,0).rgb;
+   return clamp(color + (shifted-texelFetch(u_glassBack,p,0).rgb)*through,0.0,1.0);
+ }` : ''}
+-${PixelLook.glsl}
++${islaTramado(PixelLook.glsl)}
+ ${marks ? markResolve : ''}
+ ${paletteConstraints ? constraintGlsl(masked,marks) : ''}
+ ${protectGaps ? detailFlagsGLSL : ''}
+@@ -1623,7 +1722,7 @@
+   ${contributions ? '' : 'else {'}
+ ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, c, constrained)) { g_constrained = true; return constrained; }' : ''}
+     if (u_toneOn > 0.5) return toneAt(c, artPixel);
+-    ivec2 grid=${marks ? 'markCoordinates(p,artPixel)' : 'p'};
++    ivec2 grid=${marks ? 'markCoordinates(p,artPixel)' : 'p + ivec2(u_ditherOff)'};
+     float th = (BAYER[(grid.x & 3) + ((grid.y & 3) << 2)] + 0.5) / 16.0 - 0.5;
+     c = clamp(c + th * u_dither, 0.0, 1.0);
+   ${contributions ? '' : '}'}
+@@ -1647,12 +1746,52 @@
    return plainAt(p);
  }
  float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }
