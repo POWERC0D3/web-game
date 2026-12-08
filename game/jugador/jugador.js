@@ -122,6 +122,7 @@ function updateAttacks(t, dt) {
   for (let r = G.atk0 >> 9; r <= (id - 1) >> 9; r++) G.stage.rows[r] = 1;
 }
 function respawn() {
+  vbCancelar(true);
   Object.assign(hero, { x: SPAWN[0], y: GY + 1.2, z: SPAWN[1], vx: 0, vz: 0, vy: 0, ground: false, gliding: false });
   cam.tx = hero.x;
   cam.tz = hero.z;

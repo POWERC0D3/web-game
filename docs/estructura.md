@@ -49,6 +49,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Cómo aparecen las islas (la principal alrededor tuyo; las demás suben enteras) y sus distancias (`GFX.radius`, `GFX.pop`) | `game/mundo/carga-de-islas.js` |
 | Personajes (datos), paletas del parapente | `game/personajes/` |
 | Movimiento, salto, parapente (física), cámara del jugador | `game/jugador/jugador.js` |
+| Volver a base (B, canalizando) y guardar la última posición | `game/jugador/volver-a-base.js` |
+| Pantalla de carga (mosaico en un Worker) y sus avisos | `carga/carga.js`, `game/nucleo/carga.js` |
 | Suelo y colisiones | `game/jugador/suelo-y-colisiones.js`; el canto y la panza de las islas en `game/jugador/bordes-de-islas.js` |
 | Herramientas de admin para depurar (hitboxes) | `game/ui/hitboxes.js` |
 | Lista de habilidades (nombre, rareza, descripción) | `game/combate/catalogo-habilidades.js` |

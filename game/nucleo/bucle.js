@@ -66,6 +66,7 @@ function frame(now) {
   cam.yawT += rotHeld * 1.8 * dt;
   G.now = t;
   const sp = stepHero(dt, t);
+  vbPaso(dt);
   const look = 0.35;
   cam.tx = lerp(cam.tx, hero.x + hero.vx * look, 1 - Math.exp(-4 * dt));
   cam.tz = lerp(cam.tz, hero.z + hero.vz * look, 1 - Math.exp(-4 * dt));
@@ -371,6 +372,7 @@ function frame(now) {
 (globalThis.CARGA ? globalThis.CARGA.listo() : Promise.resolve()).then(() => {
   try {
     setup();
+    vbCargar(); // vuelve a donde lo dejaste
     started = true;
     requestAnimationFrame(frame);
     globalThis.__ok = 'ok';
