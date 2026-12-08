@@ -298,8 +298,8 @@
 +    float l = dot(color, vec3(0.299, 0.587, 0.114));
 +    if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
 +    else {
-+      color = max(mix(vec3(l), color, cls < 0.5 ? u_sty0.y : cls > 1.5 && cls < 2.5 ? u_sty0.w : u_sty0.z), 0.0);   // saturación por clase
-+      color *= cls < 0.5 ? 1.0 - u_sty2.x : 1.0 + u_sty2.y;   // separación por brillo
++      color = max(mix(vec3(l), color, wat ? 1.0 : cls < 0.5 ? u_sty0.y : cls > 1.5 && cls < 2.5 ? u_sty0.w : u_sty0.z), 0.0);   // saturación por clase (el agua conserva su azul)
++      color *= wat ? 1.0 : cls < 0.5 ? 1.0 - u_sty2.x : 1.0 + u_sty2.y;   // separación por brillo
 +      if (cls > 1.5 && cls < 2.5) color *= u_sty1.w;   // realce del personaje
 +      if (u_sty2.z > 0.0 && cls < 2.5) color *= mix(1.0 - u_sty2.z * (cls > 1.5 ? 0.45 : 1.0), 1.0, smoothstep(0.55, 0.95, l));   // noche: menos luz ambiente
 +      // colores por material: el brillo de cada splat se agrupa en pocas bandas (manchas grandes, como el pixel art a mano)

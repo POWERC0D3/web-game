@@ -4,12 +4,21 @@
   const lx = hero.x,
     lz = hero.z,
     tw = calmaReloj(t); // reloj del agua (más lento con la imagen estable)
+  // de día el agua sube uno o dos tonos (azul claro, cristalina); de noche vuelve a los oscuros. Lo mismo la cascada
+  const aguaDia = Math.round(2 * (1 - clamp(G.nightWas ?? 0, 0, 1)));
+  if (aguaDia !== G.aguaDia) {
+    G.aguaDia = aguaDia;
+    for (const w of G.water) w.last = -1;
+    G.falls.forEach((f, k) => {
+      G.D[(G.fall0 + k) * 16 + 7] = PACK[WATER[Math.min(5, [2, 3, 1, 3, 4][k % 5] + aguaDia)]];
+    });
+  }
   if (G.fr % 2 === 0)
     for (const w of G.water) {
       const dx = w.x - hx,
         dz = w.z - hz;
-      if (dx * dx + dz * dz > R1q) continue;
-      let lv = w.pud ? 2 : w.e > 0.72 ? 2 : w.s === 0 && w.e < 0.7 ? 0 : 1;
+      if (dx * dx + dz * dz > R1q && w.last >= 0) continue;
+      let lv = (w.pud ? 2 : w.e > 0.72 ? 2 : w.s === 0 && w.e < 0.7 ? 0 : 1) + aguaDia;
       if (!w.pud) {
         const fl = Math.sin(w.s * 7.5 - tw * 2.6 + w.h * 2 + Math.sin(w.x * 3 + w.z * 2) * 1.2);
         if (fl > 0.96) lv += 2;

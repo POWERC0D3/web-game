@@ -50,6 +50,8 @@ addEventListener(
   true
 );
 document.getElementById('mResume').onclick = () => closeMenu(true);
+// en el admin, al soltar un botón o un deslizador se le quita el foco: así las teclas (andar, saltar) van al juego y no al panel
+adminEl.addEventListener('pointerup', () => setTimeout(() => document.activeElement?.blur?.(), 0));
 document.getElementById('aClose').onclick = () => closeMenu(true);
 document.getElementById('mMenu').onclick = () => openMenu();
 [menuEl, adminEl, musicEl].forEach(el =>
