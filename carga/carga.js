@@ -6,24 +6,47 @@
    Worker. Desde el juego: CARGA.listo() → promesa; CARGA.paso(0..1, frase); CARGA.final(ImageBitmap);
    CARGA.error(texto). */
 (() => {
-  const PX = 3; // píxeles de pantalla por píxel del dibujo
-  const CELDA = 6; // bloques con los que entra el fotograma real (en píxeles del dibujo)
+  const PX = 4; // píxeles de pantalla por píxel del dibujo
+  const CELDA = 5; // bloques con los que entra el fotograma real (en píxeles del dibujo)
   const REAL = [CELDA, 4, 3, 2, 1]; // y cómo se afina hasta el píxel
   const FUENTE = 'https://cdn.jsdelivr.net/npm/@fontsource/quicksand@5/files/quicksand-latin-';
   const FAMILIA = 'Quicksand';
 
   /* ---------------- dibujo (igual en el Worker que en la página) ---------------- */
   function motor(mos, txt, op, avisar, fuentes) {
-    const C = {
-      cieloA: '#08080f',
-      cieloB: '#11101d',
-      estrella: [196, 200, 236],
-      fondo: '#232a4d', // la ola de detrás
-      aguaA: '#3d5c8c', // la de delante, arriba
-      aguaB: '#1a2142', // y en lo hondo
-      cresta: '#9fb8e6',
-      espuma: '#dfe9ff'
+    // la paleta: pocos colores, mezclados con tramado ordenado (como en el pixel art de siempre)
+    const P = {
+      cielo: [
+        [6, 6, 13],
+        [9, 9, 19],
+        [13, 12, 26],
+        [18, 17, 34]
+      ],
+      estrella: [205, 210, 245],
+      estrellaT: [86, 90, 134],
+      luna: [238, 234, 214],
+      lunaS: [182, 178, 168],
+      halo: [26, 26, 48],
+      fondo: [26, 33, 64],
+      fondoC: [46, 58, 102],
+      agua: [
+        [84, 128, 190],
+        [64, 104, 168],
+        [49, 82, 142],
+        [37, 62, 116],
+        [28, 46, 92],
+        [21, 33, 71],
+        [15, 23, 52]
+      ],
+      cresta: [198, 222, 252],
+      espuma: [246, 250, 255],
+      brillo: [118, 160, 214],
+      destello: [176, 210, 248],
+      reflejo: [222, 228, 238],
+      burbuja: [150, 192, 238]
     };
+    const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(q => (q + 0.5) / 16),
+      bayer = (x, y) => B4[(y & 3) * 4 + (x & 3)];
     const mc = mos.getContext('2d'),
       tc = txt.getContext('2d');
     let W = 0,
@@ -36,6 +59,12 @@
       rd = null,
       estrellas = [],
       gotas = [],
+      burbujas = [],
+      destellos = [],
+      marco = null, // la imagen entera, píxel a píxel
+      ys = null, // dónde queda la superficie de delante en cada columna
+      yb = null, // y la de la ola de detrás
+      burbujaT = 0.5,
       cw = 0,
       ch = 0,
       ondas = null, // en qué punto de la onda final entra cada bloque del fotograma real (de dentro afuera)
@@ -78,6 +107,18 @@
       txt.width = Math.round(o.tw * dpr);
       txt.height = Math.round(o.th * dpr);
       N = W;
+      marco = mc.createImageData(W, H);
+      ys = new Int16Array(N);
+      yb = new Int16Array(N);
+      destellos = [];
+      for (let k = 0; k < Math.round((W * H) / 1400); k++)
+        destellos.push({
+          x: hash(k, 4, 9) * W,
+          dy: 4 + hash(k, 5, 9) * H * 0.45,
+          n: 2 + ((hash(k, 6, 9) * 4) | 0),
+          f: hash(k, 7, 9) * 60,
+          vel: 0.6 + hash(k, 8, 9) * 1.4
+        });
       h = new Float32Array(N);
       v = new Float32Array(N);
       ld = new Float32Array(N);
@@ -144,6 +185,16 @@
           if (i < N - 1) h[i + 1] += rd[i];
         }
       }
+      // burbujas: suben con un vaivén y, al llegar arriba, revientan y levantan un poquito el agua
+      for (let k = burbujas.length - 1; k >= 0; k--) {
+        const b = burbujas[k];
+        b.y -= b.vy;
+        b.x += Math.sin(b.y * 0.2 + b.f) * 0.15;
+        if (b.y <= superficie(b.x) + 1) {
+          empujar(b.x, 2, -0.5 - b.g * 0.4);
+          burbujas.splice(k, 1);
+        }
+      }
       // gotas: caen con gravedad y, al tocar el agua, la hunden un poco
       for (let k = gotas.length - 1; k >= 0; k--) {
         const g = gotas[k];
@@ -184,41 +235,107 @@
     }
 
     function pintarAgua(t) {
-      const n0 = nivel();
-      const cielo = mc.createLinearGradient(0, 0, 0, H);
-      cielo.addColorStop(0, C.cieloA);
-      cielo.addColorStop(1, C.cieloB);
-      mc.fillStyle = cielo;
-      mc.fillRect(0, 0, W, H);
-      // estrellas (solo las que quedan por encima del agua)
-      for (const [x, y, s] of estrellas) {
-        if (y > n0 - 6) continue;
-        const a = 0.25 + 0.5 * (0.5 + 0.5 * Math.sin(t * (0.6 + s * 1.6) + s * 40));
-        mc.fillStyle = `rgba(${C.estrella},${a.toFixed(2)})`;
-        mc.fillRect(x | 0, y | 0, 1, 1);
-      }
-      // la ola de detrás: más oscura, se mece sola y sigue a la de delante de lejos
-      mc.fillStyle = C.fondo;
+      const n0 = nivel(),
+        d = marco.data,
+        hondo = Math.max(24, H - n0);
       for (let x = 0; x < N; x++) {
-        const y = Math.round(n0 - 4 + h[x] * 0.5 + Math.sin(x * 0.045 + t * 0.8) * 2.2 + Math.sin(x * 0.11 - t * 0.5));
-        if (y < H) mc.fillRect(x, y, 1, H - y);
+        ys[x] = Math.round(n0 + h[x] + Math.sin(x * 0.07 + t * 1.1) * 0.6);
+        yb[x] = Math.round(n0 - 4 + h[x] * 0.5 + Math.sin(x * 0.045 + t * 0.8) * 2.2 + Math.sin(x * 0.11 - t * 0.5));
       }
-      // la de delante, con su cresta clara y espuma donde se mueve deprisa
-      const agua = mc.createLinearGradient(0, Math.max(0, n0), 0, H + Math.max(0, n0) * 0.3);
-      agua.addColorStop(0, C.aguaA);
-      agua.addColorStop(1, C.aguaB);
-      mc.fillStyle = agua;
-      for (let x = 0; x < N; x++) {
-        const y = Math.round(n0 + h[x] + Math.sin(x * 0.07 + t * 1.1) * 0.6);
-        if (y < H) mc.fillRect(x, y, 1, H - y);
+      // la luna y su reflejo (si el agua aún no la ha tapado)
+      const lr = Math.max(4, Math.round(H * 0.032)),
+        lx = Math.round(W * 0.78),
+        ly = Math.round(H * 0.19),
+        conLuna = ly + lr + 4 < n0,
+        fila = Math.floor(t * 5);
+      for (let y = 0; y < H; y++) {
+        const cielo = (y / H) * 3.3,
+          prof = Math.sqrt(Math.max(0, y - n0) / hondo) * 6.2,
+          // el reflejo de la luna: rayitas que tiemblan, más anchas cuanto más cerca de ti
+          rx = lx + Math.sin(y * 0.35 + t * 2.2) * 1.5,
+          rw =
+            conLuna && y > n0 + 2 && y < n0 + hondo * 0.55 && (y & 1) === 0 && hash(y, fila, 3) > 0.3
+              ? 1 + hash(y, fila, 5) * (2 + (y - n0) * 0.08)
+              : -1;
+        for (let x = 0; x < W; x++) {
+          const sx = ys[x],
+            b = bayer(x, y);
+          let c;
+          if (y < sx) {
+            if (y >= yb[x]) c = y === yb[x] ? P.fondoC : P.fondo;
+            else {
+              let k = cielo | 0;
+              if (cielo - k > b) k++;
+              c = P.cielo[k > 3 ? 3 : k];
+            }
+          } else {
+            const dd = y - sx;
+            if (dd === 0) c = Math.abs(v[x]) > 0.8 ? P.espuma : P.cresta;
+            else if (dd === 1 || (dd === 2 && b < 0.5)) c = P.brillo;
+            else if (rw > 0 && Math.abs(x - rx) < rw) c = dd < hondo * 0.25 ? P.reflejo : P.brillo;
+            else {
+              let k = prof | 0;
+              if (prof - k > b) k++;
+              c = P.agua[k > 6 ? 6 : k];
+            }
+          }
+          const o = (y * W + x) * 4;
+          d[o] = c[0];
+          d[o + 1] = c[1];
+          d[o + 2] = c[2];
+          d[o + 3] = 255;
+        }
       }
-      for (let x = 0; x < N; x++) {
-        const y = Math.round(n0 + h[x] + Math.sin(x * 0.07 + t * 1.1) * 0.6);
-        mc.fillStyle = Math.abs(v[x]) > 0.9 ? C.espuma : C.cresta;
-        mc.fillRect(x, y, 1, 1);
+      const px = (x, y, c) => {
+        x |= 0;
+        y |= 0;
+        if (x < 0 || y < 0 || x >= W || y >= H) return;
+        const o = (y * W + x) * 4;
+        d[o] = c[0];
+        d[o + 1] = c[1];
+        d[o + 2] = c[2];
+      };
+      const cielo = (x, y) => x >= 0 && x < W && y < yb[x | 0] && y < ys[x | 0];
+      // la luna: un disco con algún cráter y un halo tramado
+      if (conLuna)
+        for (let y = ly - lr - 3; y <= ly + lr + 3; y++)
+          for (let x = lx - lr - 3; x <= lx + lr + 3; x++) {
+            if (!cielo(x, y)) continue;
+            const r = Math.hypot(x - lx, y - ly);
+            if (r <= lr) {
+              const u = (x - lx) / lr,
+                w = (y - ly) / lr,
+                crater =
+                  Math.hypot(u + 0.3, w + 0.25) < 0.26 ||
+                  Math.hypot(u - 0.15, w - 0.35) < 0.2 ||
+                  Math.hypot(u + 0.05, w - 0.05) < 0.13;
+              px(x, y, crater || r > lr - 1.2 + u * 1.5 ? P.lunaS : P.luna);
+            } else if (r <= lr + 3 && bayer(x, y) < (1 - (r - lr) / 3) * 0.55) px(x, y, P.halo);
+          }
+      // estrellas que titilan (de dos tonos, sin transparencias)
+      for (const [x, y, sv] of estrellas)
+        if (cielo(x, y)) px(x, y, Math.sin(t * (0.6 + sv * 1.6) + sv * 40) > 0.1 ? P.estrella : P.estrellaT);
+      // destellos bajo la superficie: rayitas que aparecen y se apagan
+      for (const g of destellos) {
+        if (Math.sin(t * g.vel + g.f) < 0.6) continue;
+        const x0 = (g.x + t * g.vel * 2) % W,
+          y = Math.round(n0 + g.dy + h[x0 | 0] * 0.4);
+        if (y > ys[x0 | 0] + 2) for (let k = 0; k < g.n; k++) px(x0 + k, y, P.destello);
       }
-      mc.fillStyle = C.espuma;
-      for (const g of gotas) mc.fillRect(g.x | 0, g.y | 0, 1, g.chica ? 1 : 2);
+      // burbujas y gotas
+      for (const b of burbujas) {
+        px(b.x, b.y, P.burbuja);
+        if (b.g) {
+          px(b.x - 1, b.y + 1, P.burbuja);
+          px(b.x + 1, b.y + 1, P.burbuja);
+          px(b.x, b.y + 2, P.burbuja);
+        }
+      }
+      for (const g of gotas) {
+        px(g.x, g.y, P.cresta);
+        if (!g.chica) px(g.x, g.y - 1, P.cresta);
+      }
+      mc.putImageData(marco, 0, 0);
     }
 
     /* ---- el final: el fotograma real ---- */
@@ -363,6 +480,19 @@
       while (resto >= 1 / 60) {
         resto -= 1 / 60;
         simular();
+      }
+      // burbujas que suben desde el fondo
+      burbujaT -= dt;
+      if (burbujaT <= 0 && tFinal < 0 && nivel() < H - 12) {
+        burbujaT = 0.25 + Math.random() * 0.6;
+        if (burbujas.length < 40)
+          burbujas.push({
+            x: Math.random() * W,
+            y: H + 2,
+            vy: 0.25 + Math.random() * 0.35,
+            f: Math.random() * 6,
+            g: Math.random() < 0.25
+          });
       }
       // de vez en cuando cae una gota sola
       lluvia -= dt;
