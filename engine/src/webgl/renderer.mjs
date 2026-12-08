@@ -167,7 +167,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
     let drawNativeCels, probeNativeDepth;
     const materialControls=createMaterialControls(gl,resources,targets,maxSize,toolkit);
     const skyPrograms = new Map();
-    const dryGeometry = target(2), dryContours = target(2), plainOwner = target(), key = target(1, { integer: true });
+    const dryGeometry = target(2), dryContours = target(2), islaContours = target(3), plainOwner = target(), key = target(1, { integer: true });
     const wetVariants = new Map(), filteredTargets = new Map();
     let halfColor;
     let graphOwnership, normalOwner, wetGeometry, wetContours, waterTexture, packedWater, maskOwner, glassBoundary, dryGlassGeometry, wetGlassGeometry;
@@ -650,6 +650,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
           } else {
             gl.clearBufferfv(gl.COLOR, 0, options.background);
             gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 1]);
+            if (buffer.textures.length > 2 && !options.layeredGlass) gl.clearBufferfv(gl.COLOR, 2, zero);   // isla: máscara del personaje
           }
           if (options.layeredGlass && !water) {
             const at = buffer.textures.length-2;
@@ -1162,7 +1163,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         else dryGlassGeometry ??= target(4);
       }
       let geometry = waterScene ? (layeredGlass ? wetGlassGeometry : wetGeometry) :
-        (layeredGlass ? dryGlassGeometry : dryGeometry), contours = waterScene ? wetContours : dryContours;
+        (layeredGlass ? dryGlassGeometry : dryGeometry), contours = waterScene ? wetContours : layeredGlass ? dryContours : islaContours;   // isla: un destino más, para la máscara del personaje
       const worldIdentity = viewPoses?.source(world) ?? world;
       const isNew = worldIdentity !== lastWorld || world.data !== lastData || world.count !== lastCount || group !== lastInstances;
       const materialStyles = !!(world.materialPixelStyles || group && instancePlan(group).hasMaterialPixelStyles);
@@ -1671,7 +1672,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16),
         u_styL: frame.style?.L || new Float32Array(48), u_styLc: frame.style?.Lc || new Float32Array(48),
         u_styAmb: frame.style?.amb || [1, 1, 1, 0], u_styFx: frame.style?.fx || [0, 0, 0, 0], u_styEye: frame.style?.eye || [0, 0, 0, 0], u_t3a: frame.style?.t3a || [0, 0, 0, 1], u_t3b: frame.style?.t3b || [0, 0, 0, 0], u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
-        u_motionCadence: hasCadence, u_islaPaso: frame.style?.paso || 0, u_rainWind:rainWind,
+        u_motionCadence: hasCadence, u_islaPaso: frame.style?.paso || 0,
+        u_islaHL: frame.style?.hl || [0, 1, 0, 0], u_islaHLc: frame.style?.hlc || [1, 1, 1, 0], u_islaHS: frame.style?.hs || [0, 0, 0, 0], u_islaHG: frame.style?.hg || [0, 0, 0, 0], u_rainWind:rainWind,
         u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
         ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
           u_waterAndRainTime:[motion.water,rainClocks[1]] }),
@@ -1972,6 +1974,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
       } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
         resolveProgram(patterned || glass || world.ao || frameTone || grade);
       if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
+      if (colored && !water && !layeredGlass) textureUnit(10, contours.textures[2]);   // isla: máscara del personaje para su contorno
       if (layeredGlass) {
         const at = geometry.textures.length - 2;
         textureUnit(4, geometry.textures[at]);
@@ -2008,6 +2011,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16),
         u_styR: frame.style?.R || new Float32Array(32), u_styRc: frame.style?.Rc || [0, 0, 0, 0], u_styB: [frame.style?.bloom || 0, frame.style?.ol || 0, 0.25 / (2 * camera.radius), 0],
         u_t3a: frame.style?.t3a ? [frame.style.t3a[0], frame.style.t3a[1], frame.style.t3a[2], 0.3 / (2 * camera.radius)] : [0, 0, 0, 1], u_t3c: frame.style?.t3c || [0, 0, 0, 0],
+        // isla: contorno del personaje (la máscara del personaje va en el azul del tercer destino de los splats)
+        u_islaMask: 10, u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
         u_sprLayer: 13, u_markA: +(cleaning || !!clusters), u_pal: pal, u_n: palCount, u_luma: 0,
         u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1), u_ditherOff: frame.style?.dith || [0, 0],
         u_line: rgb(world.pal[lineIndex] ?? 0),
