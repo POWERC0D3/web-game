@@ -154,8 +154,7 @@ function estiloFrame(t) {
     !ESTILO.heroe.on &&
     !ESTILO.objetos.on &&
     !ESTILO.lejos.on &&
-    !ESTILO.masas.on &&
-    !MASAS.sucio
+    !ESTILO.tonos.on
   )
     return undefined;
   if (!G.estiloFondo) G.estiloFondo = estiloMarcarFondo();

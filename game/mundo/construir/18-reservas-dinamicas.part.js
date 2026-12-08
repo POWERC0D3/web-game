@@ -8,12 +8,12 @@
     EPN = 0;
   const rain0 = B.count(),
     rain = [];
-  for (let n = 0; n < 300; n++) {
+  for (let n = 0; n < 1100; n++) {
     rain.push({ x: 0, y: -99, z: 0, v: 6 + rnd() * 2, sp: 0 });
     for (let s = 0; s < 3; s++)
       B.iso(0, -99, 0, 0.0082, P(s === 2 ? 55 : 54), s === 2 ? 1.1 : 0.55, { em: true, nd: true });
   }
-  for (let n = 0; n < 300; n++) {
+  for (let n = 0; n < 1100; n++) {
     rain.push({ x: 0, y: -99, z: 0, v: 6 + rnd() * 2, sp: 0 });
     for (let s = 0; s < 3; s++)
       B.iso(0, -99, 0, 0.0082, P(s === 2 ? 55 : 54), s === 2 ? 1.1 : 0.55, { em: true, nd: true });

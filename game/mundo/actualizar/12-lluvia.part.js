@@ -32,10 +32,13 @@
           return;
         }
         for (let q = 0; q < 3; q++) D[o + q * 16 + 3] = q === 2 ? 1.1 : 0.55;
+        // en un círculo que cubre toda la pantalla: centrado un poco por delante del personaje, hacia donde mira la cámara
         const a = Math.random() * TAU,
-          rr = Math.sqrt(Math.random()) * 5.5;
-        r.x = hx + Math.cos(a) * rr;
-        r.z = hz + Math.sin(a) * rr;
+          rr = Math.sqrt(Math.random()) * 11,
+          cx = RC.tx - Math.sin(RC.yaw) * 3.5,
+          cz = RC.tz - Math.cos(RC.yaw) * 3.5;
+        r.x = cx + Math.cos(a) * rr;
+        r.z = cz + Math.sin(a) * rr;
         r.y = 3.5 + Math.random() * 3;
       }
       r.y -= r.v * dt;
