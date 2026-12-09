@@ -12,6 +12,20 @@
   const REAL = [CELDA, 4, 3, 2, 1]; // y cómo se afina hasta el píxel
   const FUENTE = 'https://cdn.jsdelivr.net/npm/@fontsource/quicksand@5/files/quicksand-latin-';
   const FAMILIA = 'Quicksand';
+  // novedades: se leen bajo el agua mientras carga (estilo notas de parche; las últimas arriba)
+  const NOVEDADES = {
+    titulo: 'Novedades · v0.2',
+    lineas: [
+      'New: chat con bocadillos, voz y comandos (Enter)',
+      'New: grimorio propio para cada personaje',
+      'New: rincón del descanso con cama y cajita de música',
+      'Change: atrás en el parapente frena y gana altura',
+      'Change: solo cuatro hechizos mueven el mundo',
+      'Visual: cascada de la isla como cortina de agua',
+      'Visual: viñeta en los bordes, más de noche',
+      'Fix: el primer plano de la cámara entra solo'
+    ]
+  };
 
   /* ---------------- dibujo (igual en el Worker que en la página) ---------------- */
   function motor(mos, txt, op, avisar, fuentes) {
@@ -300,12 +314,27 @@
         r = Math.max(0, Math.min(N - 1, Math.round(cx + a)));
       let s = 0;
       for (let x = l; x <= r; x++) s += ys[x];
-      const yo = s / (r - l + 1) + Math.sin(t * 1.7) * 0.4,
-        inc = Math.max(-0.07, Math.min(0.07, (ys[r] - ys[l]) / Math.max(1, r - l))); // poco: el casco no se parte
+      // naufragando: escora hacia un lado, cabecea fuerte, da bandazos de vez en cuando y se hunde un poco y vuelve
+      const bandazo = Math.max(0, Math.sin(t * 0.9) - 0.75) * 4,
+        yo = s / (r - l + 1) + Math.sin(t * 1.7) * 1.1 + Math.max(0, Math.sin(t * 0.31)) * 1.6,
+        ola = Math.max(-0.12, Math.min(0.12, (ys[r] - ys[l]) / Math.max(1, r - l))),
+        inc =
+          0.07 + // escorado
+          Math.sin(t * 1.25) * 0.17 +
+          Math.sin(t * 0.47 + 1) * 0.09 +
+          bandazo * 0.12 * Math.sign(Math.sin(t * 0.45)) +
+          ola;
       if (barco.y < 0) barco.y = yo;
-      barco.x = cx;
+      barco.x = cx + Math.round(Math.sin(t * 0.37) * W * 0.015);
       barco.y += (yo - barco.y) * 0.3;
-      barco.incl += (inc - barco.incl) * 0.2;
+      const antes = barco.incl;
+      barco.incl += (Math.max(-0.42, Math.min(0.42, inc)) - barco.incl) * 0.15;
+      // al hundirse un extremo, el agua salpica por ese lado
+      if (Math.abs(barco.incl) > 0.26 && Math.abs(barco.incl) > Math.abs(antes) && Math.random() < 0.12 && tFinal < 0) {
+        const xs = barco.x + Math.sign(barco.incl) * a;
+        salpicar(xs, superficie(xs), 3, 1.6);
+        empujar(xs, 3, 1.4);
+      }
     }
     function pintarBarco(px, cielo, t) {
       const B = barco,
@@ -373,12 +402,15 @@
         const mx = x0 + a - 3,
           my = base + dy(mx),
           on = ((t * 3) | 0) & 1;
-        for (let k = 1; k <= 8; k++) px(mx, my - k, PB.mastil);
-        px(mx + 1, my - 8, PB.bandera);
-        px(mx + 1, my - 7, PB.bandera);
-        px(mx + 2, my - 8 + on, PB.bandera);
+        // el mástil se inclina con el barco
+        const mxk = k => mx - Math.round(B.incl * k);
+        for (let k = 1; k <= 8; k++) px(mxk(k), my - k, PB.mastil);
+        px(mxk(8) + 1, my - 8, PB.bandera);
+        px(mxk(7) + 1, my - 7, PB.bandera);
+        px(mxk(8) + 2, my - 8 + on, PB.bandera);
         // la gente sentada (la última fila queda tapada por la borda)
-        for (const g of B.gente) if (g.est === 'sentado') pj(g, asiento(g), base - 5 + dy(asiento(g) + 2));
+        for (const g of B.gente)
+          if (g.est === 'sentado') pj(g, asiento(g) - Math.round(B.incl * 2), base - 5 + dy(asiento(g) + 2));
         // el casco
         for (let x = 0; x < a; x++) {
           const X = x0 + x,
@@ -771,7 +803,8 @@
     /* ---- texto: el porcentaje y, debajo, qué se está haciendo ---- */
     function texto(alfa) {
       const pct = Math.min(100, Math.floor(vis * 100)),
-        clave = frase + '|' + pct + '|' + alfa.toFixed(2) + '|' + fuentes.ok;
+        agua = Math.round(nivel()),
+        clave = frase + '|' + pct + '|' + agua + '|' + alfa.toFixed(2) + '|' + fuentes.ok;
       if (clave === textoHecho) return;
       textoHecho = clave;
       const tw = txt.width,
@@ -796,6 +829,26 @@
       if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(u * 0.06)}px`;
       tc.fillText(frase, cx, y + u * 1.15);
       tc.shadowBlur = 0;
+      // las novedades: letra pequeña bajo el agua, en un azul apagado; se van viendo según sube la marea
+      const ya = (agua + 3) * (th / H),
+        fz = Math.max(10 * dpr, Math.round(u * 0.3)),
+        lh = fz * 1.65,
+        y0 = th * 0.64;
+      if (ya < y0 + lh * (NOVEDADES.lineas.length + 1)) {
+        tc.save();
+        tc.beginPath();
+        tc.rect(0, ya, tw, th - ya);
+        tc.clip();
+        tc.globalAlpha = alfa * 0.8;
+        if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(fz * 0.08)}px`;
+        tc.font = `500 ${Math.round(fz * 1.05)}px ${fam}`;
+        tc.fillStyle = '#a7c0e6';
+        tc.fillText(NOVEDADES.titulo, cx, y0);
+        tc.font = `400 ${fz}px ${fam}`;
+        tc.fillStyle = '#8fa9d2';
+        NOVEDADES.lineas.forEach((l, i) => tc.fillText(l, cx, y0 + lh * (i + 1.4)));
+        tc.restore();
+      }
       tc.globalAlpha = 1;
     }
 
