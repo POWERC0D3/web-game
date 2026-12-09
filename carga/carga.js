@@ -2,7 +2,8 @@
    física sencilla (una fila de muelles, uno por columna de píxeles, que se contagian el movimiento): las gotas que
    caen y el ratón la agitan. Al llegar al final se resuelve en el primer fotograma del juego.
    El dibujo va en un Worker con OffscreenCanvas, así la animación no se congela aunque el juego esté ocupado
-   construyendo la isla. Si el navegador no tiene eso, se dibuja aquí mismo. Este mismo archivo hace de página y de
+   construyendo la isla. Si el navegador no tiene eso, se dibuja aquí mismo. En el agua flota un barquito con uno, dos o
+   tres personajes (al azar) y de vez en cuando pasa algo: ver «el barquito». Este mismo archivo hace de página y de
    Worker. Desde el juego: CARGA.listo() → promesa; CARGA.paso(0..1, frase); CARGA.final(ImageBitmap);
    CARGA.error(texto). */
 (() => {
@@ -84,6 +85,335 @@
     const peq = new OffscreenCanvasOrCanvas(1, 1),
       pc = peq.getContext('2d');
     let img = null;
+
+    /* ---- el barquito: 1, 2 o 3 personajes de la isla (al azar en cada carga: un pequeño huevo de pascua) que suben
+       con la marea; y de vez en cuando pasa algo (saludan, salta un pez, una estrella fugaz, una gaviota, alguien se
+       tira al agua, un farolillo que sube) ---- */
+    const K0 = [30, 26, 40];
+    const PJ = {
+      mago: {
+        f: ['..h..', '.hhh.', 'yyyyy', '.fff.', '.rrr.', 'rrrrr'],
+        c: { h: [74, 42, 116], y: [238, 196, 84], f: [236, 200, 168], r: [184, 38, 72] },
+        m: 'f'
+      },
+      kitsune: {
+        f: ['o...o', 'ow.wo', 'wwwww', 'wkwkw', '.www.', 'bbbbb'],
+        c: { o: [236, 140, 70], w: [240, 240, 246], k: K0, b: [110, 170, 230] },
+        m: 'w'
+      },
+      caballero: {
+        f: ['..rr.', '.ggg.', 'ggggg', 'gGGGg', '.ggg.', 'bbbbb'],
+        c: { r: [214, 64, 64], g: [172, 180, 194], G: [84, 90, 108], b: [72, 104, 196] },
+        m: 'g'
+      },
+      seta: {
+        f: ['.rrr.', 'rwrrw', 'rrrrr', 'ckckc', '.ccc.', '.ccc.'],
+        c: { r: [214, 62, 62], w: [246, 240, 230], c: [238, 222, 190], k: K0 },
+        m: 'c'
+      },
+      bruja: {
+        f: ['..nn.', '.nnn.', 'nnnnn', '.kfk.', '.ppp.', 'ppppp'],
+        c: { n: [44, 32, 62], f: [214, 224, 200], k: K0, p: [134, 72, 176] },
+        m: 'f'
+      },
+      rana: {
+        f: ['.....', 'ww.ww', 'wkgkw', 'ggggg', 'glllg', '.ggg.'],
+        c: { w: [246, 246, 240], k: K0, g: [92, 178, 82], l: [192, 228, 142] },
+        m: 'g'
+      },
+      golem: {
+        f: ['.....', '.sss.', 'sssss', 'sosos', 'ssoss', 'SSSSS'],
+        c: { s: [116, 100, 104], S: [74, 62, 68], o: [255, 152, 60] },
+        m: 's'
+      },
+      polilla: {
+        f: ['a...a', '.a.a.', '.lll.', 'vklkv', 'vlllv', '.lll.'],
+        c: { a: [204, 192, 232], l: [238, 232, 248], v: [184, 162, 224], k: K0 },
+        m: 'l'
+      }
+    };
+    const PB = {
+      borda: [178, 120, 76],
+      madera: [116, 72, 48],
+      oscura: [72, 44, 34],
+      mastil: [92, 60, 44],
+      bandera: [228, 84, 98],
+      pez: [242, 152, 92],
+      pezC: [196, 98, 70],
+      gaviota: [216, 220, 234],
+      gaviotaS: [150, 156, 184],
+      farol: [255, 204, 112],
+      farolB: [214, 122, 62],
+      farolH: [70, 48, 52],
+      farolC: [255, 238, 186],
+      fugaz: [
+        [236, 240, 255],
+        [176, 182, 230],
+        [120, 126, 186],
+        [86, 90, 134]
+      ]
+    };
+    const barco = (() => {
+      const ids = Object.keys(PJ),
+        n = 1 + ((Math.random() * 3) | 0),
+        q = [];
+      while (q.length < n) {
+        const id = ids[(Math.random() * ids.length) | 0];
+        if (!q.includes(id)) q.push(id);
+      }
+      return {
+        gente: q.map((id, k) => ({ id, k, est: 'sentado', x: 0, y: 0, vx: 0, vy: 0, t: 0, saluda: 0 })),
+        ancho: n * 6 + 8,
+        x: -1,
+        y: -1,
+        incl: 0
+      };
+    })();
+    const sucesos = { peces: [], fugaces: [], gaviotas: [], farolillos: [] };
+    let sucesoT = 1.3,
+      primero = true;
+    const asiento = g => barco.x - barco.ancho / 2 + 4 + g.k * 6; // x de la izquierda de cada personaje
+    // un paso de 1/60 s de todo lo que se mueve por su cuenta
+    function pasoSucesos() {
+      for (let k = sucesos.peces.length - 1; k >= 0; k--) {
+        const f = sucesos.peces[k];
+        f.vy += 0.09;
+        f.x += f.vx;
+        f.y += f.vy;
+        const s = superficie(f.x);
+        if (!f.fuera && f.y < s) {
+          f.fuera = true;
+          salpicar(f.x, s, 4, 1.6);
+        } else if (f.fuera && f.vy > 0 && f.y >= s) {
+          salpicar(f.x, s, 5, 1.9);
+          empujar(f.x, 3, 2.2);
+          sucesos.peces.splice(k, 1);
+        } else if (f.y > H + 6) sucesos.peces.splice(k, 1);
+      }
+      for (const g of barco.gente) {
+        if (g.est === 'aire') {
+          g.vy += 0.12;
+          g.x += g.vx;
+          g.y += g.vy;
+          if (g.vy > 0 && g.y + 4 >= superficie(g.x + 2)) {
+            g.est = 'agua';
+            g.t = 1.4;
+            salpicar(g.x + 2, superficie(g.x + 2), 12, 3);
+            empujar(g.x + 2, 6, 4.5);
+          }
+        } else if (g.est === 'agua') {
+          g.t -= 1 / 60;
+          g.x += (asiento(g) - g.x) * 0.02; // nada de vuelta al barco
+          if (g.t <= 0) {
+            g.est = 'sentado';
+            salpicar(asiento(g) + 2, superficie(asiento(g) + 2), 4, 1.4);
+          }
+        }
+        g.saluda = Math.max(0, g.saluda - 1 / 60);
+      }
+      for (let k = sucesos.fugaces.length - 1; k >= 0; k--) {
+        const f = sucesos.fugaces[k];
+        f.x += f.vx;
+        f.y += f.vy;
+        if ((f.vida -= 1 / 60) <= 0) sucesos.fugaces.splice(k, 1);
+      }
+      for (let k = sucesos.gaviotas.length - 1; k >= 0; k--) {
+        const g = sucesos.gaviotas[k];
+        g.x += g.vx;
+        g.t += 1 / 60;
+        if (g.x < -12 || g.x > W + 12) sucesos.gaviotas.splice(k, 1);
+      }
+      for (let k = sucesos.farolillos.length - 1; k >= 0; k--) {
+        const f = sucesos.farolillos[k];
+        f.t += 1 / 60;
+        f.y -= 0.11;
+        f.x += Math.sin(f.t * 1.3 + f.f) * 0.07;
+        if (f.y < -6) sucesos.farolillos.splice(k, 1);
+      }
+    }
+    // de vez en cuando, algo
+    function suceso(forzado) {
+      const n0 = nivel(),
+        cieloAlto = Math.min(n0 - 24, H * 0.45),
+        sentados = barco.gente.filter(g => g.est === 'sentado'),
+        visible = barco.y > 8 && barco.y < H - 3;
+      const tipos = [];
+      if (sentados.length && visible) tipos.push('saludo', 'saludo');
+      tipos.push('pez');
+      if (cieloAlto > H * 0.12) tipos.push('fugaz', 'gaviota');
+      if (sentados.length && visible && barco.y > 22) tipos.push('chapuzon');
+      if (visible) tipos.push('farolillo');
+      const tipo = forzado || (primero && sentados.length ? 'saludo' : tipos[(Math.random() * tipos.length) | 0]);
+      primero = false;
+      if (tipo === 'saludo') {
+        // saludan uno o todos
+        const quien = Math.random() < 0.5 ? sentados : [sentados[(Math.random() * sentados.length) | 0]];
+        for (const g of quien) g.saluda = 1.6;
+      } else if (tipo === 'pez') {
+        let x = 10 + Math.random() * (W - 20);
+        if (Math.abs(x - barco.x) < barco.ancho) x = (x + W / 2) % W;
+        sucesos.peces.push({
+          x,
+          y: superficie(x) + 3,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.3),
+          vy: -1.5 - Math.random() * 0.45,
+          fuera: false
+        });
+      } else if (tipo === 'fugaz') {
+        const d = Math.random() < 0.5 ? -1 : 1;
+        sucesos.fugaces.push({
+          x: d > 0 ? Math.random() * W * 0.6 : W * (0.4 + Math.random() * 0.6),
+          y: 4 + Math.random() * cieloAlto * 0.6,
+          vx: d * (2.2 + Math.random()),
+          vy: 0.8 + Math.random() * 0.6,
+          vida: 0.45 + Math.random() * 0.2
+        });
+      } else if (tipo === 'gaviota') {
+        const d = Math.random() < 0.5 ? -1 : 1,
+          y = H * 0.1 + Math.random() * (cieloAlto - H * 0.1),
+          vx = d * (0.32 + Math.random() * 0.25);
+        sucesos.gaviotas.push({ x: d > 0 ? -8 : W + 8, y, vx, t: 0 });
+        if (Math.random() < 0.4) sucesos.gaviotas.push({ x: (d > 0 ? -8 : W + 8) - d * 9, y: y + 4, vx, t: 0.3 });
+      } else if (tipo === 'chapuzon') {
+        const g = sentados[(Math.random() * sentados.length) | 0],
+          d = barco.x < W / 2 ? 1 : -1;
+        Object.assign(g, {
+          est: 'aire',
+          x: asiento(g),
+          y: barco.y - 9,
+          vx: d * (0.55 + Math.random() * 0.3),
+          vy: -2.3
+        });
+      } else if (tipo === 'farolillo')
+        sucesos.farolillos.push({
+          x: barco.x + (Math.random() - 0.5) * barco.ancho * 0.5,
+          y: barco.y - 8,
+          t: 0,
+          f: Math.random() * 6
+        });
+    }
+    // el barco va en la superficie (suave), se inclina con las olas y va y viene despacio
+    function colocarBarco(t) {
+      const a = barco.ancho / 2,
+        cx = Math.round(W * 0.27 + Math.sin(t * 0.11) * W * 0.07),
+        l = Math.max(0, Math.min(N - 1, Math.round(cx - a))),
+        r = Math.max(0, Math.min(N - 1, Math.round(cx + a)));
+      let s = 0;
+      for (let x = l; x <= r; x++) s += ys[x];
+      const yo = s / (r - l + 1) + Math.sin(t * 1.7) * 0.4,
+        inc = Math.max(-0.07, Math.min(0.07, (ys[r] - ys[l]) / Math.max(1, r - l))); // poco: el casco no se parte
+      if (barco.y < 0) barco.y = yo;
+      barco.x = cx;
+      barco.y += (yo - barco.y) * 0.3;
+      barco.incl += (inc - barco.incl) * 0.2;
+    }
+    function pintarBarco(px, cielo, t) {
+      const B = barco,
+        a = B.ancho,
+        x0 = Math.round(B.x - a / 2),
+        base = Math.round(B.y) - 2, // la borda; dos filas más abajo, el agua
+        dy = x => Math.round(B.incl * (x - B.x)),
+        pj = (g, x, y, filas = 6) => {
+          const s = PJ[g.id];
+          for (let r = 0; r < filas; r++)
+            for (let c = 0; c < 5; c++) {
+              const ch = s.f[r][c];
+              if (ch !== '.') px(x + c, y + r, s.c[ch]);
+            }
+          // saludando: el brazo arriba, moviéndose
+          if (g.saluda > 0 && filas === 6) {
+            const m = s.c[s.m],
+              fr = ((t * 7) | 0) & 1;
+            px(x + 5, y + 3, m);
+            px(x + 5 + fr, y + 2, m);
+            px(x + 5 + fr, y + 1, m);
+          }
+        };
+      // el cielo: estrellas fugaces, gaviotas
+      for (const f of sucesos.fugaces)
+        for (let k = 7; k >= 0; k--) {
+          const x = f.x - f.vx * k * 0.45,
+            y = f.y - f.vy * k * 0.45;
+          if (cielo(x, y)) px(x, y, PB.fugaz[Math.min(3, k >> 1)]);
+        }
+      for (const g of sucesos.gaviotas) {
+        const fr = ((g.t * 5) | 0) & 1,
+          y = g.y + Math.sin(g.t * 2) * 1.2,
+          pts = fr
+            ? [
+                [-2, 0],
+                [-1, 1],
+                [0, 2],
+                [1, 1],
+                [2, 0]
+              ]
+            : [
+                [-2, 1],
+                [-1, 1],
+                [0, 2],
+                [1, 1],
+                [2, 1]
+              ];
+        for (const [u, w] of pts) if (cielo(g.x + u, y + w)) px(g.x + u, y + w, u === 0 ? PB.gaviotaS : PB.gaviota);
+      }
+      // peces fuera del agua
+      for (const f of sucesos.peces)
+        if (f.fuera && f.y < superficie(f.x)) {
+          // tres píxeles de cuerpo y la cola, en la dirección en la que va
+          const l = Math.hypot(f.vx, f.vy) || 1,
+            u = f.vx / l,
+            w = f.vy / l;
+          px(f.x + u, f.y + w, PB.pez);
+          px(f.x, f.y, PB.pez);
+          px(f.x - u, f.y - w, PB.pez);
+          px(f.x - 2 * u, f.y - 2 * w, PB.pezC);
+        }
+      if (B.y < H + 8) {
+        // mástil con banderín, a popa
+        const mx = x0 + a - 3,
+          my = base + dy(mx),
+          on = ((t * 3) | 0) & 1;
+        for (let k = 1; k <= 8; k++) px(mx, my - k, PB.mastil);
+        px(mx + 1, my - 8, PB.bandera);
+        px(mx + 1, my - 7, PB.bandera);
+        px(mx + 2, my - 8 + on, PB.bandera);
+        // la gente sentada (la última fila queda tapada por la borda)
+        for (const g of B.gente) if (g.est === 'sentado') pj(g, asiento(g), base - 5 + dy(asiento(g) + 2));
+        // el casco
+        for (let x = 0; x < a; x++) {
+          const X = x0 + x,
+            Y = base + dy(X);
+          if (x === 0 || x === a - 1) px(X, Y - 1, PB.borda);
+          px(X, Y, PB.borda);
+          if (x >= 1 && x <= a - 2) px(X, Y + 1, PB.madera);
+          if (x >= 2 && x <= a - 3) px(X, Y + 2, PB.oscura);
+        }
+      }
+      // quien salta y quien nada (solo asoma la cabeza)
+      for (const g of B.gente)
+        if (g.est === 'aire') pj(g, g.x, g.y);
+        else if (g.est === 'agua') pj(g, g.x, superficie(g.x + 2) - 2, 3);
+      // farolillos que suben, con su halo
+      for (const f of sucesos.farolillos) {
+        const x = Math.round(f.x),
+          y = Math.round(f.y),
+          bri = 0.75 + 0.25 * Math.sin(f.t * 9 + f.f);
+        for (let v = -3; v <= 4; v++)
+          for (let u = -3; u <= 3; u++) {
+            const r = Math.hypot(u, (v - 0.5) * 0.9);
+            if (r > 1.6 && r < 3.6 && bayer(x + u, y + v) < (1 - (r - 1.6) / 2) * 0.5 * bri)
+              px(x + u, y + v, PB.farolH);
+          }
+        px(x, y - 1, PB.farolB);
+        px(x - 1, y, PB.farol);
+        px(x, y, PB.farol);
+        px(x + 1, y, PB.farol);
+        px(x - 1, y + 1, PB.farol);
+        px(x, y + 1, bri > 0.8 ? PB.farolC : PB.farol);
+        px(x + 1, y + 1, PB.farol);
+        px(x, y + 2, PB.farolB);
+      }
+    }
 
     function OffscreenCanvasOrCanvas(w, h) {
       if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -185,6 +515,7 @@
           if (i < N - 1) h[i + 1] += rd[i];
         }
       }
+      pasoSucesos();
       // burbujas: suben con un vaivén y, al llegar arriba, revientan y levantan un poquito el agua
       for (let k = burbujas.length - 1; k >= 0; k--) {
         const b = burbujas[k];
@@ -242,6 +573,7 @@
         ys[x] = Math.round(n0 + h[x] + Math.sin(x * 0.07 + t * 1.1) * 0.6);
         yb[x] = Math.round(n0 - 4 + h[x] * 0.5 + Math.sin(x * 0.045 + t * 0.8) * 2.2 + Math.sin(x * 0.11 - t * 0.5));
       }
+      colocarBarco(t);
       // la luna y su reflejo (si el agua aún no la ha tapado)
       const lr = Math.max(4, Math.round(H * 0.032)),
         lx = Math.round(W * 0.78),
@@ -335,6 +667,7 @@
         px(g.x, g.y, P.cresta);
         if (!g.chica) px(g.x, g.y - 1, P.cresta);
       }
+      pintarBarco(px, cielo, t);
       mc.putImageData(marco, 0, 0);
     }
 
@@ -500,6 +833,12 @@
         lluvia = 1.4 + Math.random() * 2.2;
         gota();
       }
+      // y, cada pocos segundos, algún suceso
+      sucesoT -= dt;
+      if (sucesoT <= 0 && tFinal < 0) {
+        sucesoT = 2.6 + Math.random() * 3.4;
+        suceso();
+      }
       // el texto aparece cuando ya hay fuente (o tras un momento, con la del sistema)
       const entra = fuentes.ok || t > 1.2 ? Math.min(1, Math.max(0, (t - 0.15) / 0.6)) : 0;
       if (tFinal < 0) {
@@ -552,6 +891,8 @@
           }
         } else if (d.t === 'raton') moverRaton(d.x, d.y, performance.now());
         else if (d.t === 'clic') clic(d.x);
+        else if (d.t === 'suceso')
+          suceso(d.tipo); // (para probar: CARGA.suceso('pez'))
         else if (d.t === 'tam') tamano(d);
         else if (d.t === 'final') {
           reales = desdeFoto(d.bmp);
@@ -690,6 +1031,7 @@
       else if (local) local.msg({ t: 'final', bmp });
       setTimeout(cerrar, 6000); // pase lo que pase, que no se quede tapando el juego
     },
+    suceso: tipo => enviar({ t: 'suceso', tipo }),
     error(texto) {
       if (worker) worker.terminate();
       worker = null;
