@@ -454,6 +454,7 @@ const edEstado = e =>
   e.mob
     ? { pos: [...e.pos] }
     : {
+        proto: e.proto, // (la variante)
         pos: [...e.pos],
         giro: e.giro,
         escala: e.escala,
@@ -587,7 +588,17 @@ function edOpCancelar() {
 function edDatos(e) {
   if (e.mob) {
     const m = e.mob;
-    return { mob: { tipo: m.tipo, pos: [...m.pos], opc: { color: m.color, tam: m.tam } } };
+    return {
+      mob: {
+        tipo: m.tipo,
+        pos: [...m.pos],
+        opc: { ...edMobOpc(m), giro: m.giro },
+        vida: m.vida,
+        vidaMax: m.vidaMax,
+        id: e.id, // (el de la entidad del cuerpo y el del mob, para volver a crearlo igual)
+        mid: m.id
+      }
+    };
   }
   return {
     datos: {
@@ -603,11 +614,51 @@ function edDatos(e) {
     }
   };
 }
+// las características de un mob que se eligen en el editor (las de su tipo: color, tamaño…)
+const edMobProps = m => MOB_TIPOS[m.tipo].props || [];
+const edMobOpc = m => Object.fromEntries(edMobProps(m).map(p => [p.k, m[p.k]]));
+// lo de un mob que cambia el panel: sus características y su vida
+const edMobEstado = m => ({ opc: edMobOpc(m), vida: m.vida, vidaMax: m.vidaMax });
+// ponérselo: si cambia una característica se rehace en el mismo sitio (otras piezas); devuelve la entidad del cuerpo
+function edMobPoner(e, est) {
+  let m = e.mob;
+  if (edMobProps(m).some(p => est.opc[p.k] !== m[p.k])) {
+    const d = edDatos(e),
+      vida = est.vida !== m.vida || est.vidaMax !== m.vidaMax; // (si no se pide otra, la vida del nuevo tamaño)
+    Object.assign(d.mob.opc, est.opc);
+    if (!vida) delete d.mob.vidaMax;
+    const era = ED.sel === e.id;
+    edQuitar(e);
+    e = edPonerDatos(d); // (con los mismos ids: lo apuntado para deshacer sigue valiendo)
+    m = e.mob;
+    if (era) edSeleccionar(e.id);
+    if (!vida) return e;
+  }
+  m.vidaMax = Math.max(1, est.vidaMax);
+  m.vida = clamp(est.vida, 1, m.vidaMax);
+  return e;
+}
 // la entidad de un mob que se elige (la primera que no sea la sombra)
 const edCuerpo = m => m.piezas.find(p => !p.noElegir) || m.piezas[0];
 // crear desde edDatos; devuelve la entidad que se elige
 function edPonerDatos(d) {
-  if (d.mob) return edCuerpo(mobCrear(d.mob.tipo, d.mob.pos, d.mob.opc));
+  if (d.mob) {
+    const m = mobCrear(d.mob.tipo, d.mob.pos, d.mob.opc),
+      e = edCuerpo(m);
+    if (d.mob.vidaMax) [m.vida, m.vidaMax] = [d.mob.vida, d.mob.vidaMax];
+    // los ids de antes (al deshacer o al cambiarle el color…), si están libres
+    if (d.mob.id && !ENTS.has(d.mob.id)) {
+      ENTS.delete(e.id);
+      e.id = d.mob.id;
+      ENTS.set(e.id, e);
+    }
+    if (d.mob.mid && !MOBS.has(d.mob.mid)) {
+      MOBS.delete(m.id);
+      m.id = d.mob.mid;
+      MOBS.set(m.id, m);
+    }
+    return e;
+  }
   return entCrear({ ...d.datos, mapa: mapaEn(d.datos.pos[0], d.datos.pos[2]) });
 }
 function edQuitar(e) {
@@ -649,7 +700,8 @@ function edPegar() {
     o = d.mob || d.datos,
     p = edSueloRaton(...ED.raton) || [o.pos[0] + 0.6, o.pos[1], o.pos[2] + 0.6];
   o.pos = p;
-  if (d.datos) delete d.datos.id;
+  delete o.id; // (uno nuevo: ids nuevos)
+  delete o.mid;
   edCrear(d);
 }
 
@@ -663,6 +715,9 @@ function edAplicar(paso, alReves) {
   if (paso.tipo === 'cambiar') {
     const e = ENTS.get(paso.id);
     if (e) edPoner(e, alReves ? paso.antes : paso.despues);
+  } else if (paso.tipo === 'mob') {
+    const e = ENTS.get(paso.id);
+    if (e && e.mob) edMobPoner(e, alReves ? paso.antes : paso.despues);
   } else {
     // crear y borrar son lo mismo al revés
     const quitar = (paso.tipo === 'borrar') !== alReves;
@@ -673,7 +728,7 @@ function edAplicar(paso, alReves) {
       edQuitar(e);
     } else {
       try {
-        paso.id = edPonerDatos(paso).id; // (un mob vuelve con otro id)
+        edPonerDatos(paso);
       } catch (err) {
         edAviso(err.message);
       }
@@ -691,7 +746,7 @@ function edDeshacer(rehacer) {
   a.push(paso);
   edAviso(
     (rehacer ? 'Rehecho: ' : 'Deshecho: ') +
-      { cambiar: 'cambiar ', crear: 'crear ', borrar: 'borrar ' }[paso.tipo] +
+      { cambiar: 'cambiar ', mob: 'cambiar ', crear: 'crear ', borrar: 'borrar ' }[paso.tipo] +
       paso.id
   );
 }

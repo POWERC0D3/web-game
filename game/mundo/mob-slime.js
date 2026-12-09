@@ -129,6 +129,18 @@ function slimeSonido(m, f0, f1, dur, vol) {
 }
 const SLIME_SON = { t: 0 };
 mobTipo('slime', {
+  props: [
+    { k: 'color', nombre: 'color', opciones: Object.keys(SLIME_COL).map(c => [c, c]) },
+    {
+      k: 'tam',
+      nombre: 'tamaño',
+      opciones: [
+        ['g', 'grande'],
+        ['m', 'mediano'],
+        ['p', 'pequeño']
+      ]
+    }
+  ],
   crear(m, { color, tam = 'g' } = {}) {
     if (!SLIME_COL[color]) color = Object.keys(SLIME_COL)[(Math.random() * 4) | 0];
     if (!SLIME_TAM[tam]) throw new Error('Tamaño: g, m o p.');

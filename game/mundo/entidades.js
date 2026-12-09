@@ -162,10 +162,19 @@ function entPose(e, pos, giro, eje, inclina = 0) {
   e.inclina = inclina;
   entEstampar(e);
 }
-const ENT_CAMPOS = ['pos', 'giro', 'escala', 'eje', 'capa', 'visible'];
+const ENT_CAMPOS = ['proto', 'pos', 'giro', 'escala', 'eje', 'capa', 'visible'];
 function entCambiar(id, cambio) {
   const e = ENTS.get(id);
   if (!e) throw new Error(`No hay ninguna entidad «${id}».`);
+  // otro prototipo (otra variante): otro tramo del tamaño del nuevo; el resto (sitio, giro, escala…) se queda
+  if (cambio.proto !== undefined && cambio.proto !== e.proto) {
+    const p = protoDatos(cambio.proto),
+      i = tramoPedir(p.n);
+    if (i < 0) throw new Error(`No queda espacio para «${cambio.proto}» (${p.n} splats; libres ${tramoLibre()}).`);
+    entApagar(e);
+    tramoSoltar(e.i, e.n);
+    Object.assign(e, { proto: cambio.proto, i, n: p.n });
+  }
   // solo la capa: basta con reescribir el tipo de cada splat (no hace falta volver a colocarlo)
   if (Object.keys(cambio).every(k => k === 'capa')) {
     e.capa = cambio.capa;

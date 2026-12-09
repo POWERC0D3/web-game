@@ -3,7 +3,8 @@
    piezas (el cuerpo, la sombra…), que no chocan ni se guardan. Cada fotograma su tipo lo mueve y las vuelve a dibujar
    deformadas (entPose: aplastar, estirar, inclinar).
    Añadir un tipo: mobTipo('nombre', { crear(m, opc), paso(m, dt, t), radio(m), alto(m), golpe(m, dir, empuje, daño),
-   morir(m) }) en su propio archivo (ver mob-slime.js), con sus piezas hechas como prototipos.
+   morir(m), props }), con props = lo que se elige en el editor: [{ k, nombre, opciones: [[valor, texto], …] }]
+   (cada k es una opción de crear y queda guardada en m[k]) en su propio archivo (ver mob-slime.js), con sus piezas hechas como prototipos.
    Daño: mobGolpe(punto, radio, daño, { empuje, fuente, cada }) desde las habilidades; las que duran (torbellino,
    aliento…) se miran aquí cada fotograma (mobFuentes) y con «cada» no golpean más de una vez por ese tiempo. */
 const MOB_TIPOS = {};

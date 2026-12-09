@@ -1,9 +1,17 @@
 /* ---- editor: barra de herramientas, biblioteca y panel de propiedades ----
    Barra (arriba a la izquierda): mover, girar, escalar y abrir la biblioteca.
-   Biblioteca (B): los prototipos por categoría y los mobs. Arrastrar uno al mundo lo pone bajo el ratón (se ve mientras
+   Biblioteca (B): los prototipos por categoría y los mobs, una entrada por familia (pino_1…pino_5 = «pino»: la
+   variante, el color o el tamaño se eligen luego en el panel). Arrastrar uno al mundo lo pone bajo el ratón (se ve mientras
    lo arrastras; soltarlo fuera del mundo lo cancela); un clic sin arrastrar lo pone en el centro de la cámara.
-   Propiedades (a la derecha): lo elegido en números (posición, giro, escala, escala por ejes, capa, visible); cada
-   cambio se puede deshacer. */
+   Propiedades (a la derecha): lo elegido en números (variante, posición, giro, escala, escala por ejes, capa,
+   visible; de un mob, sus características y su vida); cada cambio se puede deshacer. */
+// familias: el nombre sin lo que va tras el último «_» (pino_3 → pino, bombilla_roja → bombilla), en su categoría
+const edFamilia = n => (n.includes('_') ? n.slice(0, n.lastIndexOf('_')) : n);
+const edVariantes = n =>
+  Object.values(PROTOS)
+    .filter(p => p.cat === PROTOS[n].cat && edFamilia(p.nombre) === edFamilia(n))
+    .map(p => p.nombre);
+const edVarTexto = n => (n.includes('_') ? n.slice(n.lastIndexOf('_') + 1) : n);
 let edPanelesHechos = false;
 function edPaneles() {
   if (edPanelesHechos) return edBarra();
@@ -54,15 +62,18 @@ function edLibHacer(el) {
   let h = '';
   for (const cat of PROTO_CATS) {
     if (ED_LIB_FUERA.includes(cat)) continue;
-    const ps = Object.values(PROTOS).filter(p => p.cat === cat);
-    if (!ps.length) continue;
+    const fams = new Map();
+    for (const p of Object.values(PROTOS))
+      if (p.cat === cat && !fams.has(edFamilia(p.nombre))) fams.set(edFamilia(p.nombre), p.nombre);
+    if (!fams.size) continue;
     h += `<div class="ed-lib-cat">${cat}</div>`;
-    h += ps.map(p => `<div class="ed-lib-it" data-proto="${p.nombre}">${p.nombre.replace(/_/g, ' ')}</div>`).join('');
+    for (const [f, n] of fams) {
+      const k = edVariantes(n).length;
+      h += `<div class="ed-lib-it" data-proto="${n}">${f.replace(/_/g, ' ')}${k > 1 ? ` <small>×${k}</small>` : ''}</div>`;
+    }
   }
   h += '<div class="ed-lib-cat">mobs</div>';
-  for (const color of Object.keys(SLIME_COL))
-    for (const tam of Object.keys(SLIME_TAM))
-      h += `<div class="ed-lib-it" data-mob="slime" data-color="${color}" data-tam="${tam}">slime ${color} ${tam}</div>`;
+  for (const tipo in MOB_TIPOS) h += `<div class="ed-lib-it" data-mob="${tipo}">${tipo}</div>`;
   el.innerHTML = h;
   el.addEventListener('pointerdown', ev => {
     const it = ev.target.closest('.ed-lib-it');
@@ -74,7 +85,15 @@ function edLibHacer(el) {
     fant.textContent = it.textContent;
     document.body.appendChild(fant);
     ED.lib = {
-      cosa: d.mob ? { mob: { tipo: d.mob, opc: { color: d.color, tam: d.tam } } } : { proto: d.proto },
+      // un mob sale con la primera opción de cada característica (luego se cambia en el panel)
+      cosa: d.mob
+        ? {
+            mob: {
+              tipo: d.mob,
+              opc: Object.fromEntries((MOB_TIPOS[d.mob].props || []).map(p => [p.k, p.opciones[0][0]]))
+            }
+          }
+        : { proto: d.proto },
       x0: ev.clientX,
       y0: ev.clientY,
       movido: false,
@@ -137,8 +156,9 @@ function edProps() {
   const e = ENTS.get(ED.sel);
   el.hidden = !e;
   if (!e) return (edPropsDe = null);
-  if (edPropsDe !== e.id) {
-    edPropsDe = e.id;
+  const de = e.id + '·' + e.proto;
+  if (edPropsDe !== de) {
+    edPropsDe = de;
     el.innerHTML = edPropsHtml(e);
   }
   // los valores (sin tocar el campo que se está escribiendo)
@@ -151,10 +171,13 @@ function edProps() {
     };
   est.pos.forEach((v, a) => pon('p' + a, v.toFixed(2)));
   if (e.mob) {
-    const v = el.querySelector('.ed-vida');
-    if (v) v.textContent = `vida ${e.mob.vida}/${e.mob.vidaMax}`;
+    const m = e.mob;
+    for (const p of edMobProps(m)) pon('m-' + p.k, m[p.k]);
+    pon('vida', m.vida);
+    pon('vidaMax', m.vidaMax);
     return;
   }
+  pon('proto', est.proto);
   pon('giro', (est.giro * ED_GRADOS).toFixed(1));
   pon('escala', est.escala.toFixed(2));
   (est.eje || UNO3).forEach((v, a) => pon('e' + a, v.toFixed(2)));
@@ -164,19 +187,35 @@ function edProps() {
 function edPropsHtml(e) {
   const num = (k, paso) => `<input type="number" step="${paso}" data-k="${k}">`,
     fila = (n, campos) => `<label><span>${n}</span>${campos}</label>`,
-    xyz = (pre, paso) => [0, 1, 2].map(a => num(pre + a, paso)).join('');
+    xyz = (pre, paso) => [0, 1, 2].map(a => num(pre + a, paso)).join(''),
+    sel = (k, ops) =>
+      `<select data-k="${k}">${ops.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
   if (e.mob) {
     const m = e.mob;
     return (
       `<div class="ed-props-t">${m.id}</div>` +
-      `<div class="ed-props-s">${m.tipo}${m.color ? ` ${m.color} ${m.tam}` : ''} · <span class="ed-vida"></span></div>` +
+      `<div class="ed-props-s">mob ${m.tipo}</div>` +
+      edMobProps(m)
+        .map(p => fila(p.nombre, sel('m-' + p.k, p.opciones)))
+        .join('') +
+      fila('vida', num('vida', 1) + '<span class="ed-de">de</span>' + num('vidaMax', 1)) +
       fila('pos', xyz('p', 0.25)) +
       '<div class="ed-props-b"><button data-a="copiar">copiar</button><button data-a="borrar">borrar</button></div>'
     );
   }
+  const vars = edVariantes(e.proto);
   return (
     `<div class="ed-props-t">${e.id}</div>` +
-    `<div class="ed-props-s">${e.proto} · ${protoDatos(e.proto).n} splats</div>` +
+    `<div class="ed-props-s">${edFamilia(e.proto).replace(/_/g, ' ')} · ${protoDatos(e.proto).n} splats</div>` +
+    (vars.length > 1
+      ? fila(
+          'variante',
+          sel(
+            'proto',
+            vars.map(n => [n, edVarTexto(n)])
+          )
+        )
+      : '') +
     fila('pos', xyz('p', 0.25)) +
     fila('giro °', num('giro', 15)) +
     fila('escala', num('escala', 0.1)) +
@@ -198,9 +237,33 @@ function edPropsCambio() {
       const i = el.querySelector(`[data-k="${k}"]`);
       return i.type === 'checkbox' ? i.checked : +i.value;
     },
-    antes = edEstado(e),
+    texto = k => el.querySelector(`[data-k="${k}"]`)?.value;
+  // un mob: primero sus características y su vida (si cambian, puede rehacerse con otro id)
+  if (e.mob) {
+    const m = e.mob,
+      antes = edMobEstado(m),
+      est = {
+        opc: Object.fromEntries(edMobProps(m).map(p => [p.k, texto('m-' + p.k)])),
+        vida: Math.round(v('vida')) || 1,
+        vidaMax: Math.round(v('vidaMax')) || 1
+      };
+    if (est.vida > est.vidaMax) est.vidaMax = est.vida; // (subir la vida por encima del máximo sube el máximo)
+    if (JSON.stringify(est) !== JSON.stringify(antes)) {
+      let ne;
+      try {
+        ne = edMobPoner(e, est);
+      } catch (err) {
+        edAviso(err.message);
+        return edProps();
+      }
+      edApuntar({ tipo: 'mob', id: ne.id, antes, despues: edMobEstado(ne.mob) });
+      return edHudInfo();
+    }
+  }
+  const antes = edEstado(e),
     est = { ...antes, pos: [0, 1, 2].map(a => v('p' + a)) };
   if (!e.mob) {
+    est.proto = texto('proto') || e.proto;
     est.giro = (((v('giro') / ED_GRADOS) % TAU) + TAU) % TAU;
     est.escala = clamp(v('escala') || 1, 0.05, 20);
     const q = [0, 1, 2].map(a => clamp(v('e' + a) || 1, 0.05, 20));
@@ -209,7 +272,12 @@ function edPropsCambio() {
     est.visible = v('visible');
   }
   if (est.pos.some(x => !isFinite(x))) return edProps();
-  edPoner(e, est);
+  try {
+    edPoner(e, est);
+  } catch (err) {
+    edAviso(err.message);
+    return edProps();
+  }
   const despues = edEstado(e);
   if (JSON.stringify(despues) !== JSON.stringify(antes)) edApuntar({ tipo: 'cambiar', id: e.id, antes, despues });
   edHudInfo();

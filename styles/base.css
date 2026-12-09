@@ -172,4 +172,6 @@ body.sinhud :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #
 #edHud .ed-props-b button{flex:1;font:inherit;color:#f4ecd8;background:none;border:1px solid rgba(244,236,216,.5);padding:2px;cursor:pointer}
 #edHud .ed-props-b button:hover{background:#f4ecd8;color:#1a1226}
 #edHud [hidden]{display:none}
+#edHud .ed-lib-it small{color:#8f86b0;font-size:9px}
+#edHud .ed-props .ed-de{color:#8f86b0;padding:0 2px}
 body.editando :is(#stam, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #maptag, #maplbl){display:none !important}

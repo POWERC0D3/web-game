@@ -423,6 +423,7 @@ globalThis.__game = {
   MOBS,
   ED,
   edPantalla,
+  edSeleccionar,
   edCentro,
   mobCrear,
   mobGolpe,
