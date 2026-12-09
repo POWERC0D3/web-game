@@ -96,6 +96,13 @@ Cosas a saber:
 
 ## Recetas
 
+**Añadir un objeto o un mob nuevo** (casa, caseta, árbol, bicho…): siempre como **prototipo + entidades**, nunca
+con splats sueltos dentro de `buildWorld`. El molde va en `game/mundo/prototipos.js` con `proto(nombre, categoría, dibujo)`
+(dibujado en el origen, el suelo en y = 0, mirando a +z) y cada copia en el mundo es una entidad (`entCrear`, o una
+línea en la lista del mapa, como `ENT_PRUEBA`). Así sale solo en `/protos`, en `/ent` y, más adelante, en la barra del
+editor. Los mobs, igual, con su estado de juego en la entidad. Solo es excepción lo que no es un objeto (terreno,
+agua, cielo, efectos).
+
 **Añadir una islita nueva** (por ejemplo, `volcan`):
 1. `game/mundo/geografia.js`: una entrada en `ISLETS` (`[x, z, radio, altura, 'volcan']`), su nombre en `ISLE_NAME` y su descripción en `ISLE_DESC`.
 2. `game/mundo/construir/01-terreno-e-islitas.part.js`: el color del suelo en `TH`, y una línea `//@include islitas/volcan.part.js`.
