@@ -121,7 +121,7 @@ function rinconPaso(t, dt) {
   }
   const [bx, bz] = CAMA,
     [cx, cz] = CAJA,
-    lejos = Math.hypot(hero.x - bx, hero.z - bz) > GFX.radius + 4 && MAP.e < 0.01;
+    lejos = Math.hypot(hero.x - bx, hero.z - bz) > radioCarga() + 4 && MAP.e < 0.01;
   if (lejos) return;
   const ym = GY + 0.437,
     w = 0.025 + WX.wind * 0.06,

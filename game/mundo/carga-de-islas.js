@@ -1,7 +1,9 @@
 /* carga de las islas: dos efectos distintos
-   - la isla principal, cuando estás en ella, aparece a tu alrededor según te mueves (por distancia, en el shader)
-   - las islitas (y la principal cuando no estás en ella), al entrar en su distancia de carga (GFX.pop), suben enteras desde abajo con un rebote; al salir se hunden.
-     La animación tiene su propio reloj: una vez empieza, termina aunque te pares o des la vuelta. */
+   - «aparecer poco a poco» es el efecto general: todo el mundo (la isla principal siempre, el mapa de prueba, lo que se
+     añada) sale a tu alrededor según te mueves, por distancia, en el shader. Radio: radioCarga(); /radio on|off.
+   - «subir de golpe» se aplica a mano, solo a lo que está en ISLETS (las islitas): al entrar en su distancia de carga
+     (GFX.pop) suben enteras desde abajo con un rebote; al salir se hunden. La animación tiene su propio reloj: una vez
+     empieza, termina aunque te pares o des la vuelta. No se usa para nada más salvo que se pida. */
 const CARGA = { dur: 0.8, hondo: 4.5, base: 5.0 }; // segundos, cuánto baja, y desplazamiento fijo que espera el shader
 const MAIN_REGION = [0, -0.6, 10.8]; // centro x, z y radio de la zona de la isla principal (en z se usa ×0.9)
 // isla 0 = la principal; 1… = las islitas en el orden de ISLETS
@@ -37,8 +39,8 @@ function updateIslandLoad(dt, primera) {
     const s = ISL[k],
       dentro = bordeIsla(k) < R;
     let v;
-    if (k === islaActual) {
-      // la principal aparece a tu alrededor; una islita pequeña se queda entera mientras estás en ella
+    if (k === islaActual || k === 0) {
+      // la principal siempre aparece a tu alrededor; una islita se queda entera mientras estás en ella
       s.st = 'shown';
       s.p = 1;
       v = k === 0 ? -1 : CARGA.base;

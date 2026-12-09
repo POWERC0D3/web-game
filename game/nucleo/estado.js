@@ -97,6 +97,9 @@ try {
 } catch (e) {}
 if (!(GFX.radius >= 4 && GFX.radius <= 20)) GFX.radius = 14;
 if (!(GFX.pop >= 6 && GFX.pop <= 32)) GFX.pop = 18;
+if (GFX.gradual === undefined) GFX.gradual = true;
+// aparecer poco a poco: el mundo sale a tu alrededor hasta este radio (999 = apagado, todo entero). /radio on|off
+const radioCarga = () => (GFX.gradual === false || GFX.radius >= 99 ? 999 : GFX.radius);
 if (!(GFX.outline >= 14 && GFX.outline <= 120)) GFX.outline = 60;
 try {
   if (!localStorage.getItem('isla-rad14')) {

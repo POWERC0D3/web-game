@@ -9,7 +9,11 @@ function cmd(nombres, uso, ayuda, fn, opciones) {
 const sinTilde = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const buscar = (lista, q, clave = x => x) => {
   const n = sinTilde(q);
-  return lista.find(x => sinTilde(clave(x)) === n) || lista.find(x => sinTilde(clave(x)).startsWith(n));
+  return (
+    lista.find(x => sinTilde(clave(x)) === n) ||
+    lista.find(x => sinTilde(clave(x)).startsWith(n)) ||
+    lista.find(x => sinTilde(clave(x)).includes(n)) // («molino» → «isla del molino»)
+  );
 };
 const cmdDe = nombre => COMANDOS.find(c => c.n.includes(sinTilde(nombre)));
 const si = v => (v ? 'activado' : 'desactivado');
@@ -68,6 +72,27 @@ function comandoCompletar(v) {
   if (!o) return null;
   partes[partes.length - 1] = o;
   return '/' + partes.join(' ') + ' ';
+}
+// Tab: con letras, completa (comandoCompletar); sin ninguna en la última palabra, cada Tab pone la siguiente opción
+const TABC = { texto: null, base: '', ops: [], i: 0 };
+function comandoTab(v) {
+  if (v[0] !== '/') return null;
+  if (TABC.texto !== null && v === TABC.texto) {
+    TABC.i = (TABC.i + 1) % TABC.ops.length;
+    return (TABC.texto = TABC.base + TABC.ops[TABC.i]);
+  }
+  TABC.texto = null;
+  const partes = v.slice(1).split(' ');
+  if (partes[partes.length - 1] !== '') return comandoCompletar(v);
+  let ops = [];
+  if (partes.length === 1) ops = COMANDOS.map(c => c.n[0]);
+  else {
+    const c = cmdDe(partes[0]);
+    if (c && c.opciones) ops = c.opciones(partes.slice(1, -1).filter(Boolean));
+  }
+  if (!ops.length) return null;
+  Object.assign(TABC, { base: v, ops, i: 0 });
+  return (TABC.texto = v + ops[0]);
 }
 
 /* ---------------- la lista ---------------- */
@@ -342,10 +367,18 @@ cmd(
 );
 cmd(
   ['radio', 'carga'],
-  '/radio [n] [islas n]',
-  'distancia de carga alrededor (y de las demás islas)',
+  '/radio [on|off|n] [islas n]',
+  'aparecer poco a poco: encenderlo, apagarlo o su radio (y la distancia de las islitas)',
   ([a, b, c]) => {
-    if (!a) return `Radio de carga: ${GFX.radius} u · islas: ${GFX.pop} u.`;
+    const estado = () =>
+      (GFX.gradual === false ? 'Aparecer poco a poco: apagado (todo entero)' : `Radio de carga: ${GFX.radius} u`) +
+      ` · islas: ${GFX.pop} u.`;
+    if (!a) return estado();
+    if (/^(on|off|si|no)$/.test(sinTilde(a))) {
+      GFX.gradual = /^(on|si)$/.test(sinTilde(a));
+      guardarGfx();
+      return estado();
+    }
     if (sinTilde(a) === 'islas') {
       const n = +b;
       if (!(n >= 6 && n <= 99)) throw new Error('Islas: de 6 a 99.');
@@ -354,12 +387,13 @@ cmd(
       const n = +a;
       if (!(n >= 4 && n <= 99)) throw new Error('Radio: de 4 a 99 (99 = todo el mapa).');
       GFX.radius = n;
+      GFX.gradual = true;
       if (sinTilde(b || '') === 'islas' && +c >= 6) GFX.pop = Math.min(99, +c);
     }
     guardarGfx();
-    return `Radio de carga: ${GFX.radius} u · islas: ${GFX.pop} u.`;
+    return estado();
   },
-  () => ['14', '20', '99', 'islas']
+  () => ['on', 'off', '14', '20', '99', 'islas']
 );
 cmd(
   ['musica', 'music'],

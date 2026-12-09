@@ -152,7 +152,7 @@ addEventListener(
         chatHistoria(e.code === 'ArrowUp' ? -1 : 1);
       } else if (e.code === 'Tab') {
         e.preventDefault();
-        const c = comandoCompletar(chatIn.value);
+        const c = comandoTab(chatIn.value);
         if (c) chatIn.value = c;
         chatSugerir();
       }

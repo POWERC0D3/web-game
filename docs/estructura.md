@@ -47,7 +47,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Lo que se anima cada fotograma (agua, viento, luces, pose del personaje…) | `game/mundo/actualizar/NN-*.part.js` |
 | Cielo, tinte de noche, luces de farolillos y hogueras | `game/mundo/cielo.js` |
 | Ciclo de día y clima | `game/mundo/dia-y-clima.js` |
-| Cómo aparecen las islas (la principal alrededor tuyo; las demás suben enteras) y sus distancias (`GFX.radius`, `GFX.pop`) | `game/mundo/carga-de-islas.js` |
+| Cómo aparece el mundo: «aparecer poco a poco» es el efecto general (todo, también los mapas nuevos; radio `radioCarga()`, `/radio on|off`); «subir de golpe» solo lo tienen las islitas de `ISLETS` y se aplica a mano, cuando se pida (distancia `GFX.pop`) | `game/mundo/carga-de-islas.js` (efecto en el shader: `u_isle`, `u_islets`, `u_main`) |
 | Personajes (datos), paletas del parapente | `game/personajes/` |
 | Movimiento, salto, parapente (física), cámara del jugador | `game/jugador/jugador.js` |
 | Volver a base (B, canalizando) y guardar la última posición | `game/jugador/volver-a-base.js` |
@@ -66,7 +66,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Grimorio y zonas de interacción (F) | `game/ui/grimorio.js` (iconos: `ui/iconos-voxel.js`) |
 | Chat (Enter), bocadillo y voz al hablar | `game/ui/chat.js` (voces: `VOCES` en `audio/sonido.js`; estilo: `styles/chat.css`) |
 | Comandos del chat (`/help`, `/admin`, `/tp`, `/mapa`…) | `game/ui/comandos.js` |
-| Mapas (`MAPAS`: la isla y el mapa de prueba), el espacio reservado de splats (`MAPA_POOL`), cómo se escribe en él (`mpCaja`, `mpRampa`, `mpEsfera`, `mpCopiar`) y el suelo y los choques del mapa de prueba | `game/mundo/mapas.js` (la reserva se hace al final de `construir/20-reservas-de-tecnicas.part.js`, antes de `B.finish`) |
+| Mapas (`MAPAS`: la isla y el mapa de prueba), el espacio reservado de splats (`MAPA_POOL`), cómo se escribe en él (`mpCaja`, `mpRampa`, `mpEsfera`, `mpCopiar`) y el suelo y los choques del mapa de prueba | `game/mundo/mapas.js` (la reserva se hace al final de `construir/18-reservas-dinamicas.part.js`, dentro del tramo que aparece poco a poco) |
 | Menús de ajustes, admin y música | `game/ui/menus.js`, `game/ui/ajustes-graficos.js` |
 | Arranque, estado global, bucle principal | `game/nucleo/` |
 

@@ -174,6 +174,10 @@
         ex: 0.1 + rnd() * 0.1
       });
     }
+  /* --- espacio vacío para los mapas que se generan al ir (ver mundo/mapas.js): se escribe al ir a uno. Va dentro
+     del tramo dinámico (dyn0…star0) para que también aparezca poco a poco a tu alrededor --- */
+  MAPA_POOL.i0 = B.count();
+  for (let k = 0; k < MAPA_POOL.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {}); // con alpha 1: los de alpha casi 0 se descartan al construir
   const star0 = B.count();
   for (let n = 0; n < 700; n++) {
     const d = norm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);

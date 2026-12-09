@@ -136,7 +136,7 @@ function frame(now) {
   G.stage.update(dt, t);
   perfMark('escena');
   {
-    const R = GFX.radius >= 99 || MAP.e > 0.02 ? 0 : GFX.radius + 0.4,
+    const R = radioCarga() >= 99 || MAP.e > 0.02 ? 0 : radioCarga() + 0.4,
       ty = 0.37;
     G.world.cull = {
       tx: (ty * AW) / AH,
@@ -212,7 +212,7 @@ function frame(now) {
     sky: G.sky,
     dof: G.dof,
     sortHold: GFX.sort,
-    isle: [hero.x, hero.z, GFX.radius >= 99 ? 999 : lerp(GFX.radius, 40, MAP.e), G.staticEnd],
+    isle: [hero.x, hero.z, radioCarga() >= 99 ? 999 : lerp(radioCarga(), 40, MAP.e), G.staticEnd],
     f3: HOL.f3,
     f3d: HOL.f3d,
     f4: ABX.f4,

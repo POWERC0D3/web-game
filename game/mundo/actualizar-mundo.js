@@ -40,7 +40,7 @@ function updateWorld(t, dt, sp) {
     W = G.w;
   const hx = hero.x,
     hz = hero.z,
-    R1 = GFX.radius >= 99 ? 999 : GFX.radius,
+    R1 = radioCarga(),
     R0 = R1 - BAND,
     R0q = R0 * R0,
     R1q = (R1 + 0.3) ** 2,

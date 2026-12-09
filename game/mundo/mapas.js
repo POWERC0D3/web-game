@@ -1,5 +1,5 @@
 /* ---- mapas: la isla y los que se generan al ir (de momento, el mapa de prueba) ----
-   Al construir el mundo se reserva un espacio de splats vacío (MAPA_POOL, al final de construir/20-reservas-de-tecnicas.part.js).
+   Al construir el mundo se reserva un espacio de splats vacío (MAPA_POOL, al final de construir/18-reservas-dinamicas.part.js).
    Un mapa se escribe ahí la primera vez que vas y se puede quitar (alpha 0) para dejar sitio. Cada mapa está partido en
    trozos de 8×8 (TROZO): hoy se cargan todos a la vez; es la base para cargar y descargar por trozos al moverse.
    Añadir un mapa: una entrada en MAPAS con nombre, dentro(x, z), aparicion, sitios y, si se genera, generar/quitar. */

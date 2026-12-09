@@ -44,7 +44,7 @@ function updateFauna(t, dt) {
   const D = G.D,
     rows = G.stage.rows;
   DEAD_TIPS.forEach((d, k) => {
-    if (Math.hypot(hero.x - d[0], hero.z - d[2]) > GFX.radius + 3) return;
+    if (Math.hypot(hero.x - d[0], hero.z - d[2]) > radioCarga() + 3) return;
     const w = 0.06 + WX.wind * 0.18;
     rig.set(
       'lan' + k,

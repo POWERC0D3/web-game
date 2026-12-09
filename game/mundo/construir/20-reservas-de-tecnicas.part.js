@@ -11,9 +11,6 @@
   const fx0 = B.count();
   for (let n = 0; n < 640; n++)
     B.iso(0, -99, 0, n < 360 ? 0.028 : n < 560 ? 0.055 : 0.1, P(39), 3, { em: true, nd: true });
-  /* --- espacio vacío para los mapas que se generan al ir (ver mundo/mapas.js): se escribe al ir a uno --- */
-  MAPA_POOL.i0 = B.count();
-  for (let k = 0; k < MAPA_POOL.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {}); // con alpha 1: los de alpha casi 0 se descartan al construir
   const world = B.finish({
     cam: { target: [0, 0.3, 1], dist: 9, yaw: 0, pitch: 0.85 },
     detail: 14,
