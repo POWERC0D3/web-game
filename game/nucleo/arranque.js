@@ -9,6 +9,7 @@ async function setup() {
     N = G.staticEnd;
   G.D = D;
   for (let i = 0; i < MAPA_POOL.n; i++) D[(MAPA_POOL.i0 + i) * 16 + 3] = 0; // el espacio de los mapas, vacío
+  for (let i = 0; i < ENT_POOL.n; i++) D[(ENT_POOL.i0 + i) * 16 + 3] = 0; // y el de las entidades
   G.base = stage.base;
   G.st = new Uint8Array(N).fill(255);
   G.h1 = new Float32Array(N);

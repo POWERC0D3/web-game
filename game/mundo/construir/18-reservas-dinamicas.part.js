@@ -178,6 +178,9 @@
      del tramo dinámico (dyn0…star0) para que también aparezca poco a poco a tu alrededor --- */
   MAPA_POOL.i0 = B.count();
   for (let k = 0; k < MAPA_POOL.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {}); // con alpha 1: los de alpha casi 0 se descartan al construir
+  // y otro para las entidades (ver mundo/entidades.js)
+  ENT_POOL.i0 = B.count();
+  for (let k = 0; k < ENT_POOL.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {});
   const star0 = B.count();
   for (let n = 0; n < 700; n++) {
     const d = norm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);

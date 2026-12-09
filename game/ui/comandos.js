@@ -379,6 +379,70 @@ cmd(
   },
   () => ['construir']
 );
+// /ent: crear, borrar y ver entidades (game/mundo/entidades.js)
+const ENT_SUB = ['lista', 'crear', 'borrar', 'cerca', 'girar', 'escala'];
+cmd(
+  ['ent', 'entidad', 'entidades'],
+  '/ent [lista | crear <proto> [escala] [giro°] | borrar [id] | cerca | girar <grados> | escala <x>]',
+  'entidades: copias de los prototipos colocadas en el mundo (sin id, la más cercana)',
+  ([a = 'lista', b, c, d]) => {
+    const sub = buscar(ENT_SUB, a);
+    if (!sub) throw new Error('Mira /help ent: lista, crear, borrar, cerca, girar, escala.');
+    const cerca = () => {
+      const e = entCerca(hero.x, hero.z, 6);
+      if (!e) throw new Error('No hay ninguna entidad a menos de 6 m.');
+      return e;
+    };
+    const num = v => +String(v).replace(',', '.');
+    const info = e =>
+      `${e.id}: ${e.proto} en ${e.pos.map(v => v.toFixed(1)).join(', ')} · giro ${Math.round((e.giro * 180) / Math.PI)}° · escala ${e.escala}`;
+    if (sub === 'lista') {
+      const por = {};
+      for (const e of ENTS.values()) por[e.proto] = (por[e.proto] || 0) + 1;
+      const usados = ENT_POOL.n - tramoLibre();
+      return (
+        `${ENTS.size} entidades · ${usados} de ${ENT_POOL.n} splats usados` +
+        (ENTS.size
+          ? '\n' +
+            Object.entries(por)
+              .map(([p, n]) => `${p} ×${n}`)
+              .join(' · ')
+          : '')
+      );
+    }
+    if (sub === 'crear') {
+      const nombre = b && buscar(Object.keys(PROTOS), b);
+      if (!nombre) throw new Error('¿Qué prototipo? ' + Object.keys(PROTOS).join(', '));
+      const f = [Math.sin(hero.face), Math.cos(hero.face)],
+        e = entCrear({
+          proto: nombre,
+          pos: [hero.x + f[0] * 2, groundAt(hero.x + f[0] * 2, hero.z + f[1] * 2), hero.z + f[1] * 2],
+          escala: c ? num(c) : 1,
+          giro: d ? (num(d) * Math.PI) / 180 : Math.random() * TAU
+        });
+      return 'Creada ' + info(e);
+    }
+    if (sub === 'borrar') {
+      const e = b ? ENTS.get(b) : cerca();
+      if (!e) throw new Error(`No hay ninguna entidad «${b}».`);
+      entBorrar(e.id);
+      return 'Borrada ' + e.id + '.';
+    }
+    if (sub === 'cerca') return info(cerca());
+    const e = cerca();
+    if (sub === 'girar') entCambiar(e.id, { giro: e.giro + (num(b || 45) * Math.PI) / 180 });
+    else entCambiar(e.id, { escala: Math.max(0.1, Math.min(5, num(b || 1))) });
+    return info(e);
+  },
+  prev =>
+    !prev.length
+      ? ENT_SUB
+      : sinTilde(prev[0]) === 'crear' && prev.length === 1
+        ? Object.keys(PROTOS)
+        : sinTilde(prev[0]) === 'borrar'
+          ? [...ENTS.keys()]
+          : []
+);
 cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado; «quitar» vacía el de prueba', ([a]) => {
   if (a && sinTilde(a) === 'quitar') {
     if (mapaEn(hero.x, hero.z) === 'prueba') irAMapa('isla');

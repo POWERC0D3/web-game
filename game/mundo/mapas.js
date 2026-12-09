@@ -24,7 +24,8 @@ const MAPAS = {
       tamanos: [PRUEBA.x - 6, PRUEBA.y, PRUEBA.z - 3],
       luces: [PRUEBA.x - 6, PRUEBA.y, PRUEBA.z + 3],
       objetos: [PRUEBA.x + 6, PRUEBA.y, PRUEBA.z + 3],
-      torre: [PRUEBA.x + 15.75, PRUEBA.y + 6, PRUEBA.z - 16.75]
+      torre: [PRUEBA.x + 15.75, PRUEBA.y + 6, PRUEBA.z - 16.75],
+      entidades: [PRUEBA.x, PRUEBA.y, PRUEBA.z + 9.5]
     }),
     generar: () => generarPrueba(),
     quitar: () => quitarPrueba(),
@@ -284,6 +285,7 @@ function generarPrueba() {
   zonaTamanos(X, Y, Z);
   zonaLuces(X, Y, Z);
   zonaObjetos(X, Y, Z);
+  zonaEntidades(X, Y, Z);
   PRUEBA.i1 = MAPA_POOL.usados;
   for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
   PRUEBA.hecho = true;
@@ -295,10 +297,38 @@ function quitarPrueba() {
   for (let i = PRUEBA.i0; i < PRUEBA.i1; i++) D[(MAPA_POOL.i0 + i) * 16 + 3] = 0;
   for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
   MAPA_POOL.usados = PRUEBA.i0;
+  entBorrarMapa('prueba');
   PRUEBA.coll.length = 0;
   PRUEBA.trozos.length = 0;
   PRUEBA.hecho = false;
   G.marks = null;
+}
+// entidades: árboles y rocas sacados de los prototipos, con giros y escalas distintos (al sur del centro)
+const ENT_PRUEBA = [
+  ['pino_1', -12, 12, 0.3, 1],
+  ['pino_2', -9, 14.5, 1.2, 1],
+  ['pino_3', -6, 11.5, 2.1, 0.9],
+  ['pino_4', -3, 15, 0.7, 1.1],
+  ['pino_5', 0, 12.5, 2.8, 1],
+  ['pino_1', 3, 15.5, 4.0, 1.3],
+  ['pino_2', 6, 12, 5.1, 0.8],
+  ['pino_3', 9, 14.5, 3.3, 1],
+  ['pino_4', 12, 11.5, 1.6, 0.9],
+  ['pino_5', 13, 16, 0.2, 1.2],
+  ['pino_3', -13.5, 16, 5.7, 0.7],
+  ['pino_1', -1, 17, 2.4, 1],
+  ['roca_1', -10.5, 11, 0.5, 1],
+  ['roca_2', -4.5, 13.5, 1.9, 1],
+  ['roca_3', 1.8, 11.2, 3.1, 1],
+  ['roca_1', 4.5, 13.8, 4.4, 1.5],
+  ['roca_2', 7.6, 16.2, 2.6, 1.2],
+  ['roca_3', 10.6, 13, 0.9, 0.8],
+  ['roca_1', -7.5, 16.8, 5.2, 0.7],
+  ['roca_2', 14.5, 13.5, 3.8, 1]
+];
+function zonaEntidades(X, Y, Z) {
+  for (const [proto, dx, dz, giro, escala] of ENT_PRUEBA)
+    entCrear({ proto, pos: [X + dx, Y, Z + dz], giro, escala, mapa: 'prueba' });
 }
 // físicas: rampas, escaleras, plataformas a varias alturas, huecos, paredes para el wall jump y una torre
 function zonaFisicas(X, Y, Z) {

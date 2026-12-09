@@ -69,6 +69,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Modo debug (`/debug`, F8): los últimos 15 s del juego, los errores y los comandos, al portapapeles. Un dato más: una línea en `DEP_SONDAS` | `game/nucleo/depurar.js` |
 | Mapas (`MAPAS`: la isla y el mapa de prueba), el espacio reservado de splats (`MAPA_POOL`), cómo se escribe en él (`mpCaja`, `mpRampa`, `mpEsfera`, `mpCopiar`) y el suelo y los choques del mapa de prueba | `game/mundo/mapas.js` (la reserva se hace al final de `construir/18-reservas-dinamicas.part.js`, dentro del tramo que aparece poco a poco) |
 | Prototipos (`PROTOS`): los moldes de las entidades (5 pinos, 3 rocas…), hechos una vez con un constructor propio al primer uso (`protoDatos`), centrados en su origen. Añadir uno: `proto(nombre, categoría, dibujo)`. `/protos` los lista | `game/mundo/prototipos.js` |
+| Entidades (`ENTS`): copias de los prototipos con `{ id, proto, pos, giro, escala, capa, visible }`, cada una en su tramo del espacio `ENT_POOL` (150 000 splats, reservado tras `MAPA_POOL`); el gestor de tramos reparte y recupera huecos. `entCrear`, `entCambiar`, `entBorrar`; `/ent`. Las del mapa de prueba están en `ENT_PRUEBA` (`mapas.js`) | `game/mundo/entidades.js` |
 | Menús de ajustes, admin y música | `game/ui/menus.js`, `game/ui/ajustes-graficos.js` |
 | Arranque, estado global, bucle principal | `game/nucleo/` |
 
