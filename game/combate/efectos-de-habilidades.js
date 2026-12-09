@@ -17,8 +17,9 @@ function updateAbilities(t, dt) {
       fx(q.p.slice(), [rr(0.5), rr(0.5), rr(0.5)], 0.35, [51, 62], 0);
     }
     const [cx, cz] = collide(q.p[0], q.p[2]),
-      hit = Math.hypot(cx - q.p[0], cz - q.p[2]) > 1e-4;
+      hit = Math.hypot(cx - q.p[0], cz - q.p[2]) > 1e-4 || mobToca(q.p, 0.08);
     if (q.t > 0.85 || hit) {
+      mobGolpe(q.p, 0.4, 1, { empuje: 2 });
       burst(q.p, 14, 2.2, [39, 51, 62], 0, 0.4);
       pulse('p5', q.p.slice(), 0.45, 0.5, 0, 0.3); // lo único que aparta: flojo
       Snd.burst(2400, 0.1, 0.08, 'bandpass');
@@ -132,6 +133,7 @@ function updateAbilities(t, dt) {
     if (u >= 1) {
       ABX.meteors.splice(k, 1);
       const b = m.b;
+      mobGolpe(b, 1.6, 4, { empuje: 5 });
       burst([b[0], b[1] + 0.2, b[2]], 60, 6, [39, 32, 31, 46, 1], 1, 0.9, 6, 2);
       burst([b[0], b[1] + 0.3, b[2]], 30, 2, [55, 54, 53], 2, 1.4, -0.3, 0.5);
       pulse('p5', [b[0], b[1] - 0.2, b[2]], 1.0, 1, 3, 2.5); // un hueco en el suelo que dura 2,5 s (sin empujón)
@@ -179,6 +181,7 @@ function updateAbilities(t, dt) {
         z = hero.z + Math.sin(a) * r,
         y = groundAt(x, z, hero.y + 4) ?? hero.y;
       bolt([x + rr(1.5), y + 9, z + rr(1.5)], [x, y, z], [39, 39, 57, 62], 34, 0.9);
+      mobGolpe([x, y + 0.2, z], 0.9, 2, { empuje: 3 });
       burst([x, y + 0.1, z], 24, 3.5, [39, 57, 62], 0, 0.4, 4, 1);
       flash(0.25, 50);
       HOL.shake = Math.max(HOL.shake, 0.35);
@@ -298,7 +301,13 @@ function updateAbilities(t, dt) {
       );
     const [cx, cz] = collide(q.p[0], q.p[2]),
       gy = groundAt(q.p[0], q.p[2], q.p[1] + 0.5);
-    if (Math.hypot(cx - q.p[0], cz - q.p[2]) > 1e-4 || q.t > 0.9 || (gy !== null && q.p[1] < gy + 0.1)) {
+    if (
+      Math.hypot(cx - q.p[0], cz - q.p[2]) > 1e-4 ||
+      q.t > 0.9 ||
+      (gy !== null && q.p[1] < gy + 0.1) ||
+      mobToca(q.p, 0.15)
+    ) {
+      mobGolpe(q.p, 1.4, 3, { empuje: 4 });
       burst(q.p, 40, 4.5, [39, 32, 31, 46, 1], 1, 0.6, 3, 1);
       HOL.shake = Math.max(HOL.shake, 0.4);
       flash(0.2, 40);
@@ -316,6 +325,7 @@ function updateAbilities(t, dt) {
         x = r2.o[0] + r2.d[0] * s2,
         z = r2.o[2] + r2.d[1] * s2,
         y = groundAt(x, z, r2.o[1] + 2) ?? r2.o[1];
+      mobGolpe([x, y + 0.2, z], 0.55, 1, { empuje: 1.5 });
       for (let k = 0; k < 14; k++)
         fx(
           [x + rr(0.2), y + 0.05, z + rr(0.2)],
@@ -430,6 +440,7 @@ function updateAbilities(t, dt) {
     HOL.shake = Math.max(HOL.shake, 0.12 * k);
     if (g.t >= 5) {
       ABX.sing = null;
+      mobGolpe(p, 3, 4, { empuje: 6 });
       burst(p, 70, 6, [39, 51, 36, 62], 1, 0.8, 0, 0);
       flash(0.45, 80);
       HOL.shake = 0.8;

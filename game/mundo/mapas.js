@@ -26,7 +26,8 @@ const MAPAS = {
       luces: [PRUEBA.x - 6, PRUEBA.y, PRUEBA.z + 3],
       objetos: [PRUEBA.x + 6, PRUEBA.y, PRUEBA.z + 3],
       torre: [PRUEBA.x + 15.75, PRUEBA.y + 6, PRUEBA.z - 16.75],
-      entidades: [PRUEBA.x, PRUEBA.y, PRUEBA.z + 9.5]
+      entidades: [PRUEBA.x, PRUEBA.y, PRUEBA.z + 9.5],
+      slimes: [PRUEBA.x - 12, PRUEBA.y, PRUEBA.z - 13]
     }),
     generar: () => generarPrueba(),
     quitar: () => quitarPrueba(),
@@ -288,6 +289,7 @@ function generarPrueba() {
   zonaLuces(X, Y, Z);
   zonaObjetos(X, Y, Z);
   zonaEntidades();
+  zonaSlimes();
   PRUEBA.i1 = MAPA_POOL.usados;
   for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
   PRUEBA.hecho = true;
@@ -299,6 +301,7 @@ function quitarPrueba() {
   for (let i = PRUEBA.i0; i < PRUEBA.i1; i++) D[(MAPA_POOL.i0 + i) * 16 + 3] = 0;
   for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
   MAPA_POOL.usados = PRUEBA.i0;
+  mobBorrarTodos('prueba');
   entBorrarMapa('prueba');
   PRUEBA.coll.length = 0;
   PRUEBA.trozos.length = 0;
@@ -339,6 +342,16 @@ const entPruebaFabrica = () =>
   }));
 function zonaEntidades() {
   entCargarMapa('prueba', entPruebaFabrica());
+}
+// slimes: tres grandes de colores en el rincón libre del noroeste (no se guardan: salen de nuevo cada vez)
+function zonaSlimes() {
+  const X = PRUEBA.x - 12,
+    Z = PRUEBA.z - 15;
+  [
+    ['verde', -2.5, 0],
+    ['azul', 2.5, 0.5],
+    ['rosa', 0, 2.5]
+  ].forEach(([color, dx, dz]) => mobCrear('slime', [X + dx, PRUEBA.y, Z + dz], { color, tam: 'g' }));
 }
 // físicas: rampas, escaleras, plataformas a varias alturas, huecos, paredes para el wall jump y una torre
 function zonaFisicas(X, Y, Z) {
@@ -478,6 +491,8 @@ function marcasPrueba() {
       tamanos: 'cubos, postes y huecos para personajes',
       luces: 'pabellón, bombillas, esferas, pared blanca',
       objetos: 'pino, roca, caja, farol y diana',
+      entidades: 'pinos y rocas hechos de prototipos',
+      slimes: 'tres slimes para pegarles',
       torre: '6 de alto, para el parapente'
     };
   return Object.entries(S).map(([k, p]) => ({ n: 'Prueba · ' + k, d: D[k], p: [p[0], p[1] + 0.3, p[2]] }));

@@ -25,6 +25,7 @@ function flicker(t, dt) {
 function updateAttacks(t, dt) {
   updateHollow(t, dt);
   updateAbilities(t, dt);
+  mobActualizar(t, dt);
   const D = G.D;
   if (ATK.lDown) {
     ATK.lT += dt;

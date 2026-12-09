@@ -71,6 +71,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Prototipos (`PROTOS`): los moldes de las entidades (5 pinos, 3 rocas…), hechos una vez con un constructor propio al primer uso (`protoDatos`), centrados en su origen. Añadir uno: `proto(nombre, categoría, dibujo)`. `/protos` los lista | `game/mundo/prototipos.js` |
 | Entidades (`ENTS`): copias de los prototipos con `{ id, proto, pos, giro, escala, capa, visible }`, cada una en su tramo del espacio `ENT_POOL` (150 000 splats, reservado tras `MAPA_POOL`); el gestor de tramos reparte y recupera huecos. `entCrear`, `entCambiar`, `entBorrar`; `/ent`. Chocan con la forma de su prototipo (`choque`: cilindro o caja girada; `entSuelo`, `entChocar`) y se guardan solas por mapa en el navegador (`isla-ents1-<mapa>`, con versión). Las de fábrica de cada mapa: `MAPAS[m].entidades()` | `game/mundo/entidades.js` |
 | Capas de las entidades (`CAPAS`): 16 ajustes de aspecto (tinte, brillo, opacidad, pulso); la 0 no cambia nada, 1 seleccionada, 2 golpe, 3 fantasma, 4 oculta. El número de capa va en los bits 16–19 del tipo de cada splat y el shader del motor lee `u_capas` (en `engine/cambios-nuestros.patch`). `/aspecto`, `/ent capa n` | `game/visual/capas.js` |
+| Mobs (`MOBS`, `MOB_TIPOS`): un tipo + su estado, dibujado con piezas (entidades que no chocan ni se guardan) que se vuelven a dibujar deformadas cada fotograma (`entPose`: escala por eje e inclinación). Daño: `mobGolpe(punto, radio, daño, { empuje, fuente, cada })`; las habilidades que duran se miran en `mobFuentes`, las de un golpe lo llaman donde ocurren. `/mob` | `game/mundo/mobs.js` |
+| El slime: 3 tamaños × 4 colores (prototipos «crudos», con piel semitransparente), saltos con muelle de aplastar y estirar, se parte al morir. Zona «slimes» del mapa de prueba | `game/mundo/mob-slime.js` |
 | Menús de ajustes, admin y música | `game/ui/menus.js`, `game/ui/ajustes-graficos.js` |
 | Arranque, estado global, bucle principal | `game/nucleo/` |
 
@@ -101,7 +103,8 @@ Cosas a saber:
 con splats sueltos dentro de `buildWorld`. El molde va en `game/mundo/prototipos.js` con `proto(nombre, categoría, dibujo)`
 (dibujado en el origen, el suelo en y = 0, mirando a +z) y cada copia en el mundo es una entidad (`entCrear`, o una
 línea en la lista del mapa, como `ENT_PRUEBA`). Así sale solo en `/protos`, en `/ent` y, más adelante, en la barra del
-editor. Los mobs, igual, con su estado de juego en la entidad. Solo es excepción lo que no es un objeto (terreno,
+editor. Un mob es un tipo en su propio archivo (`mobTipo(nombre, { crear, paso, radio, alto, golpe, morir })`, como
+`mob-slime.js`) cuyas piezas son prototipos; los que necesitan transparencias o deformarse usan prototipos `crudo`. Solo es excepción lo que no es un objeto (terreno,
 agua, cielo, efectos).
 
 **Añadir una islita nueva** (por ejemplo, `volcan`):

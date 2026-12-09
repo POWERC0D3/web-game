@@ -130,6 +130,7 @@ function castBasic(id) {
     }
     const e = [hero.x + f[0] * L, hero.y + 0.4, hero.z + f[1] * L];
     bolt(h, e);
+    mobGolpeLinea(h, e, 0.3, 2, { empuje: 3 });
     setTimeout(() => bolt(h, e, [57, 39, 34], 20, 0.45), 60);
     burst(e, 18, 2.8, [39, 57, 34], 0, 0.35);
     flash(0.18, 40);

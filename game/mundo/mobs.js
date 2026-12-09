@@ -1,0 +1,177 @@
+/* ---- mobs: bichos hechos de entidades ----
+   Un mob es su tipo (MOB_TIPOS) más su estado (posición, velocidad, vida…). Se dibuja con una o varias entidades, sus
+   piezas (el cuerpo, la sombra…), que no chocan ni se guardan. Cada fotograma su tipo lo mueve y las vuelve a dibujar
+   deformadas (entPose: aplastar, estirar, inclinar).
+   Añadir un tipo: mobTipo('nombre', { crear(m, opc), paso(m, dt, t), radio(m), alto(m), golpe(m, dir, empuje, daño),
+   morir(m) }) en su propio archivo (ver mob-slime.js), con sus piezas hechas como prototipos.
+   Daño: mobGolpe(punto, radio, daño, { empuje, fuente, cada }) desde las habilidades; las que duran (torbellino,
+   aliento…) se miran aquí cada fotograma (mobFuentes) y con «cada» no golpean más de una vez por ese tiempo. */
+const MOB_TIPOS = {};
+const MOBS = new Map();
+let mobSig = 1;
+function mobTipo(nombre, def) {
+  MOB_TIPOS[nombre] = def;
+}
+function mobCrear(tipo, pos, opc = {}) {
+  const T = MOB_TIPOS[tipo];
+  if (!T) throw new Error(`No hay ningún mob «${tipo}». Hay: ${Object.keys(MOB_TIPOS).join(', ')}.`);
+  const m = {
+    id: `${tipo}-${mobSig++}`,
+    tipo,
+    pos: [...pos],
+    vel: [0, 0, 0],
+    giro: opc.giro ?? Math.random() * TAU,
+    casa: [...pos], // por dónde se mueve cuando no te ve
+    vida: 1,
+    vidaMax: 1,
+    piezas: [],
+    ult: {}, // fuente de daño → cuándo golpeó por última vez
+    inmune: 0,
+    mapa: mapaEn(pos[0], pos[2])
+  };
+  T.crear(m, opc);
+  MOBS.set(m.id, m);
+  return m;
+}
+// una pieza más del mob: una entidad que no choca ni se guarda
+function mobPieza(m, proto, opc = {}) {
+  const e = entCrear({ proto, pos: m.pos, giro: m.giro, guardar: false, choca: false, mapa: m.mapa, ...opc });
+  m.piezas.push(e);
+  return e;
+}
+function mobBorrar(m) {
+  for (const e of m.piezas) entBorrar(e.id, false);
+  MOBS.delete(m.id);
+}
+function mobBorrarTodos(mapa) {
+  for (const m of [...MOBS.values()]) if (!mapa || m.mapa === mapa) mobBorrar(m);
+}
+
+/* ---------------- cada fotograma ---------------- */
+const MOB_LEJOS = 40; // más lejos del personaje no se mueven ni se vuelven a dibujar
+function mobActualizar(t, dt) {
+  if (!MOBS.size) return;
+  mobFuentes();
+  for (const m of [...MOBS.values()]) {
+    // si alguien quitó sus piezas (al quitar el mapa), el mob se va con ellas
+    if (m.piezas.some(e => !ENTS.has(e.id))) {
+      mobBorrar(m);
+      continue;
+    }
+    if (Math.hypot(m.pos[0] - hero.x, m.pos[2] - hero.z) > MOB_LEJOS) continue;
+    m.inmune = Math.max(0, m.inmune - dt);
+    MOB_TIPOS[m.tipo].paso(m, dt, t);
+  }
+  mobSeparar();
+}
+// que no se metan unos dentro de otros (solo en el suelo, en horizontal)
+function mobSeparar() {
+  const L = [...MOBS.values()];
+  for (let a = 0; a < L.length; a++)
+    for (let b = a + 1; b < L.length; b++) {
+      const A = L[a],
+        B = L[b],
+        dx = B.pos[0] - A.pos[0],
+        dz = B.pos[2] - A.pos[2],
+        d = Math.hypot(dx, dz),
+        m = (MOB_TIPOS[A.tipo].radio(A) + MOB_TIPOS[B.tipo].radio(B)) * 0.85;
+      if (d >= m || Math.abs(A.pos[1] - B.pos[1]) > 0.5) continue;
+      const k = (m - d) / 2,
+        ux = d > 1e-4 ? dx / d : 1,
+        uz = d > 1e-4 ? dz / d : 0;
+      A.pos[0] -= ux * k;
+      A.pos[2] -= uz * k;
+      B.pos[0] += ux * k;
+      B.pos[2] += uz * k;
+    }
+}
+
+/* ---------------- daño ---------------- */
+// golpea a los mobs que toquen una esfera (punto p, radio R). Devuelve a cuántos
+function mobGolpe(p, R, dano, { empuje = 2, fuente = '', cada = 0 } = {}) {
+  let n = 0;
+  for (const m of [...MOBS.values()]) {
+    if (m.muerto || m.inmune > 0) continue;
+    const T = MOB_TIPOS[m.tipo],
+      dx = m.pos[0] - p[0],
+      dz = m.pos[2] - p[2],
+      d = Math.hypot(dx, dz),
+      dy = clamp(p[1], m.pos[1], m.pos[1] + T.alto(m)) - p[1];
+    if (d > R + T.radio(m) || Math.abs(dy) > R + 0.1) continue;
+    if (fuente) {
+      if (cada && G.now - (m.ult[fuente] ?? -99) < cada) continue;
+      m.ult[fuente] = G.now;
+    }
+    mobDano(m, dano, d > 1e-4 ? [dx / d, dz / d] : [Math.sin(hero.face), Math.cos(hero.face)], empuje);
+    n++;
+  }
+  return n;
+}
+function mobDano(m, dano, dir, empuje) {
+  const T = MOB_TIPOS[m.tipo];
+  m.vida -= dano;
+  T.golpe?.(m, dir, empuje, dano);
+  if (m.vida > 0) return;
+  m.muerto = true;
+  T.morir?.(m);
+  mobBorrar(m);
+}
+// a lo largo de un segmento (rayos): cada mob, una vez como mucho
+let mobLineas = 0;
+function mobGolpeLinea(a, b, r, dano, opc = {}) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+    n = Math.max(1, Math.ceil(L / 0.25)),
+    fuente = 'linea' + ++mobLineas;
+  let total = 0;
+  for (let k = 0; k <= n; k++) {
+    const u = k / n;
+    total += mobGolpe([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u], r, dano, {
+      ...opc,
+      fuente,
+      cada: 99
+    });
+  }
+  return total;
+}
+// ¿toca este punto algún mob? (para que los proyectiles se paren en él)
+function mobToca(p, r = 0.1) {
+  for (const m of MOBS.values()) {
+    if (m.muerto) continue;
+    const T = MOB_TIPOS[m.tipo];
+    if (
+      Math.hypot(m.pos[0] - p[0], m.pos[2] - p[2]) < T.radio(m) + r &&
+      p[1] > m.pos[1] - r &&
+      p[1] < m.pos[1] + T.alto(m) + r
+    )
+      return m;
+  }
+  return null;
+}
+// las habilidades que duran: se miran cada fotograma. Las de un solo golpe llaman a mobGolpe donde ocurren
+// (rayo, meteoro, bola de fuego, raíces, tormenta, singularidad, proyectiles)
+function mobFuentes() {
+  const f = [Math.sin(hero.face), Math.cos(hero.face)],
+    alto = hero.y + 0.35;
+  // tajo (clic izquierdo): un arco delante, una vez por tajo
+  if (G.now - ATK.slash < 0.2)
+    mobGolpe([hero.x + f[0] * 0.6, alto, hero.z + f[1] * 0.6], 0.65, 1, { empuje: 3, fuente: 'tajo', cada: 0.3 });
+  if (ATK.lunge > 0) mobGolpe([hero.x, alto, hero.z], 0.5, 2, { empuje: 4, fuente: 'estocada', cada: 0.5 });
+  if (ATK.vortex > 0.3 && ATK.vc)
+    mobGolpe(ATK.vc, 1.1 * ATK.vortex, 1, { empuje: 1.5, fuente: 'torbellino', cada: 0.35 });
+  if (ABX.boom) mobGolpe(ABX.boom.p, 0.3, 1, { empuje: 2, fuente: 'bumeran', cada: 0.3 });
+  if (ABX.leaf) mobGolpe(ABX.leaf.p, 0.8, 1, { empuje: 1.5, fuente: 'hojas', cada: 0.4 });
+  if (ABX.nova) {
+    const u = Math.min(1, ABX.nova.t / 0.55);
+    mobGolpe(ABX.nova.p, 0.3 + u * 3.2, 2, { empuje: 3, fuente: 'nova', cada: 0.6 });
+  }
+  if (ABX.hold === 'dragon' || ABX.hold === 'frost') {
+    const fuente = ABX.hold === 'dragon' ? 'dragon' : 'escarcha',
+      L = ABX.hold === 'dragon' ? 3.4 : 5.5;
+    for (let s = 0.6; s <= L; s += 0.6)
+      mobGolpe([hero.x + f[0] * s, alto, hero.z + f[1] * s], 0.3 + s * 0.08, 1, { empuje: 1, fuente, cada: 0.3 });
+  }
+  if (ABX.sing) mobGolpe(ABX.sing.p, 2.5, 1, { empuje: -1.5, fuente: 'singularidad', cada: 0.5 });
+  if (HOL.on && HOL.head) mobGolpe(HOL.head, HOL.R, 3, { empuje: 4, fuente: 'purpura', cada: 0.25 });
+  if (HOL.red) mobGolpe(HOL.red.p, HOL.red.boom < 0 ? 0.3 : 1.2, 2, { empuje: 4, fuente: 'rojo', cada: 0.4 });
+  if (HOL.blue) mobGolpe(HOL.blue.p, 1.3, 1, { empuje: -2, fuente: 'azul', cada: 0.5 });
+}

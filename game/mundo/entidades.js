@@ -42,7 +42,8 @@ function tramoMarcar(i, n) {
 }
 
 /* ---------------- dibujar ---------------- */
-// copia el prototipo a su tramo: p' = R·(s·p) + pos y la forma de cada splat Σ' = s²·R·Σ·Rᵀ (giro sobre y)
+// copia el prototipo a su tramo con A = R·M: p' = A·p + pos y la forma de cada splat Σ' = A·Σ·Aᵀ. R gira sobre y; M
+// escala (escala × eje [x, y, z], para aplastar y estirar) e inclina hacia delante con la altura (z += inclina·y)
 function entEstampar(e) {
   const p = protoDatos(e.proto),
     S = p.datos,
@@ -50,37 +51,59 @@ function entEstampar(e) {
     c = Math.cos(e.giro),
     s = Math.sin(e.giro),
     k = e.escala,
-    k2 = k * k,
+    ej = e.eje || UNO3,
+    kx = k * ej[0],
+    ky = k * ej[1],
+    kz = k * ej[2],
+    sh = k * (e.inclina || 0),
+    // A = R·M con R = [[c,0,s],[0,1,0],[-s,0,c]] y M = [[kx,0,0],[0,ky,0],[0,sh,kz]]
+    a00 = c * kx,
+    a01 = s * sh,
+    a02 = s * kz,
+    a11 = ky,
+    a20 = -s * kx,
+    a21 = c * sh,
+    a22 = c * kz,
     [px, py, pz] = e.pos,
-    vis = e.visible ? 1 : 0;
+    vis = e.visible ? 1 : 0,
+    capa = e.capa * 65536;
   for (let j = 0; j < p.n; j++) {
     const o = j * 16,
       q = (ENT_POOL.i0 + e.i + j) * 16,
-      x = S[o] * k,
-      z = S[o + 2] * k;
-    D[q] = c * x + s * z + px;
-    D[q + 1] = S[o + 1] * k + py;
-    D[q + 2] = -s * x + c * z + pz;
+      x = S[o],
+      y = S[o + 1],
+      z = S[o + 2];
+    D[q] = a00 * x + a01 * y + a02 * z + px;
+    D[q + 1] = a11 * y + py;
+    D[q + 2] = a20 * x + a21 * y + a22 * z + pz;
     D[q + 3] = S[o + 3] * vis;
-    // R = [[c,0,s],[0,1,0],[-s,0,c]]
+    // Σ' = A·Σ·Aᵀ (la fila 1 de A es [0, a11, 0])
     const xx = S[o + 4],
       xy = S[o + 5],
       xz = S[o + 6],
       yy = S[o + 8],
       yz = S[o + 9],
-      zz = S[o + 10];
-    D[q + 4] = k2 * (c * c * xx + 2 * c * s * xz + s * s * zz);
-    D[q + 5] = k2 * (c * xy + s * yz);
-    D[q + 6] = k2 * (c * s * (zz - xx) + (c * c - s * s) * xz);
+      zz = S[o + 10],
+      // B = A·Σ (filas 0 y 2; la 1 es a11·[xy, yy, yz])
+      b00 = a00 * xx + a01 * xy + a02 * xz,
+      b01 = a00 * xy + a01 * yy + a02 * yz,
+      b02 = a00 * xz + a01 * yz + a02 * zz,
+      b20 = a20 * xx + a21 * xy + a22 * xz,
+      b21 = a20 * xy + a21 * yy + a22 * yz,
+      b22 = a20 * xz + a21 * yz + a22 * zz;
+    D[q + 4] = b00 * a00 + b01 * a01 + b02 * a02;
+    D[q + 5] = b01 * a11;
+    D[q + 6] = b00 * a20 + b01 * a21 + b02 * a22;
     D[q + 7] = S[o + 7];
-    D[q + 8] = k2 * yy;
-    D[q + 9] = k2 * (c * yz - s * xy);
-    D[q + 10] = k2 * (s * s * xx - 2 * c * s * xz + c * c * zz);
-    D[q + 11] = S[o + 11] + e.capa * 65536; // (la capa, en los bits 16–19: ver visual/capas.js)
+    D[q + 8] = a11 * a11 * yy;
+    D[q + 9] = a11 * (xy * a20 + yy * a21 + yz * a22);
+    D[q + 10] = b20 * a20 + b21 * a21 + b22 * a22;
+    D[q + 11] = S[o + 11] + capa; // (la capa, en los bits 16–19: ver visual/capas.js)
     D[q + 12] = D[q + 13] = D[q + 14] = D[q + 15] = 0;
   }
   tramoMarcar(e.i, p.n);
 }
+const UNO3 = [1, 1, 1];
 function entApagar(e) {
   const D = G.D;
   for (let j = 0; j < e.n; j++) D[(ENT_POOL.i0 + e.i + j) * 16 + 3] = 0;
@@ -96,7 +119,11 @@ function entCrear({
   capa = 0,
   visible = true,
   id,
-  mapa = mapaEn(pos[0], pos[2])
+  mapa = mapaEn(pos[0], pos[2]),
+  eje = null,
+  inclina = 0,
+  guardar = true,
+  choca = true
 }) {
   const p = protoDatos(nombre);
   if (id && ENTS.has(id)) throw new Error(`Ya hay una entidad «${id}».`);
@@ -112,14 +139,28 @@ function entCrear({
     visible,
     mapa,
     i,
-    n: p.n
+    n: p.n,
+    eje,
+    inclina,
+    guardar, // false: no va a lo guardado del mapa (los mobs)
+    choca
   };
   ENTS.set(e.id, e);
   entEstampar(e);
   entFormar(e);
   G.marks = null;
-  entGuardarLuego(e.mapa);
+  if (guardar) entGuardarLuego(e.mapa);
   return e;
+}
+// moverla y deformarla cada fotograma (mobs): solo se vuelve a dibujar, sin choques ni guardar
+function entPose(e, pos, giro, eje, inclina = 0) {
+  e.pos[0] = pos[0];
+  e.pos[1] = pos[1];
+  e.pos[2] = pos[2];
+  e.giro = giro;
+  e.eje = eje;
+  e.inclina = inclina;
+  entEstampar(e);
 }
 const ENT_CAMPOS = ['pos', 'giro', 'escala', 'capa', 'visible'];
 function entCambiar(id, cambio) {
@@ -132,14 +173,14 @@ function entCambiar(id, cambio) {
       D = G.D;
     for (let j = 0; j < e.n; j++) D[(ENT_POOL.i0 + e.i + j) * 16 + 11] = S[j * 16 + 11] + e.capa * 65536;
     tramoMarcar(e.i, e.n);
-    entGuardarLuego(e.mapa);
+    if (e.guardar) entGuardarLuego(e.mapa);
     return e;
   }
   for (const k of ENT_CAMPOS) if (cambio[k] !== undefined) e[k] = k === 'pos' ? [...cambio[k]] : cambio[k];
   entEstampar(e);
   entFormar(e);
   G.marks = null;
-  entGuardarLuego(e.mapa);
+  if (e.guardar) entGuardarLuego(e.mapa);
   return e;
 }
 function entBorrar(id, guardar = true) {
@@ -149,7 +190,7 @@ function entBorrar(id, guardar = true) {
   tramoSoltar(e.i, e.n);
   ENTS.delete(id);
   G.marks = null;
-  if (guardar) entGuardarLuego(e.mapa);
+  if (guardar && e.guardar) entGuardarLuego(e.mapa);
   return true;
 }
 // las de un mapa, sin tocar lo guardado (al quitar el mapa)
@@ -171,7 +212,7 @@ function entCerca(x, z, max = 99) {
 // la forma de la entidad en el mundo: cilindro { c: [x, z, r] } o caja girada { o: [x, z, cos, sen, hx, hz] }, con
 // y0 (pie) y top (arriba); también un radio para descartar rápido
 function entFormar(e) {
-  const f = protoDatos(e.proto).choque;
+  const f = e.choca ? protoDatos(e.proto).choque : null;
   if (!f) return (e.forma = null);
   const c = Math.cos(e.giro),
     s = Math.sin(e.giro),
@@ -256,7 +297,7 @@ function entDatos(mapa) {
     version: ENT_VERSION,
     mapa,
     entidades: [...ENTS.values()]
-      .filter(e => e.mapa === mapa)
+      .filter(e => e.mapa === mapa && e.guardar)
       .map(e => ({
         id: e.id,
         proto: e.proto,

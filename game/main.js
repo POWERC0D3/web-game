@@ -9,6 +9,8 @@
 //@include mundo/prototipos.js
 //@include visual/capas.js
 //@include mundo/entidades.js
+//@include mundo/mobs.js
+//@include mundo/mob-slime.js
 //@include mundo/vidriera.js
 //@include mundo/construir-mundo.js
 //@include personajes/personajes.js

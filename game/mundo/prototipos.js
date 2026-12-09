@@ -6,6 +6,9 @@
    Añadir uno: proto('nombre', 'categoría', ({ S, B, P, azar }) => { …dibujarlo en el origen… }, { choque }).
    choque (opcional): { r } cilindro centrado, { caja: [x0, x1, z0, z1] } o false; sin él, sale de la categoría y de su
    caja (árbol: el tronco; roca: un cilindro algo menor que la roca; lo demás: la caja entera).
+   crudo: true (opcional): hacer({ azar }) devuelve la lista de splats a mano, [x, y, z, sx, sy, sz, color, alfa, tipo]
+   (color empaquetado, PACK[i]; alfa < 1 = semitransparente; tipo 32 = brilla), sin escultor ni luz: para lo que
+   necesita transparencias o se deforma entero (los mobs).
    Los datos quedan sin movimiento propio (viento, mecerse): esos tipos dependen de dónde está cada splat. */
 const PROTOS = {};
 const PROTO_CATS = ['árbol', 'roca', 'mob', 'decoración'];
@@ -31,6 +34,7 @@ function protoAzar(nombre) {
   };
 }
 function protoConstruir(p) {
+  if (p.opc.crudo) return protoCrudo(p);
   const t0 = performance.now(),
     B = makeBuilder(17, PAL),
     S = K.sculpt(makeSculpt(B)),
@@ -54,6 +58,33 @@ function protoConstruir(p) {
       max[a] = Math.max(max[a], D[o + a]);
     }
   }
+  Object.assign(p, { datos: D, n, caja: { min, max }, ms: performance.now() - t0 });
+  p.choque = protoChoque(p);
+}
+function protoCrudo(p) {
+  const t0 = performance.now(),
+    L = p.hacer({ azar: protoAzar(p.nombre) }),
+    n = L.length,
+    D = new Float32Array(n * 16),
+    min = [Infinity, Infinity, Infinity],
+    max = [-Infinity, -Infinity, -Infinity];
+  L.forEach(([x, y, z, sx, sy, sz, c, a, tipo = 0], i) => {
+    const o = i * 16;
+    D[o] = x;
+    D[o + 1] = y;
+    D[o + 2] = z;
+    D[o + 3] = a;
+    D[o + 4] = sx * sx;
+    D[o + 7] = c;
+    D[o + 8] = sy * sy;
+    D[o + 10] = sz * sz;
+    D[o + 11] = tipo;
+    const v = [x, y, z];
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], v[k]);
+      max[k] = Math.max(max[k], v[k]);
+    }
+  });
   Object.assign(p, { datos: D, n, caja: { min, max }, ms: performance.now() - t0 });
   p.choque = protoChoque(p);
 }
