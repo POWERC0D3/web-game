@@ -6,6 +6,17 @@ try {
   if (localStorage.getItem('isla-snd-v2')) Object.assign(SND, JSON.parse(localStorage.getItem('isla-snd') || '{}'));
   else localStorage.setItem('isla-snd-v2', '1');
 } catch (e) {}
+// voces del chat: tono base (Hz), forma de onda, cuánto sube o baja cada sílaba, filtro (boca) y volumen
+const VOCES = {
+  mago: { f: 330, w: 'triangle', g: 1.06, b: 1.2, v: 0.09 },
+  kitsune: { f: 640, w: 'triangle', g: 1.12, b: 1.6, v: 0.07 },
+  caballero: { f: 210, w: 'square', g: 0.95, b: 1, v: 0.035 },
+  seta: { f: 470, w: 'sine', g: 1.1, b: 1.2, v: 0.11 },
+  bruja: { f: 380, w: 'sawtooth', g: 0.93, b: 0.9, v: 0.035 },
+  rana: { f: 250, w: 'square', g: 1.18, b: 0.8, v: 0.045 },
+  golem: { f: 120, w: 'sawtooth', g: 0.97, b: 0.6, v: 0.07 },
+  polilla: { f: 900, w: 'sine', g: 1.03, b: 2, v: 0.07 }
+};
 const Snd = {
   on: false,
   ctx: null,
@@ -613,6 +624,36 @@ const Snd = {
       this.tone(220, 440, 0.18, 0.08, 'triangle');
       this.burst(1800, 0.12, 0.06, 'bandpass');
     }
+  },
+  // voz al hablar en el chat (al estilo de los juegos de animalitos): un «bip» por letra con el tono y el timbre del
+  // personaje; cada vocal abre el filtro de otra manera, como una boca, y cada consonante suena algo distinta
+  voz(letra) {
+    if (!this.on || !this.ctx) return;
+    const V = VOCES[CH.id] || VOCES.mago,
+      c = this.ctx,
+      t = c.currentTime,
+      l = letra.toLowerCase().normalize('NFD')[0],
+      vo = 'aeiou'.indexOf(l),
+      cod = l.charCodeAt(0),
+      f = V.f * VOZ.tono * (vo >= 0 ? [1, 1.12, 1.25, 0.94, 0.86][vo] : 0.9 + (cod % 7) * 0.035),
+      dur = vo >= 0 ? 0.085 : 0.055,
+      o = c.createOscillator(),
+      fl = c.createBiquadFilter(),
+      g = c.createGain();
+    o.type = V.w;
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * V.g, t + dur);
+    fl.type = 'lowpass';
+    fl.frequency.value = (vo >= 0 ? [1300, 1900, 2400, 900, 700][vo] : 1500) * V.b;
+    fl.Q.value = 5;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(V.v, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(fl);
+    fl.connect(g);
+    g.connect(this.out());
+    o.start(t);
+    o.stop(t + dur + 0.03);
   },
   land() {
     const id = CH.id;

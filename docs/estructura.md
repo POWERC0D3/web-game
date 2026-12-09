@@ -62,6 +62,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Efectos de sonido / canciones | `game/audio/sonido.js`, `game/audio/canciones.js` |
 | Teclado, ratón, mapa | `game/entrada/teclado-y-raton.js` |
 | Grimorio y zonas de interacción (F) | `game/ui/grimorio.js` (iconos: `ui/iconos-voxel.js`) |
+| Chat (Enter), bocadillo y voz al hablar | `game/ui/chat.js` (voces: `VOCES` en `audio/sonido.js`; estilo: `styles/chat.css`) |
+| Comandos del chat (`/help`, `/admin`, `/tp`…) | `game/ui/comandos.js` |
 | Menús de ajustes, admin y música | `game/ui/menus.js`, `game/ui/ajustes-graficos.js` |
 | Arranque, estado global, bucle principal | `game/nucleo/` |
 
@@ -84,11 +86,14 @@ La hoguera, el teletransporte de admin y el nombre en el mapa salen solos de `IS
 `game/ui/iconos-voxel.js` (`VOX`), lo que pasa al lanzarla en `game/combate/lanzar-habilidades.js` y, si dura en el
 tiempo, lo que hace cada fotograma en `game/combate/efectos-de-habilidades.js`.
 
+**Añadir un comando de chat**: una llamada a `cmd([nombres], uso, ayuda, args => respuesta, opcionesParaTab)` en
+`game/ui/comandos.js`; sale solo en `/help` y en las sugerencias.
+
 **Añadir un personaje**: su modelo en `game/mundo/construir/16-otros-personajes.part.js` (sufijo `@N`), su ficha en
 `CHARS` (`game/personajes/personajes.js`), su retrato en `game/ui/iconos-voxel.js`, su paleta de parapente en
 `game/personajes/parapente-formas.js`, sus sonidos en `game/audio/sonido.js` y su personalidad (saludo, aburrimiento,
 ojos, rastro y huellas) en `game/personajes/personalidad.js` y su grimorio de salida en `PRESETS`
-(`game/combate/catalogo-habilidades.js`), con la misma clave que su `id`.
+(`game/combate/catalogo-habilidades.js`), con la misma clave que su `id` (también su voz en `VOCES`).
 
 ## Siguiente paso posible
 
