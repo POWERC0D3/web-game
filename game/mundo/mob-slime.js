@@ -271,8 +271,13 @@ mobTipo('slime', {
     const n = Math.random() < 0.5 ? 2 : 3,
       a0 = Math.random() * TAU;
     for (let k = 0; k < n; k++) {
-      const a = a0 + (k / n) * TAU,
+      const a = a0 + (k / n) * TAU;
+      let h;
+      try {
         h = mobCrear('slime', m.pos, { color: m.color, tam: T.hijo, giro: a });
+      } catch (e) {
+        return; // no queda espacio para más entidades: los que no caben no salen
+      }
       h.vel = [Math.sin(a) * 2.2, 3.4, Math.cos(a) * 2.2];
       h.est = 'aire';
       h.sq = -0.3;

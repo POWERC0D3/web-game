@@ -113,8 +113,8 @@ function mobDano(m, dano, dir, empuje) {
   T.golpe?.(m, dir, empuje, dano);
   if (m.vida > 0) return;
   m.muerto = true;
+  mobBorrar(m); // primero deja su sitio libre: al morir puede crear otros (el slime se parte)
   T.morir?.(m);
-  mobBorrar(m);
 }
 // a lo largo de un segmento (rayos): cada mob, una vez como mucho
 let mobLineas = 0;
