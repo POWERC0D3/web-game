@@ -10,6 +10,7 @@ function biomeAt(x, z) {
   return 'Prado';
 }
 function groundAt(x, z, y) {
+  if (enPrueba(x, z)) return sueloPrueba(x, z, y);
   let top = null;
   for (const c of COLL) {
     if (c.top > 8 || y < c.top - 0.35) continue;
@@ -35,6 +36,7 @@ function groundAt(x, z, y) {
   return null;
 }
 function collide(nx, nz) {
+  if (enPrueba(nx, nz)) return chocarPrueba(nx, nz);
   const r = 0.14;
   for (const c of COLL) {
     if (hero.y >= c.top - 0.04) continue; // por encima del objeto: no choca (y puedes estar de pie encima)

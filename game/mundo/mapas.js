@@ -1,0 +1,493 @@
+/* ---- mapas: la isla y los que se generan al ir (de momento, el mapa de prueba) ----
+   Al construir el mundo se reserva un espacio de splats vacío (MAPA_POOL, al final de construir/20-reservas-de-tecnicas.part.js).
+   Un mapa se escribe ahí la primera vez que vas y se puede quitar (alpha 0) para dejar sitio. Cada mapa está partido en
+   trozos de 8×8 (TROZO): hoy se cargan todos a la vez; es la base para cargar y descargar por trozos al moverse.
+   Añadir un mapa: una entrada en MAPAS con nombre, dentro(x, z), aparicion, sitios y, si se genera, generar/quitar. */
+const MAPA_POOL = { n: 60000, i0: 0, usados: 0 };
+const TROZO = 8;
+// el mapa de prueba: lejos de la isla, para que no se dibujen a la vez
+const PRUEBA = { x: 0, z: 2000, medio: 20, y: GY, hecho: false, trozos: [], coll: [], ms: 0 };
+const MAPAS = {
+  isla: {
+    nombre: 'La isla',
+    dentro: (x, z) => Math.abs(z) < 500 && Math.abs(x) < 500,
+    aparicion: () => [SPAWN[0], GY, SPAWN[1]],
+    sitios: () => TPS
+  },
+  prueba: {
+    nombre: 'Mapa de prueba',
+    dentro: (x, z) => Math.abs(x - PRUEBA.x) < PRUEBA.medio + 6 && Math.abs(z - PRUEBA.z) < PRUEBA.medio + 6,
+    aparicion: () => [PRUEBA.x, PRUEBA.y, PRUEBA.z + 1],
+    sitios: () => ({
+      centro: [PRUEBA.x, PRUEBA.y, PRUEBA.z + 1],
+      fisicas: [PRUEBA.x + 6, PRUEBA.y, PRUEBA.z - 3],
+      tamanos: [PRUEBA.x - 6, PRUEBA.y, PRUEBA.z - 3],
+      luces: [PRUEBA.x - 6, PRUEBA.y, PRUEBA.z + 3],
+      objetos: [PRUEBA.x + 6, PRUEBA.y, PRUEBA.z + 3],
+      torre: [PRUEBA.x + 15.75, PRUEBA.y + 6, PRUEBA.z - 16.75]
+    }),
+    generar: () => generarPrueba(),
+    quitar: () => quitarPrueba(),
+    cargado: () => PRUEBA.hecho
+  }
+};
+const mapaEn = (x, z) => (MAPAS.prueba.dentro(x, z) ? 'prueba' : 'isla');
+// ir a un mapa: lo genera si hace falta y te deja en su punto de aparición
+function irAMapa(nombre) {
+  const m = MAPAS[nombre];
+  if (m.generar && !m.cargado()) m.generar();
+  const [x, y, z] = m.aparicion();
+  irA(x, y, z);
+}
+
+/* ---------------- escribir splats en el espacio reservado ---------------- */
+const SOL_MAPA = norm([-0.25, 0.75, -0.6]);
+// qué color de la rampa le toca a una cara según le dé el sol (como B.shade al construir, pero sin azar)
+const tonoMapa = (rampa, n) => {
+  const l = Math.max(0, Math.min(0.999, 0.35 + 0.65 * (n[0] * SOL_MAPA[0] + n[1] * SOL_MAPA[1] + n[2] * SOL_MAPA[2])));
+  return PACK[rampa[Math.floor(l * rampa.length)]];
+};
+let mpFlags = 0;
+function mpSplat(x, y, z, sx, sy, sz, color, a = 2.2) {
+  if (MAPA_POOL.usados >= MAPA_POOL.n) return false;
+  const D = G.D,
+    o = (MAPA_POOL.i0 + MAPA_POOL.usados++) * 16;
+  D[o] = x;
+  D[o + 1] = y;
+  D[o + 2] = z;
+  D[o + 3] = a;
+  D[o + 4] = sx * sx;
+  D[o + 5] = D[o + 6] = D[o + 9] = 0;
+  D[o + 7] = color;
+  D[o + 8] = sy * sy;
+  D[o + 10] = sz * sz;
+  D[o + 11] = mpFlags;
+  D[o + 12] = D[o + 13] = D[o + 14] = D[o + 15] = 0;
+  return true;
+}
+// una cara plana rellena de splats planos: centro c, ejes u y v (vectores con su largo), normal n
+function mpCara(c, u, v, n, rampa, paso = 0.16) {
+  const lu = Math.hypot(...u),
+    lv = Math.hypot(...v),
+    nu = Math.max(1, Math.round(lu / paso)),
+    nv = Math.max(1, Math.round(lv / paso)),
+    col = tonoMapa(rampa, n),
+    su = (lu / nu) * 0.62,
+    sv = (lv / nv) * 0.62;
+  // el tamaño va por ejes del mundo (las cajas están alineadas), con un grosor mínimo en la normal
+  const tam = d => {
+    const eu = Math.abs(u[d]) / lu,
+      ev = Math.abs(v[d]) / lv;
+    return Math.max(0.012, eu * su + ev * sv);
+  };
+  const sx = tam(0),
+    sy = tam(1),
+    sz = tam(2);
+  for (let i = 0; i < nu; i++)
+    for (let j = 0; j < nv; j++) {
+      const a = (i + 0.5) / nu - 0.5,
+        b = (j + 0.5) / nv - 0.5;
+      mpSplat(c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b, c[2] + u[2] * a + v[2] * b, sx, sy, sz, col);
+    }
+}
+// una caja: caras de arriba y de los lados (la de abajo no se ve); choca y se puede pisar
+function mpCaja(x0, x1, y0, y1, z0, z1, rampa, { paso, solida = true } = {}) {
+  const cx = (x0 + x1) / 2,
+    cy = (y0 + y1) / 2,
+    cz = (z0 + z1) / 2,
+    dx = x1 - x0,
+    dy = y1 - y0,
+    dz = z1 - z0;
+  mpCara([cx, y1, cz], [dx, 0, 0], [0, 0, dz], [0, 1, 0], rampa, paso);
+  mpCara([x0, cy, cz], [0, dy, 0], [0, 0, dz], [-1, 0, 0], rampa, paso);
+  mpCara([x1, cy, cz], [0, dy, 0], [0, 0, dz], [1, 0, 0], rampa, paso);
+  mpCara([cx, cy, z0], [dx, 0, 0], [0, dy, 0], [0, 0, -1], rampa, paso);
+  mpCara([cx, cy, z1], [dx, 0, 0], [0, dy, 0], [0, 0, 1], rampa, paso);
+  if (solida) PRUEBA.coll.push({ box: [x0, x1, z0, z1], y0, top: y1 });
+}
+// una rampa que sube a lo largo de x (de h0 a h1), con sus dos costados
+function mpRampa(x0, x1, z0, z1, h0, h1, rampa) {
+  const L = x1 - x0,
+    H = h1 - h0,
+    ln = Math.hypot(L, H),
+    n = [-H / ln, L / ln, 0],
+    y = PRUEBA.y,
+    paso = 0.16,
+    ni = Math.max(1, Math.round(ln / paso)),
+    nj = Math.max(1, Math.round((z1 - z0) / paso)),
+    col = tonoMapa(rampa, n);
+  // la superficie inclinada: splats girados con la pendiente (covarianza con término xy)
+  const su = (ln / ni) * 0.62,
+    sv = ((z1 - z0) / nj) * 0.62,
+    ca = L / ln,
+    sa = H / ln,
+    th = 0.012;
+  for (let i = 0; i < ni; i++)
+    for (let j = 0; j < nj; j++) {
+      const f = (i + 0.5) / ni;
+      if (!mpSplat(x0 + L * f, y + h0 + H * f, z0 + ((j + 0.5) / nj) * (z1 - z0), 1, 1, sv, col)) return;
+      const o = (MAPA_POOL.i0 + MAPA_POOL.usados - 1) * 16,
+        D = G.D;
+      // eje a lo largo de la pendiente (ca, sa) con su y grosor th en la normal (-sa, ca)
+      D[o + 4] = su * su * ca * ca + th * th * sa * sa;
+      D[o + 5] = (su * su - th * th) * ca * sa;
+      D[o + 8] = su * su * sa * sa + th * th * ca * ca;
+    }
+  // costados: triángulos rellenos con columnas
+  for (const z of [z0, z1]) {
+    const cn = tonoMapa(rampa, [0, 0, z === z0 ? -1 : 1]),
+      nc = Math.max(1, Math.round(L / paso));
+    for (let i = 0; i < nc; i++) {
+      const f = (i + 0.5) / nc,
+        hh = h0 + H * f,
+        nr = Math.max(1, Math.round(hh / paso));
+      for (let k = 0; k < nr; k++)
+        mpSplat(x0 + L * f, y + ((k + 0.5) / nr) * hh, z, (L / nc) * 0.62, (hh / nr) * 0.62, 0.012, cn);
+    }
+  }
+  PRUEBA.coll.push({ box: [x0, x1, z0, z1], y0: 0, top: y + Math.max(h0, h1), rampa: [x0, x1, y + h0, y + h1] });
+}
+function mpEsfera(x, y, z, r, rampa, { em = false, paso = 0.07 } = {}) {
+  const n = Math.max(12, Math.round((4 * Math.PI * r * r) / (paso * paso))),
+    s = paso * 0.7;
+  if (em) mpFlags = 32;
+  for (let k = 0; k < n; k++) {
+    const yy = 1 - (2 * (k + 0.5)) / n,
+      rr = Math.sqrt(1 - yy * yy),
+      a = k * 2.399963,
+      nv = [rr * Math.cos(a), yy, rr * Math.sin(a)];
+    mpSplat(
+      x + nv[0] * r,
+      y + nv[1] * r,
+      z + nv[2] * r,
+      s,
+      s,
+      s,
+      em ? PACK[rampa[rampa.length - 1]] : tonoMapa(rampa, nv)
+    );
+  }
+  mpFlags = 0;
+}
+// una pieza que ya existe en la isla (pino, roca…), copiada tal cual a otro sitio
+function mpCopiar(cx, cz, r, ymin, x, z) {
+  const D = G.D;
+  let n = 0;
+  for (let i = 0; i < G.staticEnd; i++) {
+    const o = i * 16;
+    if (D[o + 3] <= 0 || D[o + 1] < ymin || Math.hypot(D[o] - cx, D[o + 2] - cz) > r) continue;
+    if (MAPA_POOL.usados >= MAPA_POOL.n) break;
+    const q = (MAPA_POOL.i0 + MAPA_POOL.usados++) * 16;
+    for (let k = 0; k < 16; k++) D[q + k] = G.base[o + k];
+    D[q] += x - cx;
+    D[q + 1] += PRUEBA.y - GY;
+    D[q + 2] += z - cz;
+    // sin movimiento propio (viento, mecerse): esos tipos dependen de dónde estaba
+    const k = D[q + 11];
+    D[q + 11] = k - (k % 16);
+    D[q + 12] = D[q + 13] = D[q + 14] = D[q + 15] = 0;
+    n++;
+  }
+  return n;
+}
+
+/* ---------------- el mapa de prueba ---------------- */
+const MP = {
+  suelo: [7, 7],
+  sueloB: [58, 58],
+  linea: [4, 4],
+  ejeX: [27, 27],
+  ejeZ: [24, 24],
+  piedra: [3, 4, 5, 6],
+  claro: [5, 6, 7],
+  blanco: [6, 7, 58],
+  madera: [20, 21, 59],
+  marca: [
+    [31, 31],
+    [34, 34]
+  ]
+};
+function generarPrueba() {
+  const t0 = performance.now(),
+    { x: X, z: Z, medio: M, y: Y } = PRUEBA;
+  PRUEBA.coll.length = 0;
+  PRUEBA.trozos.length = 0;
+  PRUEBA.i0 = MAPA_POOL.usados;
+  // el suelo, trozo a trozo (8×8): cuadros de 1 en dos tonos claros
+  for (let tz = -M; tz < M; tz += TROZO)
+    for (let tx = -M; tx < M; tx += TROZO) {
+      const a = MAPA_POOL.usados;
+      for (let cz = 0; cz < TROZO; cz++)
+        for (let cx = 0; cx < TROZO; cx++) {
+          const u = tx + cx,
+            v = tz + cz,
+            col = PACK[((u + v) & 1 ? MP.suelo : MP.sueloB)[0]];
+          for (let j = 0; j < 4; j++)
+            for (let i = 0; i < 4; i++)
+              mpSplat(X + u + (i + 0.5) / 4, Y - 0.012, Z + v + (j + 0.5) / 4, 0.16, 0.012, 0.16, col);
+        }
+      PRUEBA.trozos.push({ tx, tz, i0: a, i1: MAPA_POOL.usados });
+    }
+  // líneas de medida cada 5 y los ejes (x rojo, z azul)
+  for (let k = -M; k <= M; k += 5) {
+    const cx = k === 0 ? PACK[MP.ejeZ[0]] : PACK[MP.linea[0]],
+      cz = k === 0 ? PACK[MP.ejeX[0]] : PACK[MP.linea[0]],
+      w = k === 0 ? 0.035 : 0.022;
+    for (let s = -M; s < M; s += 0.25) {
+      mpSplat(X + k, Y + 0.002, Z + s + 0.125, w, 0.01, 0.16, cx);
+      mpSplat(X + s + 0.125, Y + 0.002, Z + k, 0.16, 0.01, w, cz);
+    }
+  }
+  // murete del borde, con una marca de color en cada trozo
+  for (let k = -M; k < M; k += TROZO) {
+    const r = MP.marca[((k + M) / TROZO) & 1];
+    for (const [x0, x1, z0, z1] of [
+      [X + k, X + k + TROZO, Z - M - 0.3, Z - M],
+      [X + k, X + k + TROZO, Z + M, Z + M + 0.3],
+      [X - M - 0.3, X - M, Z + k, Z + k + TROZO],
+      [X + M, X + M + 0.3, Z + k, Z + k + TROZO]
+    ]) {
+      mpCaja(x0, x1, Y, Y + 0.18, z0, z1, MP.piedra);
+      mpCaja(
+        (x0 + x1) / 2 - (x1 - x0 > 1 ? 0.3 : 0.16),
+        (x0 + x1) / 2 + (x1 - x0 > 1 ? 0.3 : 0.16),
+        Y + 0.18,
+        Y + 0.22,
+        (z0 + z1) / 2 - (z1 - z0 > 1 ? 0.3 : 0.16),
+        (z0 + z1) / 2 + (z1 - z0 > 1 ? 0.3 : 0.16),
+        r,
+        { paso: 0.1, solida: false }
+      );
+    }
+  }
+  // centro: un poste con un farolillo y cuatro flechas en el suelo hacia cada zona
+  mpCaja(X - 0.08, X + 0.08, Y, Y + 1.1, Z - 0.08, Z + 0.08, MP.madera, { paso: 0.08 });
+  mpEsfera(X, Y + 1.22, Z, 0.1, [59, 31, 60, 49], { em: true, paso: 0.04 });
+  for (const [dx, dz, c] of [
+    [1, -1, 33],
+    [-1, -1, 32],
+    [-1, 1, 30],
+    [1, 1, 34]
+  ]) {
+    const col = PACK[c];
+    for (let s = 0; s < 14; s++) {
+      const d = 1.2 + s * 0.12;
+      mpSplat(X + dx * d * 0.707, Y + 0.004, Z + dz * d * 0.707, 0.05, 0.01, 0.05, col);
+    }
+    for (let s = 1; s < 6; s++) {
+      const d = 2.9 - s * 0.1,
+        e = s * 0.1;
+      mpSplat(X + (dx * d - dz * e) * 0.707, Y + 0.004, Z + (dz * d + dx * e) * 0.707, 0.045, 0.01, 0.045, col);
+      mpSplat(X + (dx * d + dz * e) * 0.707, Y + 0.004, Z + (dz * d - dx * e) * 0.707, 0.045, 0.01, 0.045, col);
+    }
+  }
+  zonaFisicas(X, Y, Z);
+  zonaTamanos(X, Y, Z);
+  zonaLuces(X, Y, Z);
+  zonaObjetos(X, Y, Z);
+  PRUEBA.i1 = MAPA_POOL.usados;
+  for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
+  PRUEBA.hecho = true;
+  PRUEBA.ms = performance.now() - t0;
+  G.marks = null;
+}
+function quitarPrueba() {
+  const D = G.D;
+  for (let i = PRUEBA.i0; i < PRUEBA.i1; i++) D[(MAPA_POOL.i0 + i) * 16 + 3] = 0;
+  for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
+  MAPA_POOL.usados = PRUEBA.i0;
+  PRUEBA.coll.length = 0;
+  PRUEBA.trozos.length = 0;
+  PRUEBA.hecho = false;
+  G.marks = null;
+}
+// físicas: rampas, escaleras, plataformas a varias alturas, huecos, paredes para el wall jump y una torre
+function zonaFisicas(X, Y, Z) {
+  const H = 0.8;
+  [15, 30, 45, 60].forEach((g, k) => {
+    const L = H / Math.tan((g * Math.PI) / 180),
+      z0 = Z - 5 - k * 2;
+    mpRampa(X + 4, X + 4 + L, z0 - 0.6, z0 + 0.6, 0, H, MP.claro);
+    mpCaja(X + 4 + L, X + 5 + L, Y, Y + H, z0 - 0.6, z0 + 0.6, MP.piedra);
+  });
+  [0.1, 0.2, 0.3].forEach((e, k) => {
+    const z0 = Z - 5 - k * 2;
+    for (let s = 0; s < 5; s++)
+      mpCaja(X + 10 + s * 0.4, X + 10.4 + s * 0.4, Y, Y + e * (s + 1), z0 - 0.6, z0 + 0.6, MP.piedra);
+  });
+  [0.25, 0.5, 0.75, 1].forEach((h, k) => mpCaja(X + 15, X + 16, Y, Y + h, Z - 5.5 - k * 2, Z - 4.5 - k * 2, MP.claro));
+  // huecos de 1, 2, 3 y 4 entre plataformas de 0,5
+  let u = 4;
+  for (const g of [0, 1, 2, 3, 4]) {
+    u += g;
+    mpCaja(X + u, X + u + 1, Y, Y + 0.5, Z - 14.5, Z - 13.5, MP.claro);
+    u += 1;
+  }
+  // dos paredes altas enfrentadas (wall jump)
+  mpCaja(X + 4, X + 10, Y, Y + 3, Z - 16.9, Z - 16.6, MP.blanco);
+  mpCaja(X + 4, X + 10, Y, Y + 3, Z - 18.3, Z - 18, MP.blanco);
+  // torre de 6 con escalones en espiral alrededor
+  mpCaja(X + 15, X + 16.5, Y, Y + 6, Z - 17.5, Z - 16, MP.piedra);
+  for (let s = 0; s < 17; s++) {
+    const a = s * 0.55,
+      cx = X + 15.75 + Math.cos(a) * 1.25,
+      cz = Z - 16.75 + Math.sin(a) * 1.25;
+    mpCaja(cx - 0.28, cx + 0.28, Y + (s + 1) * 0.35 - 0.1, Y + (s + 1) * 0.35, cz - 0.28, cz + 0.28, MP.madera, {
+      paso: 0.1
+    });
+  }
+}
+// tamaños: cubos de referencia, postes con marcas cada 0,5 y ocho huecos para poner personajes en fila
+function zonaTamanos(X, Y, Z) {
+  let u = -4;
+  [
+    [0.25, [31, 32]],
+    [0.5, [12, 13, 33]],
+    [1, [42, 56, 34]],
+    [2, [35, 61, 36, 62]]
+  ].forEach(([s, r]) => {
+    mpCaja(X + u - s, X + u, Y, Y + s, Z - 5 - s / 2, Z - 5 + s / 2, r);
+    u -= s + 1;
+  });
+  [1, 2, 3].forEach((h, k) => {
+    const x = X - 4 - k * 2.5,
+      z = Z - 9;
+    for (let m = 0; m < h / 0.5; m++)
+      mpCaja(x - 0.08, x + 0.08, Y + m * 0.5, Y + (m + 1) * 0.5, z - 0.08, z + 0.08, m & 1 ? MP.piedra : MP.blanco, {
+        paso: 0.08,
+        solida: m === h / 0.5 - 1
+      });
+  });
+  for (let k = 0; k < 8; k++) {
+    const x = X - 4 - k * 1.4,
+      z = Z - 13,
+      col = PACK[MP.marca[k & 1][0]];
+    for (let s = 0; s < 8; s++) {
+      const e = -0.3 + s * 0.085;
+      mpSplat(x + e, Y + 0.004, z - 0.3, 0.05, 0.01, 0.02, col);
+      mpSplat(x + e, Y + 0.004, z + 0.3, 0.05, 0.01, 0.02, col);
+      mpSplat(x - 0.3, Y + 0.004, z + e, 0.02, 0.01, 0.05, col);
+      mpSplat(x + 0.3, Y + 0.004, z + e, 0.02, 0.01, 0.05, col);
+    }
+  }
+}
+// luces: un pabellón con techo (sombra), tres bombillas de color, esferas de varios materiales y una pared blanca
+function zonaLuces(X, Y, Z) {
+  for (const [px, pz] of [
+    [-15, 4],
+    [-10.2, 4],
+    [-15, 8.8],
+    [-10.2, 8.8]
+  ])
+    mpCaja(X + px, X + px + 0.2, Y, Y + 1.6, Z + pz, Z + pz + 0.2, MP.piedra, { paso: 0.1 });
+  mpCaja(X - 15.3, X - 9.7, Y + 1.6, Y + 1.75, Z + 3.7, Z + 9.3, MP.madera);
+  [
+    [30, [26, 27, 30]],
+    [33, [11, 13, 33]],
+    [34, [42, 56, 34]]
+  ].forEach(([c, r], k) => {
+    const x = X - 5 - k * 1.5,
+      z = Z + 12;
+    mpCaja(x - 0.05, x + 0.05, Y, Y + 0.6, z - 0.05, z + 0.05, MP.piedra, { paso: 0.06 });
+    mpEsfera(x, Y + 0.72, z, 0.12, r, { em: true, paso: 0.04 });
+  });
+  mpEsfera(X - 5, Y + 0.4, Z + 15, 0.4, MP.piedra);
+  mpEsfera(X - 7, Y + 0.4, Z + 15, 0.4, [3, 56, 57, 39]);
+  mpEsfera(X - 9, Y + 0.4, Z + 15, 0.4, [59, 31, 60, 49], { em: true });
+  for (const [x, r] of [
+    [-5, 0.4],
+    [-7, 0.4],
+    [-9, 0.4]
+  ])
+    PRUEBA.coll.push({ c: [X + x, Z + 15, r], y0: 0, top: Y + r * 2 });
+  mpCaja(X - 16, X - 4, Y, Y + 2, Z + 18, Z + 18.25, MP.blanco);
+}
+// objetos: muestras copiadas de la isla (pino, roca), una caja, un farol y un sitio libre para lanzar hechizos
+function zonaObjetos(X, Y, Z) {
+  const [tx, tz, sc] = TREES[0];
+  mpCopiar(tx, tz, 0.95 * sc, GY - 0.05, X + 5, Z + 5);
+  PRUEBA.coll.push({ c: [X + 5, Z + 5, 0.12 * sc], y0: 0, top: Y + 1.5 });
+  if (G_ROCKS.length) {
+    const [rx, rz, rr] = G_ROCKS[0];
+    mpCopiar(rx, rz, rr * 1.4, GY - 0.2, X + 8, Z + 5);
+    PRUEBA.coll.push({ c: [X + 8, Z + 5, rr], y0: 0, top: Y + rr * 1.15 });
+  }
+  mpCaja(X + 10.7, X + 11.3, Y, Y + 0.6, Z + 4.7, Z + 5.3, MP.madera);
+  mpCaja(X + 13.95, X + 14.05, Y, Y + 0.9, Z + 4.95, Z + 5.05, MP.madera, { paso: 0.06 });
+  mpEsfera(X + 14, Y + 0.98, Z + 5, 0.08, [59, 31, 60, 49], { em: true, paso: 0.03 });
+  // diana en el suelo para los hechizos
+  for (const [r, c] of [
+    [2.5, 27],
+    [1.6, 38],
+    [0.7, 27]
+  ]) {
+    const n = Math.round((TAU * r) / 0.1);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * TAU;
+      mpSplat(X + 11 + Math.cos(a) * r, Y + 0.004, Z + 13 + Math.sin(a) * r, 0.05, 0.01, 0.05, PACK[c]);
+    }
+  }
+}
+
+// los nombres de las zonas del mapa de prueba (para el mapa y /pos)
+function marcasPrueba() {
+  if (!PRUEBA.hecho) return [];
+  const S = MAPAS.prueba.sitios(),
+    D = {
+      centro: 'aparición',
+      fisicas: 'rampas, escaleras, saltos, wall jump',
+      tamanos: 'cubos, postes y huecos para personajes',
+      luces: 'pabellón, bombillas, esferas, pared blanca',
+      objetos: 'pino, roca, caja, farol y diana',
+      torre: '6 de alto, para el parapente'
+    };
+  return Object.entries(S).map(([k, p]) => ({ n: 'Prueba · ' + k, d: D[k], p: [p[0], p[1] + 0.3, p[2]] }));
+}
+
+/* ---------------- suelo y choques del mapa de prueba (formas simples, sin mirar los splats) ---------------- */
+const enPrueba = (x, z) =>
+  PRUEBA.hecho && Math.abs(x - PRUEBA.x) < PRUEBA.medio && Math.abs(z - PRUEBA.z) < PRUEBA.medio;
+const PASO_SUBIR = 0.15; // lo que se sube andando sin saltar
+function alturaForma(c, x, z) {
+  if (c.c) return Math.hypot(x - c.c[0], z - c.c[1]) < c.c[2] ? c.top : null;
+  const [x0, x1, z0, z1] = c.box;
+  if (x < x0 || x > x1 || z < z0 || z > z1) return null;
+  if (c.rampa) {
+    const [a, b, h0, h1] = c.rampa;
+    return h0 + ((x - a) / (b - a)) * (h1 - h0);
+  }
+  return c.top;
+}
+function sueloPrueba(x, z, y) {
+  let top = PRUEBA.y;
+  for (const c of PRUEBA.coll) {
+    const h = alturaForma(c, x, z);
+    if (h !== null && h > top && y > h - 0.35) top = h;
+  }
+  return top;
+}
+function chocarPrueba(nx, nz) {
+  const r = 0.14;
+  for (const c of PRUEBA.coll) {
+    if (c.rampa) continue;
+    if (hero.y >= c.top - PASO_SUBIR || hero.y + 0.45 < (c.y0 ?? 0)) continue;
+    if (c.c) {
+      const dx = nx - c.c[0],
+        dz = nz - c.c[1],
+        d = Math.hypot(dx, dz),
+        m = c.c[2] + r;
+      if (d < m && d > 1e-4) {
+        nx = c.c[0] + (dx / d) * m;
+        nz = c.c[1] + (dz / d) * m;
+      }
+      continue;
+    }
+    const [x0, x1, z0, z1] = c.box;
+    if (nx > x0 - r && nx < x1 + r && nz > z0 - r && nz < z1 + r) {
+      const px = Math.min(nx - (x0 - r), x1 + r - nx),
+        pz = Math.min(nz - (z0 - r), z1 + r - nz);
+      if (px < pz) nx = nx - (x0 - r) < x1 + r - nx ? x0 - r : x1 + r;
+      else nz = nz - (z0 - r) < z1 + r - nz ? z0 - r : z1 + r;
+    }
+  }
+  return [nx, nz];
+}

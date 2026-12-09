@@ -214,7 +214,8 @@ function landmarks() {
       { n: 'Estanque', d: 'hondo, se puede nadar', p: [POND[0], GY, POND[1]] },
       { n: 'Río', d: 'acaba en cascada', p: [RIV[(RIV.length / 2) | 0][0], GY, RIV[(RIV.length / 2) | 0][1]] },
       ...ISLETS.map(([x, z, r, y, th]) => ({ n: ISLE_NAME[th], d: ISLE_DESC[th], p: [x, y + 0.6, z] })),
-      ...GEYSERS.map(([x, z, y]) => ({ n: 'Hoguera', d: 'con el planeador abierto, te sube', p: [x, y + 0.3, z] }))
+      ...GEYSERS.map(([x, z, y]) => ({ n: 'Hoguera', d: 'con el planeador abierto, te sube', p: [x, y + 0.3, z] })),
+      ...marcasPrueba()
     ];
   }
   return [{ n: 'Tú · ' + CH.name, d: CH.title.toLowerCase(), p: [hero.x, hero.y + 0.6, hero.z] }, ...G.marks];

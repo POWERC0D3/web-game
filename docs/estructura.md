@@ -65,7 +65,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Teclado, ratón, mapa | `game/entrada/teclado-y-raton.js` |
 | Grimorio y zonas de interacción (F) | `game/ui/grimorio.js` (iconos: `ui/iconos-voxel.js`) |
 | Chat (Enter), bocadillo y voz al hablar | `game/ui/chat.js` (voces: `VOCES` en `audio/sonido.js`; estilo: `styles/chat.css`) |
-| Comandos del chat (`/help`, `/admin`, `/tp`…) | `game/ui/comandos.js` |
+| Comandos del chat (`/help`, `/admin`, `/tp`, `/mapa`…) | `game/ui/comandos.js` |
+| Mapas (`MAPAS`: la isla y el mapa de prueba), el espacio reservado de splats (`MAPA_POOL`), cómo se escribe en él (`mpCaja`, `mpRampa`, `mpEsfera`, `mpCopiar`) y el suelo y los choques del mapa de prueba | `game/mundo/mapas.js` (la reserva se hace al final de `construir/20-reservas-de-tecnicas.part.js`, antes de `B.finish`) |
 | Menús de ajustes, admin y música | `game/ui/menus.js`, `game/ui/ajustes-graficos.js` |
 | Arranque, estado global, bucle principal | `game/nucleo/` |
 
@@ -73,6 +74,22 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 
 El perfil y la prueba automática están en `game/ui/rendimiento.js`. Para medir una parte nueva del fotograma, pon
 `perfMark('nombre')` justo después de ella. Lo medido y lo propuesto está en `docs/rendimiento.md`.
+
+## Mapas que se generan al ir
+
+La isla se construye entera al arrancar en un único bloque de splats. Los demás mapas no: al construir se reservan
+`MAPA_POOL.n` splats vacíos (alpha 0) y un mapa se escribe ahí la primera vez que vas (`/tp mapa prueba`, ~40 ms).
+Cosas a saber:
+- La reserva tiene que hacerse **antes de `B.finish`** y con alpha normal (los splats con alpha casi 0 se descartan
+  al construir); se ponen a 0 en `setup()`.
+- Cada splat son 16 números en `G.D`: posición (0–2), alpha (3), covarianza (4–6, 8–10), color empaquetado (7, de
+  `PACK`), tipo y banderas (11). Tras escribir, marcar sus filas en `G.stage.rows` (512 splats por fila).
+- El color se elige al escribir (`tonoMapa`: rampa de la paleta según la cara mire al sol), porque el sombreado del
+  constructor ya no está. La luz del personaje sí los ilumina.
+- El suelo y los choques no miran los splats: son formas simples (`PRUEBA.coll`: cajas, rampas y cilindros) que
+  `groundAt` y `collide` usan cuando estás dentro del mapa.
+- El mapa está partido en trozos de 8×8 (`TROZO`, `PRUEBA.trozos` con su tramo de splats): es la base para cargar y
+  descargar por trozos al moverse, que aún no se hace.
 
 ## Recetas
 
@@ -83,6 +100,11 @@ El perfil y la prueba automática están en `game/ui/rendimiento.js`. Para medir
 4. `game/mundo/construir/10-base-de-las-islas.part.js`: su borde en `THEME_EDGE` (lo que cuelga por los lados).
 5. Si lleva animales: `game/mundo/construir/08-fauna-modelos.part.js` (dónde y cuáles).
 La hoguera, el teletransporte de admin y el nombre en el mapa salen solos de `ISLETS`.
+
+**Añadir un mapa**: una entrada en `MAPAS` (`game/mundo/mapas.js`) con `nombre`, `dentro(x, z)`, `aparicion()`,
+`sitios()` y, si se genera al ir, `generar`, `quitar` y `cargado`. Ponlo lejos de los demás (el de prueba está en
+z 2000). `/tp mapa <nombre>`, sus sitios en `/tp` y la caída al vacío (vuelve a su aparición) salen solos; su suelo y
+sus choques, no: añade su comprobación al principio de `groundAt` y `collide`, como `enPrueba`.
 
 **Añadir una habilidad**: su ficha en `game/combate/catalogo-habilidades.js` (`ABIL`), su icono en
 `game/ui/iconos-voxel.js` (`VOX`), lo que pasa al lanzarla en `game/combate/lanzar-habilidades.js` y, si dura en el

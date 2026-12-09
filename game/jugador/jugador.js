@@ -110,6 +110,12 @@ function updateAttacks(t, dt) {
 }
 function respawn() {
   vbCancelar(true);
+  // en otro mapa, a su punto de aparición
+  if (mapaEn(hero.x, hero.z) !== 'isla') {
+    irAMapa(mapaEn(hero.x, hero.z));
+    Snd.chime();
+    return;
+  }
   Object.assign(hero, { x: SPAWN[0], y: GY + 1.2, z: SPAWN[1], vx: 0, vz: 0, vy: 0, ground: false, gliding: false });
   cam.tx = hero.x;
   cam.tz = hero.z;

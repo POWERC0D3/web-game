@@ -142,12 +142,36 @@ cmd(['bench'], '/bench', 'prueba de rendimiento automática (~1 min, no toques n
   return 'Midiendo… al acabar, el resultado está en /admin panel.';
 });
 cmd(['fps'], '/fps', 'fotogramas por segundo y splats en pantalla', () => statsEl.textContent || '…');
+// /tp: siempre igual para todo. A un sitio del mapa en el que estás, a unas coordenadas, a otro mapa o a un jugador
+const JUGADORES = { yo: () => [hero.x, hero.y, hero.z] }; // (con multijugador, aquí irían los demás)
+const sitiosDe = m => MAPAS[m].sitios();
 cmd(
   ['tp', 'ir'],
-  '/tp <sitio|x z|spawn>',
-  'teletransporte',
+  '/tp <sitio | x z | mapa <nombre> | jugador>',
+  'teletransporte: a un sitio, a unas coordenadas, a otro mapa o a un jugador',
   args => {
-    if (!args.length) return 'Sitios: ' + Object.keys(TPS).join(', ') + '. O /tp x z.';
+    const aqui = mapaEn(hero.x, hero.z);
+    if (!args.length)
+      return (
+        `Sitios aquí (${MAPAS[aqui].nombre}): ${Object.keys(sitiosDe(aqui)).join(', ')}.
+` +
+        `Mapas: ${Object.keys(MAPAS).join(', ')} (/tp mapa <nombre>). Jugadores: ${Object.keys(JUGADORES).join(', ')}. O /tp x z.`
+      );
+    if (sinTilde(args[0]) === 'mapa') {
+      if (!args[1])
+        return (
+          'Mapas: ' +
+          Object.keys(MAPAS)
+            .map(k => `${k} (${MAPAS[k].nombre})`)
+            .join(', ') +
+          '.'
+        );
+      const k = buscar(Object.keys(MAPAS), args[1]);
+      if (!k) throw new Error(`No hay ningún mapa «${args[1]}». Mapas: ${Object.keys(MAPAS).join(', ')}.`);
+      const nuevo = MAPAS[k].generar && !MAPAS[k].cargado();
+      irAMapa(k);
+      return `Ahora en ${MAPAS[k].nombre}` + (nuevo ? ` (generado en ${PRUEBA.ms.toFixed(0)} ms).` : '.');
+    }
     if (args.length >= 2 && !isNaN(+args[0]) && !isNaN(+args[1])) {
       const x = +args[0],
         z = +args[1],
@@ -155,18 +179,52 @@ cmd(
       irA(x, y ?? GY + 2, z);
       return `Ahora en ${x.toFixed(1)}, ${z.toFixed(1)}` + (y === null ? ' (no hay suelo: cayendo…).' : '.');
     }
-    const q = args.join(' '),
-      k = sinTilde(q) === 'spawn' ? 'inicio' : buscar(Object.keys(TPS), q);
-    if (!k) throw new Error(`No conozco «${q}». Sitios: ${Object.keys(TPS).join(', ')}.`);
-    const [x, y, z] = TPS[k];
-    irA(x + 0.3, y, z + 0.3);
-    return 'Ahora en ' + k + '.';
+    const q = args.join(' ');
+    const j = buscar(Object.keys(JUGADORES), q);
+    if (j) {
+      if (j === 'yo') return 'Ya estás aquí.';
+      const [x, y, z] = JUGADORES[j]();
+      irA(x + 0.4, y, z + 0.4);
+      return 'Junto a ' + j + '.';
+    }
+    // un sitio: primero los del mapa en el que estás, luego los de los demás
+    if (sinTilde(q) === 'spawn') return (irAMapa(aqui), 'Ahora en la aparición de ' + MAPAS[aqui].nombre + '.');
+    for (const m of [aqui, ...Object.keys(MAPAS).filter(k => k !== aqui)]) {
+      const k = buscar(Object.keys(sitiosDe(m)), q);
+      if (!k) continue;
+      if (MAPAS[m].generar && !MAPAS[m].cargado()) MAPAS[m].generar();
+      const [x, y, z] = sitiosDe(m)[k];
+      irA(x + 0.3, y, z + 0.3);
+      return 'Ahora en ' + k + (m !== aqui ? ` (${MAPAS[m].nombre})` : '') + '.';
+    }
+    throw new Error(`No conozco «${q}». Sitios aquí: ${Object.keys(sitiosDe(aqui)).join(', ')}.`);
   },
-  () => ['spawn', ...Object.keys(TPS)]
+  prev =>
+    sinTilde(prev[0] || '') === 'mapa'
+      ? Object.keys(MAPAS)
+      : ['mapa', 'spawn', ...Object.keys(sitiosDe(mapaEn(hero.x, hero.z))), ...Object.keys(JUGADORES)]
 );
+cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado; «quitar» vacía el de prueba', ([a]) => {
+  if (a && sinTilde(a) === 'quitar') {
+    if (mapaEn(hero.x, hero.z) === 'prueba') irAMapa('isla');
+    if (PRUEBA.hecho) quitarPrueba();
+    return 'Mapa de prueba quitado: su espacio queda libre.';
+  }
+  const aqui = mapaEn(hero.x, hero.z);
+  return (
+    `Estás en ${MAPAS[aqui].nombre}.
+` +
+    `Espacio de mapas: ${MAPA_POOL.usados} de ${MAPA_POOL.n} splats usados.
+` +
+    (PRUEBA.hecho
+      ? `Mapa de prueba: ${PRUEBA.i1 - PRUEBA.i0} splats, ${PRUEBA.trozos.length} trozos de ${TROZO}×${TROZO}, generado en ${PRUEBA.ms.toFixed(0)} ms.`
+      : 'Mapa de prueba: sin cargar (/tp mapa prueba).')
+  );
+});
 cmd(['pos', 'donde'], '/pos', 'tus coordenadas', () => {
   const near = landmarks()
     .slice(1)
+    .filter(L => mapaEn(L.p[0], L.p[2]) === mapaEn(hero.x, hero.z))
     .map(L => [L, Math.hypot(L.p[0] - hero.x, L.p[2] - hero.z)])
     .sort((a, b) => a[1] - b[1])[0];
   return (
