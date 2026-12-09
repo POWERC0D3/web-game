@@ -70,6 +70,7 @@ uniform bool u_geometryDepth;
 uniform vec2 u_viewport;
 uniform float u_focal, u_time, u_scale, u_snap, u_dilate, u_near, u_ortho, u_idx;
 uniform vec4 u_islaHL, u_islaHLc, u_islaHS, u_islaHG;   // isla: luz con dirección en el personaje, sombra de contacto y hierba apartada
+uniform vec4 u_capas[32];   // isla: capas de las entidades, 2 por capa: (tinte rgb, cuánto) y (brillo, opacidad, pulso, -)
 uniform float u_islaPaso;   // isla: viento a pasos (fotogramas por segundo del vaivén de hierba y follaje; 0 = continuo)
 float islaPaso(float t) { return u_islaPaso > 0.0 ? floor(t * u_islaPaso) / u_islaPaso : t; }
 uniform bool u_motionCadence, u_motionWind;
@@ -302,6 +303,10 @@ void main(){
   ` : ''}
   vec3 color0 = color; mat3 FM = mat3(1.0); v_fk = -1.0; v_lit = 0.0; v_islaHero = 0.0; v_fm = vec4(0.0); v_ft = vec4(0.0);
   int kraw = int(t2.w), flags = kraw / 16, kind = kraw - flags * 16;
+  int capa = (kraw >> 16) & 15;   // isla: la capa de la entidad (0 = sin cambios); oculta del todo si su opacidad es 0
+  if (capa > 0 && u_capas[capa * 2 + 1].y <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (capa > 0) { vec4 c0 = u_capas[capa * 2], c1 = u_capas[capa * 2 + 1];   // isla: tinte, brillo, opacidad y pulso de la capa (aquí, al principio: la luz se aplica después)
+    color = mix(color, c0.rgb, c0.a) * c1.x + c1.z * (0.5 + 0.5 * sin(u_time * 6.0)) * vec3(1.0, 0.85, 0.45); color0 = color; if (c1.y < 1.0) alpha = min(alpha, 1.0) * c1.y; }   // (un alpha de más de 1 es «opaco»: se limita antes de aclararlo)
   ${sampleCoverage ? 'if (!sampleCoverageVisible(kraw, u_sampleWithdrawal)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }' : ''}
   float ph = t3.x, sp = t3.y, rg = t3.z, ex = t3.w, sc = u_scale;
   bool snap = false, stat = a_index < u_dyn.x || a_index >= u_dyn.y, pv = (flags & 8) != 0, green = (flags & 2) == 0 && color.g - max(color.r, color.b) > 0.06, veg = green || (flags & 6) == 0 && color.b - color.g > 0.15 && color.r - color.g > 0.08, fire = false;   // what grows: green things, and the purple grass

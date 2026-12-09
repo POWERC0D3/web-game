@@ -380,10 +380,10 @@ cmd(
   () => ['construir']
 );
 // /ent: crear, borrar y ver entidades (game/mundo/entidades.js)
-const ENT_SUB = ['lista', 'crear', 'borrar', 'cerca', 'girar', 'escala', 'copiar', 'pegar', 'reiniciar'];
+const ENT_SUB = ['lista', 'crear', 'borrar', 'cerca', 'girar', 'escala', 'capa', 'copiar', 'pegar', 'reiniciar'];
 cmd(
   ['ent', 'entidad', 'entidades'],
-  '/ent [lista | crear <proto> [escala] [giro°] | borrar [id] | cerca | girar <grados> | escala <x> | copiar | pegar | reiniciar]',
+  '/ent [lista | crear <proto> [escala] [giro°] | borrar [id] | cerca | girar <grados> | escala <x> | capa <n> | copiar | pegar | reiniciar]',
   'entidades: copias de los prototipos colocadas en el mundo (sin id, la más cercana)',
   ([a = 'lista', b, c, d]) => {
     const sub = buscar(ENT_SUB, a);
@@ -463,7 +463,12 @@ cmd(
     }
     const e = cerca();
     if (sub === 'girar') entCambiar(e.id, { giro: e.giro + (num(b || 45) * Math.PI) / 180 });
-    else entCambiar(e.id, { escala: Math.max(0.1, Math.min(5, num(b || 1))) });
+    else if (sub === 'capa') {
+      const n = Math.round(num(b ?? 0));
+      if (!(n >= 0 && n <= 15)) throw new Error('Las capas van de 0 a 15 (mira /aspecto).');
+      entCambiar(e.id, { capa: n });
+      return `${e.id} en la capa ${n} (${CAPAS[n].nombre}).`;
+    } else entCambiar(e.id, { escala: Math.max(0.1, Math.min(5, num(b || 1))) });
     return info(e);
   },
   prev =>
@@ -474,6 +479,52 @@ cmd(
         : sinTilde(prev[0]) === 'borrar'
           ? [...ENTS.keys()]
           : []
+);
+// /aspecto: los ajustes de aspecto de cada capa (game/visual/capas.js)
+cmd(
+  ['aspecto', 'apariencia'],
+  '/aspecto [n] [tinte #rrggbb [cuánto]] [brillo x] [opacidad x] [pulso x] [nombre …] [reset]',
+  'las capas de las entidades: sin nada, la lista; con un número, cambia sus ajustes',
+  args => {
+    const f = c =>
+      `${c.nombre}` +
+      (c.cuanto
+        ? ` · tinte #${c.tinte
+            .map(v =>
+              Math.round(v * 255)
+                .toString(16)
+                .padStart(2, '0')
+            )
+            .join('')} ${c.cuanto}`
+        : '') +
+      (c.brillo !== 1 ? ` · brillo ${c.brillo}` : '') +
+      (c.opacidad !== 1 ? ` · opacidad ${c.opacidad}` : '') +
+      (c.pulso ? ` · pulso ${c.pulso}` : '');
+    if (!args.length) return CAPAS.map((c, n) => `${n}: ${f(c)}`).join('\n');
+    const n = +args[0],
+      cambio = {};
+    for (let k = 1; k < args.length; k++) {
+      const a = sinTilde(args[k]),
+        v = +String(args[k + 1]).replace(',', '.');
+      if (a === 'reset') Object.assign(cambio, { ...CAPA_NORMAL, nombre: CAPAS[n]?.nombre });
+      else if (a === 'tinte') {
+        const h = /^#?([0-9a-f]{6})$/i.exec(args[++k] || '');
+        if (!h) throw new Error('El tinte va como #rrggbb.');
+        const x = parseInt(h[1], 16);
+        cambio.tinte = [(x >> 16) / 255, ((x >> 8) & 255) / 255, (x & 255) / 255];
+        const q = +String(args[k + 1]).replace(',', '.');
+        cambio.cuanto = isFinite(q) && args[k + 1] !== undefined ? (k++, q) : 0.5;
+      } else if (a === 'nombre') {
+        cambio.nombre = args.slice(k + 1).join(' ');
+        break;
+      } else if (['brillo', 'opacidad', 'pulso'].includes(a) && isFinite(v)) {
+        cambio[a] = v;
+        k++;
+      } else throw new Error(`No entiendo «${args[k]}».`);
+    }
+    return `${n}: ${f(capaPoner(n, cambio))}`;
+  },
+  prev => (prev.length ? ['tinte', 'brillo', 'opacidad', 'pulso', 'nombre', 'reset'] : CAPAS.map((c, n) => String(n)))
 );
 cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado; «quitar» vacía el de prueba', ([a]) => {
   if (a && sinTilde(a) === 'quitar') {

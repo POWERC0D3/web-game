@@ -76,7 +76,7 @@ function entEstampar(e) {
     D[q + 8] = k2 * yy;
     D[q + 9] = k2 * (c * yz - s * xy);
     D[q + 10] = k2 * (s * s * xx - 2 * c * s * xz + c * c * zz);
-    D[q + 11] = S[o + 11];
+    D[q + 11] = S[o + 11] + e.capa * 65536; // (la capa, en los bits 16–19: ver visual/capas.js)
     D[q + 12] = D[q + 13] = D[q + 14] = D[q + 15] = 0;
   }
   tramoMarcar(e.i, p.n);
@@ -125,6 +125,16 @@ const ENT_CAMPOS = ['pos', 'giro', 'escala', 'capa', 'visible'];
 function entCambiar(id, cambio) {
   const e = ENTS.get(id);
   if (!e) throw new Error(`No hay ninguna entidad «${id}».`);
+  // solo la capa: basta con reescribir el tipo de cada splat (no hace falta volver a colocarlo)
+  if (Object.keys(cambio).every(k => k === 'capa')) {
+    e.capa = cambio.capa;
+    const S = protoDatos(e.proto).datos,
+      D = G.D;
+    for (let j = 0; j < e.n; j++) D[(ENT_POOL.i0 + e.i + j) * 16 + 11] = S[j * 16 + 11] + e.capa * 65536;
+    tramoMarcar(e.i, e.n);
+    entGuardarLuego(e.mapa);
+    return e;
+  }
   for (const k of ENT_CAMPOS) if (cambio[k] !== undefined) e[k] = k === 'pos' ? [...cambio[k]] : cambio[k];
   entEstampar(e);
   entFormar(e);
