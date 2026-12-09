@@ -50,19 +50,31 @@ function cargaSub(f) {
   cargaAviso(CARGA_INI + ((CARGA_FIN - CARGA_INI) * hecho) / CARGA_TOTAL);
 }
 /* Tras cada fotograma de los primeros: unos pocos para que se compilen los shaders y se asiente el orden de los
-   splats, y entonces se saca una foto del lienzo (en este mismo momento aún tiene el dibujo) para que el mosaico se
-   resuelva en ella. */
-function cargaTrasDibujar(lienzo) {
+   splats; entonces la pantalla de carga se llena de agua y se funde, y empieza la entrada al mundo. */
+function cargaTrasDibujar() {
   if (cargaFotos < 0) return;
   cargaFotos++;
   cargaAviso(0.95 + cargaFotos * 0.012, 'Abriendo los ojos…');
   if (cargaFotos < 4) return;
   cargaFotos = -1;
   const C = globalThis.CARGA;
-  if (!C) return document.getElementById('load')?.remove();
-  if (!globalThis.createImageBitmap) return C.final(null);
-  globalThis.createImageBitmap(lienzo).then(
-    b => C.final(b),
-    () => C.final(null)
-  );
+  if (!C) return (document.getElementById('load')?.remove(), entradaEmpezar());
+  C.final().then(entradaEmpezar);
+}
+/* La entrada al mundo: bajo la pantalla de carga el mundo solo se ve en un radio de 1 alrededor de donde apareces.
+   Al fundirse, caes del cielo (la bajada de volver a base) y, al posarte, el mundo se genera desde ahí hasta tu radio
+   normal (radioCarga, el de /radio), deprisa al principio y frenando. Con /radio off sale entero, pero caes igual. */
+const ENTRADA = { fase: 'espera', t: 0, r: 1, dur: 3 };
+function entradaEmpezar() {
+  if (ENTRADA.fase !== 'espera') return;
+  ENTRADA.fase = 'cae';
+  vbCaerDelCielo();
+}
+function entradaPaso(dt) {
+  if (ENTRADA.fase === 'cae' && !VB.fase) Object.assign(ENTRADA, { fase: 'crece', t: 0 });
+  if (ENTRADA.fase !== 'crece') return;
+  ENTRADA.t += dt;
+  const u = Math.min(1, ENTRADA.t / ENTRADA.dur);
+  ENTRADA.r = 1 + (Math.max(1, GFX.radius) - 1) * (1 - (1 - u) ** 3);
+  if (u >= 1) ENTRADA.fase = '';
 }

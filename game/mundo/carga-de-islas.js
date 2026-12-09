@@ -34,7 +34,7 @@ function islaBajoElPersonaje() {
 }
 function updateIslandLoad(dt, primera) {
   islaActual = islaBajoElPersonaje();
-  const R = lerp(GFX.pop, 40, MAP.e);
+  const R = ENTRADA.fase && radioCarga() < 999 ? Math.min(GFX.pop, ENTRADA.r) : lerp(GFX.pop, 40, MAP.e);
   for (let k = 0; k < ISL.length; k++) {
     const s = ISL[k],
       dentro = bordeIsla(k) < R;

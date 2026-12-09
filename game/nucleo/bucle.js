@@ -68,6 +68,7 @@ function frame(now) {
   // durmiendo en la cama del rincón del descanso, el personaje lo mueve dormPaso
   const sp = DORM.on ? dormPaso(dt) : stepHero(dt, t);
   vbPaso(dt);
+  entradaPaso(dt);
   persPaso(dt, sp);
   rinconPaso(t, dt);
   const look = 0.35;
@@ -228,7 +229,7 @@ function frame(now) {
     style: estiloFrame(t)
   });
   perfGpuEnd(gq);
-  cargaTrasDibujar(canvas);
+  cargaTrasDibujar();
   estiloDespuesDeDibujar();
   perfMark('render');
   // fotograma de impacto del púrpura: blanco, blanco y negro, negativo y vuelta al color

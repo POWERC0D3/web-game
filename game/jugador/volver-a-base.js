@@ -101,7 +101,7 @@ function vbViaje(dt) {
       cam.tx = hero.x;
       cam.tz = hero.z;
       cam.ty = GY + 1.5;
-      Object.assign(VB, { fase: 'baja', ft: 0, chispa: 0, nota: 0 });
+      Object.assign(VB, { fase: 'baja', ft: 0, chispa: 0, nota: 0, ys: GY });
       vbTam(0.03);
       Snd.tone(1600, 520, VB_BAJA, 0.018, 'sine');
     }
@@ -110,11 +110,11 @@ function vbViaje(dt) {
     hero.x = VB.px;
     hero.z = VB.pz;
     // baja deprisa al principio y se posa despacio, meciéndose un poco
-    hero.y = GY + VB_ALTO * (1 - vbSuave(u)) * (1 - u * 0.15) + Math.sin(VB.ft * 5) * 0.04 * (1 - u);
+    hero.y = VB.ys + VB_ALTO * (1 - vbSuave(u)) * (1 - u * 0.15) + Math.sin(VB.ft * 5) * 0.04 * (1 - u);
     vbTam(0.03 + 0.97 * vbSuave(Math.min(1, u / 0.35)));
     // el haz cae del cielo hasta el suelo, con anillos que bajan, y en el suelo un círculo que marca dónde llegas
     vbHaz(hero.y - 0.2, hero.y + 3, 0.55, 5, false);
-    vbAnillo(GY + 0.03, 0.75 * (0.4 + 0.6 * u), 20, -VB.spin, 0.4 + u * 0.6, [57, 34]);
+    vbAnillo(VB.ys + 0.03, 0.75 * (0.4 + 0.6 * u), 20, -VB.spin, 0.4 + u * 0.6, [57, 34]);
     VB.chispa -= dt;
     if (VB.chispa <= 0) {
       VB.chispa = 0.11;
@@ -122,6 +122,17 @@ function vbViaje(dt) {
     }
     if (u >= 1) vbLlegar();
   }
+}
+// solo la bajada, donde estás (la entrada al mundo al acabar la carga): apareces arriba y bajas por el haz
+function vbCaerDelCielo() {
+  VB.on = false;
+  Object.assign(VB, { fase: 'baja', ft: 0, chispa: 0, nota: 0, px: hero.x, pz: hero.z, ys: hero.y });
+  hero.y = VB.ys + VB_ALTO;
+  cam.tx = hero.x;
+  cam.tz = hero.z;
+  cam.ty = VB.ys + 1.5;
+  vbTam(0.03);
+  Snd.tone(1600, 520, VB_BAJA, 0.018, 'sine');
 }
 function vbFinViaje() {
   VB.fase = '';
@@ -194,7 +205,7 @@ function vbPaso(dt) {
 }
 function vbLlegar() {
   vbFinViaje();
-  Object.assign(hero, { x: SPAWN[0], y: GY, z: SPAWN[1], vx: 0, vz: 0, vy: 0, ground: true, gliding: false });
+  Object.assign(hero, { x: VB.px, y: VB.ys, z: VB.pz, vx: 0, vz: 0, vy: 0, ground: true, gliding: false });
   hero.land = 0.6;
   // al llegar: estallido hacia arriba, polvo mágico por el suelo y un acorde
   burst([hero.x, hero.y + 0.2, hero.z], 36, 2.4, [39, 58, 57, 34], 1, 0.8, 1.5, 2);

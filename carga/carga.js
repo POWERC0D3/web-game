@@ -1,15 +1,14 @@
 /* Pantalla de carga: un cielo oscuro con alguna estrella y una marea que sube según avanza la carga real. El agua tiene
    física sencilla (una fila de muelles, uno por columna de píxeles, que se contagian el movimiento): las gotas que
-   caen y el ratón la agitan. Al llegar al final se resuelve en el primer fotograma del juego.
+   caen y el ratón la agitan. Al llegar al final el agua cubre la pantalla y la pantalla se funde: debajo ya está el
+   juego, que empieza con la entrada al mundo (game/nucleo/carga.js).
    El dibujo va en un Worker con OffscreenCanvas, así la animación no se congela aunque el juego esté ocupado
    construyendo la isla. Si el navegador no tiene eso, se dibuja aquí mismo. En el agua flota un barquito con uno, dos o
    tres personajes (al azar) y de vez en cuando pasa algo: ver «el barquito». Este mismo archivo hace de página y de
-   Worker. Desde el juego: CARGA.listo() → promesa; CARGA.paso(0..1, frase); CARGA.final(ImageBitmap);
+   Worker. Desde el juego: CARGA.listo() → promesa; CARGA.paso(0..1, frase); CARGA.final() → promesa (se cumple al empezar a fundirse);
    CARGA.error(texto). */
 (() => {
   const PX = 4; // píxeles de pantalla por píxel del dibujo
-  const CELDA = 5; // bloques con los que entra el fotograma real (en píxeles del dibujo)
-  const REAL = [CELDA, 4, 3, 2, 1]; // y cómo se afina hasta el píxel
   // letra: Pixelify Sans (la de la interfaz del juego), en sus pesos más finos: pixelada pero limpia
   const FUENTE = 'https://cdn.jsdelivr.net/npm/@fontsource/pixelify-sans@5/files/pixelify-sans-latin-';
   const FAMILIA = 'Pixelify Sans';
@@ -99,9 +98,8 @@
       mezcla = (a, b, k) =>
         [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k].map(Math.round),
       CICLO = 40; // segundos que dura un día entero en la pantalla de carga
-    // en qué momento del día empieza: la hora real del ordenador (0 = medianoche, 0,5 = mediodía)
-    const ahoraR = new Date();
-    let fase0 = (ahoraR.getHours() + ahoraR.getMinutes() / 60) / 24,
+    // en qué momento del día empieza: al azar en cada carga (0 = medianoche, 0,5 = mediodía); sol o luna y su sitio
+    let fase0 = Math.random(),
       dia = 0, // 0 noche … 1 día
       sol = null, // dónde están el sol y la luna: { x, y, alto } (alto < 0: bajo el horizonte)
       luna = null;
@@ -125,10 +123,6 @@
       ys = null, // dónde queda la superficie de delante en cada columna
       yb = null, // y la de la ola de detrás
       burbujaT = 0.5,
-      cw = 0,
-      ch = 0,
-      ondas = null, // en qué punto de la onda final entra cada bloque del fotograma real (de dentro afuera)
-      reales = null,
       obj = 0, // progreso pedido
       vis = 0, // progreso mostrado (lo sigue suave)
       frase = 'Preparando…',
@@ -142,9 +136,6 @@
       fin = false,
       textoHecho = '',
       nov = null;
-    const peq = new OffscreenCanvasOrCanvas(1, 1),
-      pc = peq.getContext('2d');
-    let img = null;
 
     /* ---- el barquito: 1, 2 o 3 personajes de la isla (al azar en cada carga: un pequeño huevo de pascua) que suben
        con la marea; y de vez en cuando pasa algo (saludan, salta un pez, una estrella fugaz, una gaviota, alguien se
@@ -619,17 +610,7 @@
       estrellas = [];
       const n = Math.round((W * H) / 2600);
       for (let k = 0; k < n; k++) estrellas.push([hash(k, 1, 9) * W, hash(k, 2, 9) * H * 0.9, hash(k, 3, 9)]);
-      cw = Math.ceil(W / CELDA);
-      ch = Math.ceil(H / CELDA);
-      ondas = new Float32Array(cw * ch);
-      for (let j = 0; j < ch; j++)
-        for (let i = 0; i < cw; i++)
-          ondas[j * cw + i] = Math.min(
-            0.999,
-            Math.hypot((i + 0.5) / cw - 0.5, ((j + 0.5) / ch - 0.5) * (ch / cw)) * 1.25 + hash(i, j, 37) * 0.3
-          );
       textoHecho = '';
-      if (reales && reales.bmp) reales = desdeFoto(reales.bmp);
     }
 
     /* ---- el agua ---- */
@@ -731,10 +712,13 @@
     /* ---- el ciclo de día y noche: el sol y la luna cruzan el cielo en arco, uno enfrente del otro ---- */
     function ciclo(t) {
       const fase = (((fase0 + t / CICLO) % 1) + 1) % 1,
+        // el horizonte es el mar: salen de él y se ponen en él (el agua los tapa al hundirse), sigue a la marea
+        mar = Math.min(H + 6, nivel()),
+        arco = Math.max(H * 0.25, mar - H * 0.1),
         astro = f => {
-          // f: 0 sale por la izquierda, 0,5 en lo alto, 1 se pone por la derecha (fuera de 0..1, bajo el horizonte)
+          // f: 0 sale por la izquierda, 0,5 en lo alto, 1 se pone por la derecha (fuera de 0..1, bajo el mar)
           const alto = Math.sin(f * Math.PI);
-          return { x: W * (0.08 + 0.84 * f), y: H * 0.66 - alto * H * 0.54, alto: f > 0 && f < 1 ? alto : -1 };
+          return { x: W * (0.08 + 0.84 * f), y: mar - alto * arco, alto };
         };
       sol = astro(fase * 2 - 0.5); // sale a las 6 y se pone a las 18
       luna = astro(((fase + 0.5) % 1) * 2 - 0.5);
@@ -815,13 +799,16 @@
       };
       const cielo = (x, y) => x >= 0 && x < W && y < yb[x | 0] && y < ys[x | 0];
       // el sol: un disco con el borde más cálido y un halo tramado en dos anillos
-      if (sol.alto > -0.1) {
+      // (cerca del horizonte se apagan con tramado: al salir y al ponerse no aparecen ni desaparecen de golpe)
+      const asoma = a => Math.min(1, Math.max(0, (a + 0.03) / 0.16));
+      if (sol.y - lr * 1.15 - 5 < H && asoma(sol.alto) > 0) {
         const sr = Math.round(lr * 1.15),
           sx = Math.round(sol.x),
-          sy = Math.round(sol.y);
+          sy = Math.round(sol.y),
+          ka = asoma(sol.alto);
         for (let y = sy - sr - 5; y <= sy + sr + 5; y++)
           for (let x = sx - sr - 5; x <= sx + sr + 5; x++) {
-            if (!cielo(x, y)) continue;
+            if (!cielo(x, y) || bayer(x, y) > ka) continue;
             const r = Math.hypot(x - sx, y - sy);
             if (r <= sr) px(x, y, r > sr - 1.3 ? P.solS : P.sol);
             else if (r <= sr + 2 && bayer(x, y) < 0.7) px(x, y, P.solH);
@@ -829,10 +816,10 @@
           }
       }
       // la luna: un disco con algún cráter y un halo tramado
-      if (luna.alto > -0.1)
+      if (ly - lr - 3 < H && asoma(luna.alto) > 0)
         for (let y = ly - lr - 3; y <= ly + lr + 3; y++)
           for (let x = lx - lr - 3; x <= lx + lr + 3; x++) {
-            if (!cielo(x, y)) continue;
+            if (!cielo(x, y) || bayer(x, y) > asoma(luna.alto)) continue;
             const r = Math.hypot(x - lx, y - ly);
             if (r <= lr) {
               const u = (x - lx) / lr,
@@ -870,103 +857,6 @@
       }
       pintarBarco(px, cielo, t);
       mc.putImageData(marco, 0, 0);
-    }
-
-    /* ---- el final: el fotograma real ---- */
-    function desdeFoto(bmp) {
-      const out = { bmp, lv: [] };
-      for (const s of REAL) {
-        const w = Math.ceil(W / s),
-          hh = Math.ceil(H / s),
-          c = new OffscreenCanvasOrCanvas(w, hh),
-          x = c.getContext('2d', { willReadFrequently: true });
-        x.imageSmoothingEnabled = s > 1;
-        x.imageSmoothingQuality = 'high';
-        x.drawImage(bmp, 0, 0, w, hh); // (las celdas del borde quedan algo más anchas: así no hay franja vacía)
-        const d = x.getImageData(0, 0, w, hh).data,
-          col = new Uint8ClampedArray(w * hh * 3);
-        for (let p = 0, q = 0; p < d.length; p += 4, q += 3) {
-          col[q] = d[p];
-          col[q + 1] = d[p + 1];
-          col[q + 2] = d[p + 2];
-        }
-        out.lv.push({ s, cw: w, ch: hh, col });
-      }
-      return out;
-    }
-    function lienzoPeq(w, hh) {
-      if (peq.width !== w || peq.height !== hh) {
-        peq.width = w;
-        peq.height = hh;
-        img = null;
-      }
-      if (!img) img = pc.createImageData(w, hh);
-      return img.data;
-    }
-    // sobre el agua, los bloques del fotograma real van entrando en una onda desde el centro
-    function entrarFoto(f) {
-      const A = reales.lv[0],
-        d = lienzoPeq(cw, ch);
-      for (let c = 0; c < cw * ch; c++) {
-        const p = c * 4,
-          o = c * 3;
-        if (ondas[c] >= f) {
-          d[p + 3] = 0;
-          continue;
-        }
-        const w = Math.max(0, 1 - (f - ondas[c]) / 0.07) * 0.22;
-        d[p] = A.col[o] + (255 - A.col[o]) * w;
-        d[p + 1] = A.col[o + 1] + (250 - A.col[o + 1]) * w;
-        d[p + 2] = A.col[o + 2] + (235 - A.col[o + 2]) * w;
-        d[p + 3] = 255;
-      }
-      pc.putImageData(img, 0, 0);
-      mc.imageSmoothingEnabled = false;
-      mc.drawImage(peq, 0, 0, cw * CELDA, ch * CELDA);
-    }
-    // de un nivel de bloques al siguiente, más fino, también en onda
-    function componer(A, B, f, t) {
-      const { cw: w, ch: hh, s } = B,
-        d = lienzoPeq(w, hh),
-        k = A.s / s;
-      for (let j = 0; j < hh; j++) {
-        const ja = Math.min(A.ch - 1, Math.floor((j + 0.5) / k));
-        for (let i = 0; i < w; i++) {
-          const ia = Math.min(A.cw - 1, Math.floor((i + 0.5) / k)),
-            turno = Math.min(
-              0.999,
-              Math.hypot((i + 0.5) / w - 0.5, ((j + 0.5) / hh - 0.5) * (hh / w)) * 1.25 + hash(i, j, s * 31 + 7) * 0.3
-            ),
-            fino = turno < f,
-            src = fino ? B : A,
-            o = fino ? (j * w + i) * 3 : (ja * A.cw + ia) * 3,
-            p = (j * w + i) * 4;
-          let r = src.col[o],
-            g = src.col[o + 1],
-            b = src.col[o + 2];
-          const dd = f - turno;
-          if (fino && dd < 0.07) {
-            const q = (1 - dd / 0.07) * 0.22;
-            r += (255 - r) * q;
-            g += (250 - g) * q;
-            b += (235 - b) * q;
-          }
-          const ta = hash(ia, ja, A.s);
-          if (ta < 0.12) {
-            const q = 0.07 * Math.sin(t * 2.4 + ta * 52);
-            r *= 1 + q;
-            g *= 1 + q;
-            b *= 1 + q;
-          }
-          d[p] = r;
-          d[p + 1] = g;
-          d[p + 2] = b;
-          d[p + 3] = 255;
-        }
-      }
-      pc.putImageData(img, 0, 0);
-      mc.imageSmoothingEnabled = false;
-      mc.drawImage(peq, 0, 0, w * s, hh * s);
     }
 
     /* ---- novedades: una columna bajo el agua con chapitas de color por etiqueta; las más hondas, más apagadas.
@@ -1128,33 +1018,9 @@
         pintarAgua(t);
         texto(entra);
       } else {
-        // el fotograma real: los bloques entran en onda sobre el agua y luego se afinan hasta el píxel
-        const e = (ahora - tFinal) / 1000,
-          lv = reales.lv;
-        if (e < 0.5) {
-          pintarAgua(t);
-          entrarFoto((e / 0.5) * 1.3);
-        } else {
-          const pasos = lv.length - 1,
-            pos = Math.min(pasos, ((e - 0.5) / 0.85) * pasos),
-            li = Math.min(pasos - 1, Math.floor(pos));
-          if (e < 1.35) componer(lv[li], lv[li + 1], (pos - li) * 1.3, t);
-          else {
-            // ya es la imagen: se desvanece y debajo queda el juego, que es lo mismo pero vivo
-            const a = Math.max(0, 1 - (e - 1.35) / 0.35);
-            mc.clearRect(0, 0, W, H);
-            mc.globalAlpha = a;
-            mc.imageSmoothingEnabled = false;
-            mc.drawImage(peq, 0, 0, lv[pasos].cw, lv[pasos].ch);
-            mc.globalAlpha = 1;
-            if (a <= 0) {
-              fin = true;
-              avisar({ t: 'fin' });
-              return;
-            }
-          }
-        }
-        texto(entra * Math.max(0, 1 - e / 0.4));
+        // el agua ya cubre la pantalla: el texto se va y la página se funde (lo hace la página, ver CARGA.final)
+        pintarAgua(t);
+        texto(entra * Math.max(0, 1 - (ahora - tFinal) / 300));
       }
       if (!pintado) {
         pintado = true;
@@ -1184,12 +1050,13 @@
           textoHecho = '';
         } else if (d.t === 'tam') tamano(d);
         else if (d.t === 'final') {
-          reales = desdeFoto(d.bmp);
           obj = 1;
           frase = '¡Listo!';
-          // espera a que la marea llegue arriba antes de empezar a resolverse
+          // espera a que la marea llegue arriba y avisa: entonces la página se funde
           const esperar = () =>
-            vis >= 0.985 ? ((vis = obj = 1), (tFinal = performance.now())) : setTimeout(esperar, 16);
+            vis >= 0.985
+              ? ((vis = obj = 1), (tFinal = performance.now()), avisar({ t: 'lleno' }))
+              : setTimeout(esperar, 16);
           esperar();
         }
       }
@@ -1262,10 +1129,21 @@
     // dos fotogramas de la página para que el lienzo ya esté en pantalla antes de que el juego la ocupe
     requestAnimationFrame(() => requestAnimationFrame(() => alListo.splice(0).forEach(f => f())));
   };
+  let alLleno = null;
   const alAviso = d => {
     if (d.t === 'pintado') marcarListo();
-    else if (d.t === 'fin') cerrar();
+    else if (d.t === 'lleno') fundir();
   };
+  // el agua ya llena la pantalla: se funde en medio segundo y debajo está el juego
+  function fundir() {
+    if (terminado || load.style.opacity === '0') return;
+    load.style.transition = 'opacity 0.5s ease';
+    load.style.opacity = '0';
+    const f = alLleno;
+    alLleno = null;
+    if (f) f();
+    setTimeout(cerrar, 560);
+  }
   function cerrar() {
     if (terminado) return;
     terminado = true;
@@ -1323,13 +1201,13 @@
       if (x) ultimaFrase = x;
       enviar({ t: 'p', f, x });
     },
-    final(bmp) {
-      if (terminado) return;
-      load.style.background = 'transparent';
-      if (!bmp) return cerrar();
-      if (worker) worker.postMessage({ t: 'final', bmp }, [bmp]);
-      else if (local) local.msg({ t: 'final', bmp });
-      setTimeout(cerrar, 6000); // pase lo que pase, que no se quede tapando el juego
+    final() {
+      if (terminado) return Promise.resolve();
+      return new Promise(r => {
+        alLleno = r;
+        enviar({ t: 'final' });
+        setTimeout(fundir, 6000); // pase lo que pase, que no se quede tapando el juego
+      });
     },
     suceso: tipo => enviar({ t: 'suceso', tipo }),
     barco: tipo => enviar({ t: 'barco', tipo }),
