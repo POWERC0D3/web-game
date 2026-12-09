@@ -503,9 +503,9 @@ cmd(
 // /mob: crear, quitar y mirar mobs (game/mundo/mobs.js). Los colores y tamaños son los del slime
 cmd(
   ['mob', 'mobs', 'slime'],
-  '/mob [slime [color] [g|m|p] | borrar | vida]',
-  'mobs: crea uno delante de ti (color: verde, azul, rosa, ambar; tamaño: g, m, p), los quita o dice su vida',
-  ([a, b, c]) => {
+  '/mob [slime [color] [g|m|p] [cuántos] | borrar | vida]',
+  'mobs: los crea delante de ti (color: verde, azul, rosa, ambar; tamaño: g, m, p; un número: cuántos, hasta 40), los quita o dice su vida',
+  ([a, ...mas]) => {
     const s = sinTilde(a || '');
     if (!a)
       return MOBS.size
@@ -523,23 +523,49 @@ cmd(
             .join('\n')
         : 'No hay mobs.';
     const tipo = MOB_TIPOS[s] ? s : 'slime';
-    // «/mob azul p» también vale (sin decir «slime»)
-    const resto = tipo === s ? [b, c] : [a, b];
-    let color, tam;
+    // «/mob azul p 5» también vale (sin decir «slime»), y en cualquier orden
+    const resto = tipo === s ? mas : [a, ...mas];
+    let color,
+      tam,
+      cuantos = 1;
     for (const x of resto.filter(Boolean).map(sinTilde))
-      if (SLIME_COL[x]) color = x;
+      if (/^\d+$/.test(x)) cuantos = +x;
+      else if (SLIME_COL[x]) color = x;
       else if (SLIME_TAM[x]) tam = x;
-      else throw new Error(`«${x}» no es un color (${Object.keys(SLIME_COL).join(', ')}) ni un tamaño (g, m, p).`);
+      else
+        throw new Error(
+          `«${x}» no es un color (${Object.keys(SLIME_COL).join(', ')}), un tamaño (g, m, p) ni un número.`
+        );
+    if (cuantos < 1 || cuantos > 40) throw new Error('Cuántos: de 1 a 40.');
+    // en corro delante de ti: el primero en el centro y los demás en anillos alrededor
     const f = [Math.sin(hero.face), Math.cos(hero.face)],
-      x = hero.x + f[0] * 2.5,
-      z = hero.z + f[1] * 2.5,
-      y = groundAt(x, z, hero.y + 1) ?? hero.y,
-      m = mobCrear(tipo, [x, y + 0.6, z], { color, tam, giro: hero.face + Math.PI });
-    m.est = 'aire';
-    return `${m.id}${m.color ? ` (${m.color} ${m.tam})` : ''} · vida ${m.vida}.`;
+      cx = hero.x + f[0] * (2.5 + Math.min(3, Math.sqrt(cuantos) * 0.4)),
+      cz = hero.z + f[1] * (2.5 + Math.min(3, Math.sqrt(cuantos) * 0.4)),
+      hechos = [];
+    try {
+      for (let k = 0; k < cuantos; k++) {
+        const r = k ? 0.8 * Math.sqrt(k) : 0,
+          ang = k * 2.39996,
+          x = cx + Math.cos(ang) * r,
+          z = cz + Math.sin(ang) * r,
+          y = groundAt(x, z, hero.y + 1) ?? hero.y,
+          m = mobCrear(tipo, [x, y + 0.6 + Math.random() * 0.5, z], { color, tam, giro: hero.face + Math.PI });
+        m.est = 'aire';
+        hechos.push(m);
+      }
+    } catch (e) {
+      if (!hechos.length) throw e;
+      return `Solo caben ${hechos.length} (no queda espacio para más entidades).`;
+    }
+    const m = hechos[0];
+    return cuantos === 1
+      ? `${m.id}${m.color ? ` (${m.color} ${m.tam})` : ''} · vida ${m.vida}.`
+      : `${cuantos} ${tipo}s${color ? ' ' + color : ' de colores'}${tam ? ' (' + tam + ')' : ''}.`;
   },
   prev =>
-    !prev.length ? ['slime', 'borrar', 'vida', ...Object.keys(SLIME_COL)] : [...Object.keys(SLIME_COL), 'g', 'm', 'p']
+    !prev.length
+      ? ['slime', 'borrar', 'vida', ...Object.keys(SLIME_COL)]
+      : [...Object.keys(SLIME_COL), 'g', 'm', 'p', '5', '10']
 );
 // /aspecto: los ajustes de aspecto de cada capa (game/visual/capas.js)
 cmd(
