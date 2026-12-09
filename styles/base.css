@@ -123,3 +123,8 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 #vbar{display:none;position:fixed;left:50%;bottom:112px;transform:translateX(-50%);width:170px;height:8px;background:#0b1024;box-shadow:0 0 0 2px #142040,0 0 0 4px #3f74c8,0 0 0 6px #070b18;z-index:5;pointer-events:none}
 #vbarv{height:100%;width:0;background:linear-gradient(90deg,#4f74e0,#5ee6ff);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 0 10px rgba(94,230,255,.6)}
 #vbar span{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;font:500 13px "Pixelify Sans",monospace;color:#d8ecff;text-shadow:0 2px 0 #070b18,0 0 6px rgba(94,230,255,.5)}
+
+/* /ver hud off: sin interfaz, para capturas limpias (el chat se queda para poder volver a encenderla) */
+body.sinhud :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl) {
+  display: none !important;
+}

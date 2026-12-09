@@ -403,7 +403,7 @@ function vinetaPaso() {
   const E = ESTILO.t3,
     nw = clamp(G.nightWas ?? 0, 0, 1),
     osc = clamp(nw + (WX.rain || 0) * 0.35 * (1 - nw), 0, 1),
-    v = Math.round((E.vinDia + (E.vinNoche - E.vinDia) * smooth01(osc)) * 100) / 100;
+    v = GFX.vineta === false ? 0 : Math.round((E.vinDia + (E.vinNoche - E.vinDia) * smooth01(osc)) * 100) / 100;
   if (v !== vinetaVa) vinetaEl.style.opacity = String((vinetaVa = v));
 }
 function t3Frame(st, t) {

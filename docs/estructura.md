@@ -111,7 +111,8 @@ sus choques, no: añade su comprobación al principio de `groundAt` y `collide`,
 tiempo, lo que hace cada fotograma en `game/combate/efectos-de-habilidades.js`.
 
 **Añadir un comando de chat**: una llamada a `cmd([nombres], uso, ayuda, args => respuesta, opcionesParaTab)` en
-`game/ui/comandos.js`; sale solo en `/help` y en las sugerencias.
+`game/ui/comandos.js`; sale solo en `/help` y en las sugerencias. Para una capa que se enciende y se apaga, mejor una
+línea en `VER` (mismo archivo): `nombre: [grupo, qué es, () => ¿encendida?, on => ponerla]`, y sale en `/ver`.
 
 **Añadir un personaje**: su modelo en `game/mundo/construir/16-otros-personajes.part.js` (sufijo `@N`), su ficha en
 `CHARS` (`game/personajes/personajes.js`), su retrato en `game/ui/iconos-voxel.js`, su paleta de parapente en

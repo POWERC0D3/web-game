@@ -118,32 +118,30 @@ cmd(['help', 'ayuda', '?'], '/help [comando]', 'esta lista, o la ayuda de un com
   );
 });
 
+// los interruptores de admin: [ayuda, ¿encendido?, botón, texto]. Con on|off se dejan así; sin nada, se cambian
+const interruptor = (ayuda, est, boton, texto) => [
+  ayuda + ' [on|off]',
+  b => {
+    const quiero = b === undefined ? !est() : onOff(b);
+    if (quiero === null) throw new Error('Pon on u off (o nada, para cambiarlo).');
+    if (quiero !== est()) document.getElementById(boton).click();
+    return texto + ' ' + si(est()) + '.';
+  }
+];
 const ADMIN_SUB = {
   panel: ['abre el panel de admin (P)', () => (openPanel(adminEl), 'Panel de admin abierto.')],
-  vuelo: [
-    'volar (Espacio sube, C baja)',
-    () => (document.getElementById('aFly').click(), 'Vuelo ' + si(ADM.fly) + '.')
-  ],
-  rapido: ['correr mucho más', () => (document.getElementById('aFast').click(), 'Modo rápido ' + si(ADM.fast) + '.')],
-  camara: [
-    'cámara libre (sin límites de zoom ni ángulo)',
-    () => (document.getElementById('aCam').click(), 'Cámara libre ' + si(ADM.cam) + '.')
-  ],
-  pixeles: ['imagen sin pixelar', () => (document.getElementById('aPix').click(), 'Pixelado ' + si(!ADM.nopix) + '.')],
-  hitbox: [
-    'ver las colisiones',
-    () => (document.getElementById('aHit').click(), 'Colisiones visibles ' + si(ADM.hit) + '.')
-  ],
-  estamina: [
-    'estamina infinita',
-    () => (document.getElementById('mStam').click(), 'Estamina infinita ' + si(ST.inf) + '.')
-  ]
+  vuelo: interruptor('volar (Espacio sube, C baja)', () => ADM.fly, 'aFly', 'Vuelo'),
+  rapido: interruptor('correr mucho más', () => ADM.fast, 'aFast', 'Modo rápido'),
+  camara: interruptor('cámara libre (sin límites de zoom ni ángulo)', () => ADM.cam, 'aCam', 'Cámara libre'),
+  pixeles: interruptor('filtro píxel (también /ver pixel)', () => !ADM.nopix, 'aPix', 'Pixelado'),
+  hitbox: interruptor('ver las colisiones (también /ver hitbox)', () => ADM.hit, 'aHit', 'Colisiones visibles'),
+  estamina: interruptor('estamina infinita', () => ST.inf, 'mStam', 'Estamina infinita')
 };
 cmd(
   ['admin'],
   '/admin <panel|help|vuelo|…>',
   'el panel de admin y sus opciones',
-  ([s]) => {
+  ([s, b]) => {
     if (!s || sinTilde(s) === 'help' || sinTilde(s) === 'ayuda')
       return (
         'Admin:\n' +
@@ -153,9 +151,88 @@ cmd(
       );
     const k = buscar(Object.keys(ADMIN_SUB), s);
     if (!k) throw new Error(`/admin no tiene «${s}». Mira /admin help.`);
-    return ADMIN_SUB[k][1]();
+    return ADMIN_SUB[k][1](b);
   },
-  () => ['help', ...Object.keys(ADMIN_SUB)]
+  prev => (prev.length ? ['on', 'off'] : ['help', ...Object.keys(ADMIN_SUB)])
+);
+/* /ver: encender y apagar lo que se ve. Cada capa: [grupo, qué es, ¿encendida?, ponerla(on)]. Casi todas pulsan el
+   mismo botón del panel, así se guardan igual y el panel se queda al día. Añadir una: una línea en VER. */
+const pulsa = sel => document.querySelector(sel)?.click();
+const VER = {
+  hitbox: ['Depuración', 'colisiones', () => ADM.hit, () => pulsa('#aHit')],
+  pixel: ['Depuración', 'filtro píxel', () => !ADM.nopix, () => pulsa('#aPix')],
+  capas: [
+    'Depuración',
+    'comprobar capas (fondo azul, objetos gris, personaje rojo, luces amarillo)',
+    () => !!ESTILO.capas,
+    () => pulsa('#estCapas')
+  ],
+  perfil: ['Depuración', 'desglose de rendimiento', () => !!GFX.prof, () => pulsa('#aProf')],
+  lluvia: ['Efectos', 'lluvia', () => !!GFX.rain, () => pulsa('[data-tog="rain"]')],
+  viento: ['Efectos', 'viento', () => !!GFX.wind, () => pulsa('[data-tog="wind"]')],
+  nubes: ['Efectos', 'nubes', () => !!GFX.clouds, () => pulsa('[data-tog="clouds"]')],
+  luces: ['Efectos', 'luces', () => !!GFX.lights, () => pulsa('[data-tog="lights"]')],
+  pixelart: ['Estilo', 'pixel art 3D', () => !!ESTILO.t3.on, on => pulsa(`[data-t3on="${on ? 1 : 0}"]`)],
+  estable: ['Estilo', 'imagen estable', () => !!ESTILO.calma.on, on => pulsa(`[data-calmaon="${on ? 1 : 0}"]`)],
+  contorno: [
+    'Estilo',
+    'contorno de objetos',
+    () => !!ESTILO.objetos.on,
+    on => pulsa(`[data-objb="objetos.on"][data-v="${on ? 1 : 0}"]`)
+  ],
+  lejos: [
+    'Estilo',
+    'desenfoque de lo lejano',
+    () => !!ESTILO.lejos.on,
+    on => pulsa(`[data-objb="lejos.on"][data-v="${on ? 1 : 0}"]`)
+  ],
+  personaje: ['Estilo', 'personaje legible', () => !!ESTILO.heroe.on, on => pulsa(`[data-heroeon="${on ? 1 : 0}"]`)],
+  iluminacion: [
+    'Estilo',
+    'iluminación nueva',
+    () => !!ESTILO.luz.on,
+    on => pulsa(`[data-on="luz"][data-v="${on ? 1 : 0}"]`)
+  ],
+  vineta: ['Estilo', 'viñeta de los bordes', () => GFX.vineta !== false, on => ((GFX.vineta = on), guardarGfx())],
+  hud: [
+    'Pantalla',
+    'la interfaz (para capturas limpias; el chat se queda)',
+    () => !document.body.classList.contains('sinhud'),
+    on => document.body.classList.toggle('sinhud', !on)
+  ],
+  aparecer: [
+    'Pantalla',
+    'aparecer poco a poco (como /radio on|off)',
+    () => GFX.gradual !== false,
+    on => ((GFX.gradual = on), guardarGfx())
+  ]
+};
+const onOff = a =>
+  /^(on|si|1|encender)$/.test(sinTilde(a)) ? true : /^(off|no|0|apagar)$/.test(sinTilde(a)) ? false : null;
+cmd(
+  ['ver', 'capa', 'capas'],
+  '/ver [capa] [on|off]',
+  'encender y apagar capas: colisiones, filtro píxel, efectos, estilo, interfaz… (sin nada, la lista)',
+  ([a, b]) => {
+    if (!a) {
+      const grupos = {};
+      for (const [k, [g, , est]] of Object.entries(VER)) (grupos[g] ||= []).push(`${k} ${est() ? 'on' : 'off'}`);
+      return (
+        Object.entries(grupos)
+          .map(([g, l]) => `${g}: ${l.join(' · ')}`)
+          .join('\n') + '\n/ver <capa> [on|off]'
+      );
+    }
+    const k = buscar(Object.keys(VER), a);
+    if (!k) throw new Error(`No hay ninguna capa «${a}». Capas: ${Object.keys(VER).join(', ')}.`);
+    const [, que, est, poner] = VER[k],
+      quiero = b === undefined ? !est() : onOff(b);
+    if (quiero === null) throw new Error('Pon on u off (o nada, para cambiarla).');
+    if (quiero !== est()) poner(quiero);
+    const q = que.replace(/ \(.*\)$/, ''); // (sin la aclaración entre paréntesis)
+    return `${q[0].toUpperCase() + q.slice(1)}: ${est() ? 'encendido' : 'apagado'}.`;
+  },
+  prev => (prev.length ? ['on', 'off'] : Object.keys(VER))
 );
 cmd(['performance', 'perf', 'rendimiento'], '/performance', 'muestra u oculta el desglose de rendimiento', () => {
   document.getElementById('aProf').click();
