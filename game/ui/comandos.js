@@ -97,27 +97,43 @@ function comandoTab(v) {
 }
 
 /* ---------------- la lista ---------------- */
-cmd(['help', 'ayuda', '?'], '/help [comando]', 'esta lista, o la ayuda de un comando', ([q]) => {
-  if (q) {
-    const c = cmdDe(q.replace(/^\//, ''));
-    if (!c) throw new Error(`No hay ningún comando «${q}».`);
-    if (c.n[0] === 'admin') return cmdDe('admin').fn(['help']);
+// los comandos que llevan un texto en su nombre, su uso o su descripción (sin tildes ni mayúsculas)
+function cmdBuscar(texto) {
+  const n = sinTilde(texto.trim()),
+    hay = COMANDOS.filter(c => sinTilde([...c.n, c.uso, c.ayuda].join(' ')).includes(n));
+  if (!hay.length) return `Ningún comando habla de «${texto}».`;
+  return `Comandos con «${texto}»:\n` + hay.map(c => `${c.uso} — ${c.ayuda}`).join('\n');
+}
+cmd(
+  ['help', 'ayuda', '?'],
+  '/help [comando | "texto"]',
+  'esta lista, la ayuda de un comando o buscar por texto',
+  args => {
+    const todo = args.join(' '),
+      cita = todo.match(/^["'«“](.+?)["'»”]?$/); // entre comillas: buscar ese texto (/help "rendimiento")
+    if (cita) return cmdBuscar(cita[1]);
+    const q = args[0];
+    if (q) {
+      const c = cmdDe(q.replace(/^\//, ''));
+      if (!c) return cmdBuscar(todo); // (si no es un comando, se busca como texto)
+      if (c.n[0] === 'admin') return cmdDe('admin').fn(['help']);
+      return (
+        `${c.uso} — ${c.ayuda}` +
+        (c.n.length > 1
+          ? `\nTambién: ${c.n
+              .slice(1)
+              .map(n => '/' + n)
+              .join(', ')}`
+          : '')
+      );
+    }
     return (
-      `${c.uso} — ${c.ayuda}` +
-      (c.n.length > 1
-        ? `\nTambién: ${c.n
-            .slice(1)
-            .map(n => '/' + n)
-            .join(', ')}`
-        : '')
+      'Comandos (Tab completa, ↑/↓ recupera lo último):\n' +
+      COMANDOS.map(c => `${c.uso} — ${c.ayuda}`).join('\n') +
+      '\nSin «/», lo que escribas lo dice tu personaje.'
     );
   }
-  return (
-    'Comandos (Tab completa, ↑/↓ recupera lo último):\n' +
-    COMANDOS.map(c => `${c.uso} — ${c.ayuda}`).join('\n') +
-    '\nSin «/», lo que escribas lo dice tu personaje.'
-  );
-});
+);
 
 // los interruptores de admin: [ayuda, ¿encendido?, botón, texto]. Con on|off se dejan así; sin nada, se cambian
 const interruptor = (ayuda, est, boton, texto) => [
