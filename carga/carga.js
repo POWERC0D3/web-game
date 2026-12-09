@@ -393,14 +393,17 @@
         if (tFinal < 0 && Math.random() < dt * 14) salpicar(xs, superficie(xs), 2, 1.3, -6);
         if (Math.random() < dt * 20) empujar(xs, 3, 0.9);
       }
-      // avanza con la carga: del 12 % del ancho (0 %) al 88 % (100 %). Persigue ese punto con el ritmo de cada barco
-      // (los tirones de los remos, las rachas de la vela, el motor parejo): cuanto más deprisa carga, más deprisa va
-      const x0 = W * 0.12,
-        meta = x0 + (W * 0.88 - x0) * vis,
-        ritmo = B.tipo === 'remos' ? 0.25 + 1.5 * B.golpe : B.tipo === 'vela' ? 0.35 + 1.3 * B.hinche : 1;
-      if (B.x < -900) B.x = x0;
-      B.x += Math.max(0, meta - B.x) * Math.min(1, dt * 2.2 * ritmo) + v * dt * 0.04;
-      B.x = Math.min(B.x, Math.max(meta, x0));
+      // avanza con la carga: entra por la izquierda (0 %) y sale por la derecha (100 %). Al principio entra solo hasta
+      // asomar entero; luego persigue ese punto con el ritmo de cada barco (los tirones de los remos, las rachas de la
+      // vela, el motor parejo): cuanto más deprisa carga, más deprisa va. Al acabar, se va deprisa
+      const fuera = a + 6,
+        meta = -fuera + (W + 2 * fuera) * vis,
+        ritmo =
+          (B.tipo === 'remos' ? 0.25 + 1.5 * B.golpe : B.tipo === 'vela' ? 0.35 + 1.3 * B.hinche : 1) *
+          (tFinal >= 0 || obj >= 1 ? 3 : 1);
+      if (B.x < -900) B.x = -fuera;
+      B.x += Math.max(0, meta - B.x) * Math.min(1, dt * 2.2 * ritmo) + v * dt * (obj >= 1 ? 0.3 : 0.04);
+      if (obj < 1) B.x = Math.min(B.x, Math.max(meta, fuera));
       const cx = Math.round(B.x),
         l = Math.max(0, Math.min(N - 1, Math.round(cx - a))),
         r = Math.max(0, Math.min(N - 1, Math.round(cx + a)));
@@ -1083,10 +1086,12 @@
           obj = 1;
           frase = '¡Listo!';
           // espera a que la marea llegue arriba y avisa: entonces la página se funde
-          const esperar = () =>
-            vis >= 0.985
-              ? ((vis = obj = 1), (tFinal = performance.now()), avisar({ t: 'lleno' }))
-              : setTimeout(esperar, 16);
+          // (y a que el barco salga por la derecha, como mucho 1,5 s más)
+          const t0 = performance.now(),
+            esperar = () =>
+              vis >= 0.985 && (barco.x > W + barco.ancho / 2 || performance.now() - t0 > 1500)
+                ? ((vis = obj = 1), (tFinal = performance.now()), avisar({ t: 'lleno' }))
+                : setTimeout(esperar, 16);
           esperar();
         }
       }

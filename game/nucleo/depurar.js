@@ -1,7 +1,7 @@
 /* ---- modo depuración (/debug o F8): el juego apunta siempre lo que pasa en los últimos segundos ----
    10 veces por segundo guarda una foto pequeña del estado (jugador, cámara, teclas, fps…), y también los errores de
    la consola y los comandos escritos. Al pedirlo, monta un texto con todo eso y lo copia al portapapeles, para
-   pegárselo a Claude junto con la descripción del fallo. Añadir un dato: una línea en DEP_SONDAS. */
+   pegarlo junto con la descripción del fallo. Añadir un dato: una línea en DEP_SONDAS. */
 const DEP = {
   on: true,
   seg: 15, // cuántos segundos se guardan
@@ -152,7 +152,7 @@ async function depCopiar(seg = DEP.seg) {
   const txt = depTexto(seg);
   try {
     await navigator.clipboard.writeText(txt);
-    chatLinea(`Debug copiado (${seg} s): pégaselo a Claude con lo que ha pasado.`, 'sis');
+    chatLinea('Debug copiado al portapapeles.', 'sis');
   } catch (e) {
     depVentana(txt); // sin portapapeles: el texto a la vista, ya seleccionado, para copiarlo a mano
   }
