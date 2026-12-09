@@ -12,6 +12,7 @@
 //@include mundo/entidades.js
 //@include mundo/mobs.js
 //@include mundo/mob-slime.js
+//@include mundo/pincel.js
 //@include mundo/vidriera.js
 //@include mundo/construir-mundo.js
 //@include personajes/personajes.js
@@ -51,6 +52,7 @@
 //@include ui/comandos.js
 //@include editor/editor.js
 //@include editor/editor-paneles.js
+//@include editor/editor-pincel.js
 //@include nucleo/depurar.js
 //@include visual/estilo.js
 //@include visual/personaje-legible.js

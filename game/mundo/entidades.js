@@ -132,7 +132,8 @@ function entEstampar(e) {
     D[q + 9] = b10 * a20 + b11 * a21 + b12 * a22;
     D[q + 10] = b20 * a20 + b21 * a21 + b22 * a22;
     D[q + 11] = S[o + 11] + capa; // (la capa, en los bits 16–19: ver visual/capas.js)
-    D[q + 12] = D[q + 13] = D[q + 14] = D[q + 15] = 0;
+    D[q + 12] = S[o + 12]; // (la marca del prototipo: agua…)
+    D[q + 13] = D[q + 14] = D[q + 15] = 0;
   }
   tramoMarcar(e.i, p.n);
 }

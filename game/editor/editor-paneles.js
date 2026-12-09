@@ -22,6 +22,7 @@ function edPaneles() {
     ['mover', 'G', 'mover'],
     ['girar', 'R', 'girar'],
     ['escalar', 'S', 'escalar'],
+    ['pincel', 'P', 'pincel'],
     ['lib', 'B', 'biblioteca']
   ]
     .map(([k, t, n]) => `<button data-h="${k}" title="${n} (${t})"><i>${t}</i>${n}</button>`)
@@ -57,7 +58,7 @@ function edBiblioteca() {
 }
 
 /* ---------------- biblioteca ---------------- */
-const ED_LIB_FUERA = ['editor', 'mob']; // (las piezas de los mobs salen como mobs enteros, abajo)
+const ED_LIB_FUERA = ['editor', 'mob', 'pincel']; // (las piezas de los mobs salen como mobs enteros, abajo)
 function edLibHacer(el) {
   let h = '';
   for (const cat of PROTO_CATS) {
@@ -153,6 +154,13 @@ const ED_GRADOS = 180 / Math.PI;
 function edProps() {
   const el = document.getElementById('edProps');
   if (!el) return;
+  // con el pincel, sus opciones
+  if (ED.modo === 'pincel') {
+    el.hidden = false;
+    if (edPropsDe !== 'pincel') el.innerHTML = pincelPanelHtml();
+    edPropsDe = 'pincel';
+    return;
+  }
   const e = ENTS.get(ED.sel);
   el.hidden = !e;
   if (!e) return (edPropsDe = null);

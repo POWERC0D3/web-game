@@ -51,7 +51,8 @@ function protoConstruir(p) {
     const o = i * 16,
       k = D[o + 11];
     D[o + 11] = k - (k % 16); // sin movimiento propio
-    D[o + 12] = D[o + 13] = D[o + 14] = D[o + 15] = 0;
+    D[o + 12] = p.opc.marca || 0; // (marca: -72 = agua, para sus reflejos y cáusticas, como el río)
+    D[o + 13] = D[o + 14] = D[o + 15] = 0;
     if (D[o + 3] <= 0) continue;
     for (let a = 0; a < 3; a++) {
       min[a] = Math.min(min[a], D[o + a]);
@@ -79,6 +80,7 @@ function protoCrudo(p) {
     D[o + 8] = sy * sy;
     D[o + 10] = sz * sz;
     D[o + 11] = tipo;
+    D[o + 12] = p.opc.marca || 0;
     const v = [x, y, z];
     for (let k = 0; k < 3; k++) {
       min[k] = Math.min(min[k], v[k]);

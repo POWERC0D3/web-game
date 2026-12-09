@@ -213,7 +213,7 @@ function edPantalla(p) {
 
 /* ---------------- elegir con el rayo ---------------- */
 // se pueden elegir las entidades del mundo y las piezas de los mobs (no la sombra ni los gizmos)
-const edEditable = e => e && e.visible && !e.noElegir && (e.guardar || e.mob);
+const edEditable = e => e && e.visible && !e.noElegir && (e.guardar || e.mob) && PROTOS[e.proto].cat !== 'pincel'; // (lo pintado, con el pincel)
 // la caja de una entidad en su espacio (la del prototipo), algo holgada
 function edCaja(e) {
   const { min, max } = protoDatos(e.proto).caja,
@@ -321,6 +321,7 @@ function edPiezas() {
   ED.piezas = { rejilla: crea('ed_rejilla') };
   for (const k in ED_PIEZAS) ED.piezas[k] = crea(ED_PIEZAS[k]);
   for (let i = 0; i < 8; i++) ED.piezas['q' + i] = crea('ed_esquina');
+  ED.piezas.pincel = crea('ed_pincel');
   return ED.piezas;
 }
 function edPiezasQuitar() {
@@ -364,9 +365,12 @@ function edDibujarPiezas() {
   // rejilla: bajo el foco, encajada a 1 m
   const gy = groundAt(ED.foco[0], ED.foco[2], ED.foco[1] + 2) ?? ED.foco[1];
   pon(P.rejilla, true, [Math.round(ED.foco[0]), gy, Math.round(ED.foco[2])]);
+  // el círculo del pincel, en el suelo bajo el ratón
+  const pp = ED.modo === 'pincel' && !ED.orb && ED.pincel.pos;
+  pon(P.pincel, !!pp, pp || ED.foco, 0, null, ED.pincel.r, ED.pincel.borrar || ED.pincel.trazo?.borrar ? 2 : 0);
   const e = ENTS.get(ED.sel);
   if (!e) {
-    for (const k in P) if (k !== 'rejilla') pon(P[k], false);
+    for (const k in P) if (k !== 'rejilla' && k !== 'pincel') pon(P[k], false);
     return;
   }
   const c = edCentro(e),
@@ -776,6 +780,8 @@ function edAplicar(paso, alReves) {
   if (paso.tipo === 'cambiar') {
     const e = ENTS.get(paso.id);
     if (e) edPoner(e, alReves ? paso.antes : paso.despues);
+  } else if (paso.tipo === 'trazo') {
+    pincelAplicar(paso, alReves);
   } else if (paso.tipo === 'mob') {
     const e = ENTS.get(paso.id);
     if (e && e.mob) edMobPoner(e, alReves ? paso.antes : paso.despues);
@@ -807,7 +813,7 @@ function edDeshacer(rehacer) {
   a.push(paso);
   edAviso(
     (rehacer ? 'Rehecho: ' : 'Deshecho: ') +
-      { cambiar: 'cambiar ', mob: 'cambiar ', crear: 'crear ', borrar: 'borrar ' }[paso.tipo] +
+      { cambiar: 'cambiar ', mob: 'cambiar ', crear: 'crear ', borrar: 'borrar ', trazo: 'pincel ' }[paso.tipo] +
       paso.id
   );
 }
@@ -836,15 +842,18 @@ function edPaso(dtR, t) {
   edCamaraLeer({ yaw: rc.yaw, pitch: rc.pitch, dist: rc.dist, target: [rc.tx, rc.ty, rc.tz], time: t });
   if (ED.sel && !ENTS.has(ED.sel)) edSeleccionar(null);
   if (!ED.arr && !ED.orb) ED.eje = edAsa(...ED.raton);
-  canvas.style.cursor = ED.arr
-    ? ED.arr.modal
-      ? 'move'
-      : 'grabbing'
-    : ED.orb
-      ? 'grabbing'
-      : ED.eje
-        ? 'grab'
-        : 'default';
+  canvas.style.cursor =
+    ED.modo === 'pincel' && !ED.orb
+      ? 'crosshair'
+      : ED.arr
+        ? ED.arr.modal
+          ? 'move'
+          : 'grabbing'
+        : ED.orb
+          ? 'grabbing'
+          : ED.eje
+            ? 'grab'
+            : 'default';
   edDibujarPiezas();
   return rc;
 }
@@ -867,6 +876,7 @@ canvas.addEventListener('pointerdown', e => {
   if (e.button === 1 || (e.button === 2 && e.shiftKey)) ED.orb = { x: e.clientX, y: e.clientY, mover: true };
   else if (e.button === 2) ED.orb = { x: e.clientX, y: e.clientY, mover: false };
   else if (e.button === 0) {
+    if (ED.modo === 'pincel') return void pincelRaton('bajar', e);
     const asa = edAsa(e.clientX, e.clientY);
     if (asa && edOpEmpezar(ED_OP_ASA[asa] || 'escalar', asa)) return;
     const ray = edRayo(e.clientX, e.clientY),
@@ -893,11 +903,13 @@ canvas.addEventListener('pointermove', e => {
     }
     return;
   }
+  if (ED.modo === 'pincel') return void pincelRaton('mover', e);
   if (ED.arr) edOpMover(e.ctrlKey);
 });
 const edSoltar = () => {
   if (!ED.on) return;
   if (ED.arr && !ED.arr.modal) edOpAcabar();
+  if (ED.pincel.trazo) pincelRaton('soltar');
   ED.orb = null;
 };
 canvas.addEventListener('pointerup', edSoltar);
@@ -955,13 +967,16 @@ addEventListener('keydown', e => {
     const s = ENTS.get(ED.sel);
     if (s) ED.foco = edCentro(s);
   } else if (e.code === 'KeyB') edBiblioteca();
+  else if (e.code === 'KeyP') edHerramienta('pincel');
 });
 addEventListener('keyup', e => ED.teclas.delete(e.code));
 addEventListener('blur', () => ED.teclas.clear());
 // cambiar de herramienta (barra de arriba o G/R/S)
 function edHerramienta(modo) {
   ED.modo = modo;
+  if (modo === 'pincel') edSeleccionar(null); // (con el pincel no se elige: se pinta)
   edBarra();
+  edProps();
 }
 
 /* ---------------- textos en pantalla ---------------- */
@@ -969,7 +984,7 @@ const edHudEl = document.createElement('div');
 edHudEl.id = 'edHud';
 edHudEl.innerHTML =
   '<div class="ed-cab"><b>EDITOR</b> <span id="edInfo"></span></div>' +
-  '<div class="ed-ayuda">clic: elegir · G/R/S: mover/girar/escalar (X/Y/Z: eje) · Ctrl: imán · clic der.: orbitar (+WASD/QE: volar) · Shift+clic der.: desplazar · rueda: zoom · F: centrar · Ctrl+C/V · Supr · Ctrl+Z / Ctrl+Shift+Z · B: biblioteca · F2: salir</div>' +
+  '<div class="ed-ayuda">clic: elegir · G/R/S: mover/girar/escalar (X/Y/Z: eje) · Ctrl: imán · clic der.: orbitar (+WASD/QE: volar) · Shift+clic der.: desplazar · rueda: zoom · F: centrar · Ctrl+C/V · Supr · Ctrl+Z / Ctrl+Shift+Z · P: pincel · B: biblioteca · F2: salir</div>' +
   '<div class="ed-aviso" id="edAviso"></div>';
 document.body.appendChild(edHudEl);
 function edHud(on) {

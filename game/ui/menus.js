@@ -41,6 +41,7 @@ addEventListener(
       closeMenu(false);
       return;
     }
+    if (ED.on && e.code === 'KeyP') return; // (en el editor, P es el pincel)
     if ((e.code === 'KeyO' || e.code === 'KeyP' || e.code === 'KeyM') && !e.repeat) {
       const el = e.code === 'KeyO' ? menuEl : e.code === 'KeyP' ? adminEl : musicEl;
       if (panelEl === el) closeMenu(true);
