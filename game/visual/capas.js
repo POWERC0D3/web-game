@@ -8,7 +8,7 @@ const CAPAS = [];
 const CAPA_NORMAL = { nombre: '', tinte: [1, 1, 1], cuanto: 0, brillo: 1, opacidad: 1, pulso: 0 };
 for (let n = 0; n < 16; n++) CAPAS.push({ ...CAPA_NORMAL, nombre: n ? 'libre ' + n : 'normal' });
 // las que ya tienen uso
-Object.assign(CAPAS[1], { nombre: 'seleccionada', tinte: [1, 0.85, 0.45], cuanto: 0.55, brillo: 1.4, pulso: 0.35 });
+Object.assign(CAPAS[1], { nombre: 'seleccionada', tinte: [1, 0.85, 0.45], cuanto: 0, brillo: 1.45, pulso: 0.08 });
 Object.assign(CAPAS[2], { nombre: 'golpe', tinte: [1, 1, 1], cuanto: 0.8, brillo: 1.3 });
 Object.assign(CAPAS[3], { nombre: 'fantasma', opacidad: 0.2 });
 Object.assign(CAPAS[4], { nombre: 'oculta', opacidad: 0 });

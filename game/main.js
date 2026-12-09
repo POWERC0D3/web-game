@@ -48,6 +48,7 @@
 //@include ui/rendimiento.js
 //@include ui/panel-rendimiento.js
 //@include ui/comandos.js
+//@include editor/editor.js
 //@include nucleo/depurar.js
 //@include visual/estilo.js
 //@include visual/personaje-legible.js

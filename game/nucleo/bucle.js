@@ -114,6 +114,7 @@ function frame(now) {
     (MAP.e > 0.01 || Math.abs(cam.dist - cam.distT * cam.zoom) < 0.01 * cam.dist)
   )
     size();
+  if (ED.on) RC = edCamara(); // el editor lleva su propia cámara
   if (HOL.shake > 0.01) {
     const a = HOL.shake * HOL.shake * 0.12;
     RC.tx += (Math.random() - 0.5) * a;
@@ -124,7 +125,12 @@ function frame(now) {
   mapHover();
   {
     const show =
-      started && !menuOpen && !MAP.on && !document.pointerLockElement && !matchMedia('(pointer:coarse)').matches;
+      started &&
+      !menuOpen &&
+      !MAP.on &&
+      !ED.on &&
+      !document.pointerLockElement &&
+      !matchMedia('(pointer:coarse)').matches;
     if (show !== G.phint) {
       G.phint = show;
       phintEl.style.display = show ? 'block' : 'none';
@@ -148,8 +154,8 @@ function frame(now) {
       tx: (ty * AW) / AH,
       ty,
       mg: 0.9,
-      hx: hero.x,
-      hz: hero.z,
+      hx: ED.on ? ED.foco[0] : hero.x, // (con el editor, lo que se ve alrededor del foco)
+      hz: ED.on ? ED.foco[2] : hero.z,
       r2: R * R,
       islets: ISL_CULL,
       main: ISL_MAIN,
@@ -206,7 +212,8 @@ function frame(now) {
   perfMark('prep');
   const gq = perfGpuBegin(),
     dq = gq ? null : depGpuBegin();
-  renderer.render(G.world, {
+  edPaso(dtR, G.frameUlt);
+  const fr = {
     raw: ADM.nopix,
     width: AW,
     height: AH,
@@ -217,10 +224,15 @@ function frame(now) {
     target: [RC.tx, RC.ty, RC.tz],
     changedRows: changed,
     sky: G.sky,
-    dof: G.dof,
+    dof: ED.on ? null : G.dof, // (en el editor, sin desenfoque: los gizmos van muy cerca de la cámara)
     sortHold: GFX.sort,
     parallelSort: ORDEN_PAR,
-    isle: [hero.x, hero.z, radioCarga() >= 99 ? 999 : lerp(radioCarga(), 40, MAP.e), G.staticEnd],
+    isle: [
+      ED.on ? ED.foco[0] : hero.x,
+      ED.on ? ED.foco[2] : hero.z,
+      radioCarga() >= 99 ? 999 : lerp(radioCarga(), 40, MAP.e),
+      G.staticEnd
+    ],
     f3: HOL.f3,
     f3d: HOL.f3d,
     f4: ABX.f4,
@@ -235,7 +247,9 @@ function frame(now) {
     actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y],
     grass: [calmaHierba(), 0.7 + WX.wind, G.grassStart, G.staticEnd],
     style: estiloFrame(t)
-  });
+  };
+  renderer.render(G.world, fr);
+  G.frameUlt = fr;
   perfGpuEnd(gq);
   depGpuEnd(dq);
   depDibujo(changed.length);
@@ -407,6 +421,9 @@ globalThis.__game = {
   ENT_POOL,
   ENTS,
   MOBS,
+  ED,
+  edPantalla,
+  edCentro,
   mobCrear,
   mobGolpe,
   entCrear,

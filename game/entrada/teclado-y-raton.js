@@ -1,6 +1,7 @@
 /* ---------------- entrada ---------------- */
 addEventListener('keydown', e => {
   if (!G) return; // aún construyendo la isla (la pantalla de carga sigue delante)
+  if (ED.on) return; // el editor tiene sus propias teclas (editor/editor.js)
   // con el panel de admin abierto se puede seguir andando (para ver los ajustes en movimiento), salvo escribiendo en él
   if (menuOpen && !(panelEl === adminEl && !/^(SELECT|TEXTAREA)$/.test(e.target.tagName))) return;
   if (e.code === 'Tab') e.preventDefault();
@@ -44,6 +45,7 @@ function nextView() {
 let lockOk = true;
 function lockMouse() {
   skipMenu = false;
+  if (ED.on) return; // en el editor el ratón va suelto
   if (!canvas.requestPointerLock) {
     lockOk = false;
     return;
@@ -76,6 +78,7 @@ const joyEl = document.getElementById('joy'),
   knob = document.getElementById('knob');
 let camDrag = null;
 canvas.addEventListener('pointerdown', e => {
+  if (ED.on) return;
   if (!Snd.ctx) startAudio();
   if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5 && !joy) {
     joy = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -125,7 +128,7 @@ const endPtr = e => {
   if (camDrag && e.pointerId === camDrag.id) camDrag = null;
 };
 document.addEventListener('mousedown', e => {
-  if (MAP.on) return;
+  if (MAP.on || ED.on) return;
   if (e.target === canvas || document.pointerLockElement === canvas) {
     vbCancelar();
     persActividad();
@@ -229,6 +232,7 @@ canvas.addEventListener(
   'wheel',
   e => {
     e.preventDefault();
+    if (ED.on) return;
     const now = performance.now();
     if (MAP.on) {
       if (e.deltaY < 0 && now - MAP.t > 250) {

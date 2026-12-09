@@ -66,7 +66,7 @@ function entEstampar(e) {
     a22 = c * kz,
     [px, py, pz] = e.pos,
     vis = e.visible ? 1 : 0,
-    capa = e.capa * 65536;
+    capa = (e.capaVer ?? e.capa) * 65536; // capaVer: solo cómo se ve (el editor resalta así lo seleccionado)
   for (let j = 0; j < p.n; j++) {
     const o = j * 16,
       q = (ENT_POOL.i0 + e.i + j) * 16,
