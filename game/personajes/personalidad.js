@@ -1346,6 +1346,12 @@ function persPaso(dt, sp) {
   Object.assign(PT, POSE0);
   PERS.ojo = 0;
   PERS.grieta = 1;
+  // hablando (chat): la cabeza y el sombrero se mueven con cada sílaba
+  if (HABLA.k > 0 && !DORM.on) {
+    PT.hood += HABLA.k * 0.16;
+    PT.dy += HABLA.k * 0.012;
+    PT.sy *= 1 + HABLA.k * 0.025;
+  }
   if (DORM.on) dormPose(PT);
   else if (PERS.acc && G0) {
     PERS.prev = PERS.at;

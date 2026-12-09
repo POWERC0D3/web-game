@@ -1,0 +1,384 @@
+/* ---- comandos del chat («/algo»): para controlar cosas sin llenar la pantalla de botones ----
+   Añadir uno: cmd(['nombre', 'alias'], '/nombre <arg>', 'qué hace', args => 'respuesta', () => [opciones para Tab]).
+   La función recibe las palabras que van detrás; lo que devuelva (texto) sale en el chat. Un error, con throw. */
+const COMANDOS = [];
+function cmd(nombres, uso, ayuda, fn, opciones) {
+  COMANDOS.push({ n: nombres, uso, ayuda, fn, opciones });
+}
+// sin tildes ni mayúsculas, para comparar lo que se escribe
+const sinTilde = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const buscar = (lista, q, clave = x => x) => {
+  const n = sinTilde(q);
+  return lista.find(x => sinTilde(clave(x)) === n) || lista.find(x => sinTilde(clave(x)).startsWith(n));
+};
+const cmdDe = nombre => COMANDOS.find(c => c.n.includes(sinTilde(nombre)));
+const si = v => (v ? 'activado' : 'desactivado');
+const horaTexto = () => {
+  const hr = ((((WX.day - 0.3) * 24 + 12) % 24) + 24) % 24,
+    hh = Math.floor(hr),
+    mm = Math.floor((hr - hh) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} (${PHASE(WX.day)})`;
+};
+function irA(x, y, z) {
+  Object.assign(hero, { x, y: y + 0.4, z, vx: 0, vy: 0, vz: 0, ground: false });
+  cam.tx = hero.x;
+  cam.tz = hero.z;
+}
+const guardarGfx = () => {
+  try {
+    localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
+  } catch (e) {}
+  distShow.forEach(f => f());
+};
+
+function comandoEjecutar(linea) {
+  const [cab = '', ...args] = linea.slice(1).trim().split(/\s+/);
+  const c = cmdDe(cab);
+  if (!c) return chatLinea(`No conozco «/${cab}». Escribe /help para ver la lista.`, 'error');
+  try {
+    const r = c.fn(args.filter(Boolean));
+    if (r) chatLinea(r, 'sis');
+  } catch (err) {
+    chatLinea(err.message || String(err), 'error');
+  }
+}
+// lo que encaja con lo escrito (para la lista bajo la caja)
+function comandoSugerencias(v) {
+  const partes = v.slice(1).split(/\s+/),
+    cab = sinTilde(partes[0] || '');
+  if (partes.length > 1) {
+    const c = cmdDe(cab);
+    return c ? [c] : [];
+  }
+  return COMANDOS.filter(c => c.n.some(n => n.startsWith(cab)));
+}
+// Tab: completa el comando o, si ya está, su primera palabra
+function comandoCompletar(v) {
+  if (v[0] !== '/') return null;
+  const partes = v.slice(1).split(' ');
+  if (partes.length === 1) {
+    const c = COMANDOS.find(c => c.n.some(n => n.startsWith(sinTilde(partes[0]))));
+    if (!c) return null;
+    return '/' + c.n.find(n => n.startsWith(sinTilde(partes[0]))) + ' ';
+  }
+  const c = cmdDe(partes[0]);
+  if (!c || !c.opciones) return null;
+  const ult = partes[partes.length - 1],
+    o = c.opciones(partes.slice(1, -1)).find(x => sinTilde(x).startsWith(sinTilde(ult)));
+  if (!o) return null;
+  partes[partes.length - 1] = o;
+  return '/' + partes.join(' ') + ' ';
+}
+
+/* ---------------- la lista ---------------- */
+cmd(['help', 'ayuda', '?'], '/help [comando]', 'esta lista, o la ayuda de un comando', ([q]) => {
+  if (q) {
+    const c = cmdDe(q.replace(/^\//, ''));
+    if (!c) throw new Error(`No hay ningún comando «${q}».`);
+    if (c.n[0] === 'admin') return cmdDe('admin').fn(['help']);
+    return (
+      `${c.uso} — ${c.ayuda}` +
+      (c.n.length > 1
+        ? `\nTambién: ${c.n
+            .slice(1)
+            .map(n => '/' + n)
+            .join(', ')}`
+        : '')
+    );
+  }
+  return (
+    'Comandos (Tab completa, ↑/↓ recupera lo último):\n' +
+    COMANDOS.map(c => `${c.uso} — ${c.ayuda}`).join('\n') +
+    '\nSin «/», lo que escribas lo dice tu personaje.'
+  );
+});
+
+const ADMIN_SUB = {
+  panel: ['abre el panel de admin (P)', () => (openPanel(adminEl), 'Panel de admin abierto.')],
+  vuelo: [
+    'volar (Espacio sube, C baja)',
+    () => (document.getElementById('aFly').click(), 'Vuelo ' + si(ADM.fly) + '.')
+  ],
+  rapido: ['correr mucho más', () => (document.getElementById('aFast').click(), 'Modo rápido ' + si(ADM.fast) + '.')],
+  camara: [
+    'cámara libre (sin límites de zoom ni ángulo)',
+    () => (document.getElementById('aCam').click(), 'Cámara libre ' + si(ADM.cam) + '.')
+  ],
+  pixeles: ['imagen sin pixelar', () => (document.getElementById('aPix').click(), 'Pixelado ' + si(!ADM.nopix) + '.')],
+  hitbox: [
+    'ver las colisiones',
+    () => (document.getElementById('aHit').click(), 'Colisiones visibles ' + si(ADM.hit) + '.')
+  ],
+  estamina: [
+    'estamina infinita',
+    () => (document.getElementById('mStam').click(), 'Estamina infinita ' + si(ST.inf) + '.')
+  ]
+};
+cmd(
+  ['admin'],
+  '/admin <panel|help|vuelo|…>',
+  'el panel de admin y sus opciones',
+  ([s]) => {
+    if (!s || sinTilde(s) === 'help' || sinTilde(s) === 'ayuda')
+      return (
+        'Admin:\n' +
+        Object.entries(ADMIN_SUB)
+          .map(([k, [a]]) => `/admin ${k} — ${a}`)
+          .join('\n')
+      );
+    const k = buscar(Object.keys(ADMIN_SUB), s);
+    if (!k) throw new Error(`/admin no tiene «${s}». Mira /admin help.`);
+    return ADMIN_SUB[k][1]();
+  },
+  () => ['help', ...Object.keys(ADMIN_SUB)]
+);
+cmd(['performance', 'perf', 'rendimiento'], '/performance', 'muestra u oculta el desglose de rendimiento', () => {
+  document.getElementById('aProf').click();
+  return 'Rendimiento ' + si(GFX.prof) + (GFX.prof ? ' (arriba a la izquierda).' : '.');
+});
+cmd(['bench'], '/bench', 'prueba de rendimiento automática (~1 min, no toques nada)', () => {
+  if (PERF.bench) throw new Error('Ya hay una prueba en marcha.');
+  document.getElementById('aBench').click();
+  return 'Midiendo… al acabar, el resultado está en /admin panel.';
+});
+cmd(['fps'], '/fps', 'fotogramas por segundo y splats en pantalla', () => statsEl.textContent || '…');
+cmd(
+  ['tp', 'ir'],
+  '/tp <sitio|x z|spawn>',
+  'teletransporte',
+  args => {
+    if (!args.length) return 'Sitios: ' + Object.keys(TPS).join(', ') + '. O /tp x z.';
+    if (args.length >= 2 && !isNaN(+args[0]) && !isNaN(+args[1])) {
+      const x = +args[0],
+        z = +args[1],
+        y = groundAt(x, z, GY + 30);
+      irA(x, y ?? GY + 2, z);
+      return `Ahora en ${x.toFixed(1)}, ${z.toFixed(1)}` + (y === null ? ' (no hay suelo: cayendo…).' : '.');
+    }
+    const q = args.join(' '),
+      k = sinTilde(q) === 'spawn' ? 'inicio' : buscar(Object.keys(TPS), q);
+    if (!k) throw new Error(`No conozco «${q}». Sitios: ${Object.keys(TPS).join(', ')}.`);
+    const [x, y, z] = TPS[k];
+    irA(x + 0.3, y, z + 0.3);
+    return 'Ahora en ' + k + '.';
+  },
+  () => ['spawn', ...Object.keys(TPS)]
+);
+cmd(['pos', 'donde'], '/pos', 'tus coordenadas', () => {
+  const near = landmarks()
+    .slice(1)
+    .map(L => [L, Math.hypot(L.p[0] - hero.x, L.p[2] - hero.z)])
+    .sort((a, b) => a[1] - b[1])[0];
+  return (
+    `x ${hero.x.toFixed(2)} · y ${hero.y.toFixed(2)} · z ${hero.z.toFixed(2)}` +
+    (near ? ` · cerca de ${near[0].n}` : '')
+  );
+});
+cmd(
+  ['hora', 'time'],
+  '/hora [0–24|hh:mm|pausa]',
+  'la hora del día, o cambiarla / congelarla',
+  ([a]) => {
+    if (!a) return 'Son las ' + horaTexto() + (WX.stopDay ? ', con la hora parada.' : '.');
+    if (/^(pausa|para|stop|sigue)$/.test(sinTilde(a))) {
+      WX.stopDay = sinTilde(a) === 'sigue' ? false : !WX.stopDay;
+      refreshMenu();
+      return WX.stopDay ? 'Hora parada.' : 'La hora vuelve a correr.';
+    }
+    const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(a);
+    if (!m || +m[1] > 24) throw new Error('Pon una hora de 0 a 24 (por ejemplo /hora 21 o /hora 6:30).');
+    const h = +m[1] + (+m[2] || 0) / 60;
+    WX.day = ((((h - 12) / 24 + 0.3) % 1) + 1) % 1;
+    refreshMenu();
+    return 'Ahora son las ' + horaTexto() + '.';
+  },
+  () => ['pausa', 'sigue', '6', '12', '19', '0']
+);
+cmd(['dia'], '/dia', 'mediodía', () => cmdDe('hora').fn(['12']));
+cmd(['noche'], '/noche', 'medianoche', () => cmdDe('hora').fn(['0']));
+cmd(
+  ['tiempo', 'ciclo'],
+  '/tiempo <1|5|20>',
+  'velocidad del ciclo del día',
+  ([a]) => {
+    const n = +a;
+    if (!(n >= 0.1 && n <= 200)) return `El día va a ×${ADM.ts}. Pon /tiempo 1, 5, 20…`;
+    ADM.ts = n;
+    WX.len = DAY_LEN / n;
+    refreshMenu();
+    return `El día va ahora a ×${n}.`;
+  },
+  () => ['1', '5', '20']
+);
+cmd(
+  ['clima'],
+  '/clima <auto|despejado|lluvia|…>',
+  'cambia el tiempo',
+  ([a]) => {
+    const op = ['auto', ...WEATHERS.map(w => w[0])];
+    if (!a) return `Ahora: ${WX.state}${WX.lock ? ' (fijo)' : ' (va cambiando)'}. Opciones: ${op.join(', ')}.`;
+    const w = buscar(op, a);
+    if (!w) throw new Error('Clima: ' + op.join(', ') + '.');
+    adminEl.querySelector(`[data-w="${w}"]`).click();
+    return w === 'auto' ? 'El tiempo vuelve a cambiar solo.' : 'Clima: ' + w + '.';
+  },
+  () => ['auto', ...WEATHERS.map(w => w[0])]
+);
+cmd(
+  ['personaje', 'pj', 'char'],
+  '/personaje <nombre|1–8>',
+  'cambia de personaje',
+  args => {
+    const lista = CHARS.map((c, i) => `${i + 1} ${c.name}`).join(', ');
+    if (!args.length) return `Llevas a ${CH.name}. Personajes: ${lista}.`;
+    const q = args.join(' ');
+    let i = +q - 1;
+    if (!(i >= 0 && i < CHARS.length)) {
+      const c = buscar(CHARS, q, c => c.name) || buscar(CHARS, q, c => c.id);
+      i = c ? CHARS.indexOf(c) : -1;
+    }
+    if (i < 0) throw new Error('Personajes: ' + lista + '.');
+    if (i !== CHI) setChar(i);
+    return 'Ahora llevas a ' + CH.name + '.';
+  },
+  () => CHARS.map(c => c.name)
+);
+let musicaAntes = 60; // el volumen de la música antes de /musica off
+const TECLA = { x: 'X', q: 'Q', e: 'E', izq: 'LMB', lmb: 'LMB', clic: 'LMB', der: 'RMB', rmb: 'RMB', shift: 'Shift' };
+cmd(
+  ['grimorio', 'hab'],
+  '/grimorio [tecla habilidad|reset]',
+  'mira o cambia las habilidades equipadas',
+  ([t, ...h]) => {
+    const nom = k => (EQUIP[k] ? ABIL[EQUIP[k]].name : '—');
+    if (!t) return 'Equipado: ' + SLOTS.map(s => `${s.key} ${nom(s.k)}`).join(' · ') + '.';
+    if (sinTilde(t) === 'reset') {
+      grimReiniciar(CH.id);
+      return 'Grimorio de ' + CH.name + ' como al principio.';
+    }
+    const k = TECLA[sinTilde(t)];
+    if (!k) throw new Error('Teclas: x, q, e, izq, der, shift.');
+    const ops = Object.keys(ABIL).filter(a => ABIL[a].slot === k);
+    if (!h.length) return `${k}: ${nom(k)}. Opciones: ${ops.map(a => ABIL[a].name).join(', ')}.`;
+    const q = h.join(' ');
+    if (/^(nada|quitar|ninguna)$/.test(sinTilde(q))) {
+      EQUIP[k] = null;
+      saveInv();
+      return k + ' vacío.';
+    }
+    const a = buscar(ops, q, a => ABIL[a].name) || buscar(ops, q);
+    if (!a) throw new Error(`Para ${k}: ${ops.map(a => ABIL[a].name).join(', ')}.`);
+    EQUIP[k] = a;
+    saveInv();
+    return `${k}: ${ABIL[a].name}.`;
+  },
+  prev => {
+    if (!prev.length) return ['reset', ...Object.keys(TECLA)];
+    const k = TECLA[sinTilde(prev[0])];
+    return k
+      ? Object.keys(ABIL)
+          .filter(a => ABIL[a].slot === k)
+          .map(a => ABIL[a].name.split(' ')[0])
+      : [];
+  }
+);
+cmd(
+  ['radio', 'carga'],
+  '/radio [n] [islas n]',
+  'distancia de carga alrededor (y de las demás islas)',
+  ([a, b, c]) => {
+    if (!a) return `Radio de carga: ${GFX.radius} u · islas: ${GFX.pop} u.`;
+    if (sinTilde(a) === 'islas') {
+      const n = +b;
+      if (!(n >= 6 && n <= 99)) throw new Error('Islas: de 6 a 99.');
+      GFX.pop = n;
+    } else {
+      const n = +a;
+      if (!(n >= 4 && n <= 99)) throw new Error('Radio: de 4 a 99 (99 = todo el mapa).');
+      GFX.radius = n;
+      if (sinTilde(b || '') === 'islas' && +c >= 6) GFX.pop = Math.min(99, +c);
+    }
+    guardarGfx();
+    return `Radio de carga: ${GFX.radius} u · islas: ${GFX.pop} u.`;
+  },
+  () => ['14', '20', '99', 'islas']
+);
+cmd(
+  ['musica', 'music'],
+  '/musica [siguiente|nombre|off|on]',
+  'la música',
+  args => {
+    const q = args.join(' ');
+    if (!q) return `Suena «${SONGS[MUS.idx].name}». Canciones: ${SONGS.map(s => s.name).join(', ')}.`;
+    if (/^(siguiente|next|otra)$/.test(sinTilde(q))) {
+      document.getElementById('aMusNext').click();
+      return 'Siguiente: «' + SONGS[MUS.idx].name + '».';
+    }
+    if (/^(off|on|apagar|encender)$/.test(sinTilde(q))) {
+      const on = /^(on|encender)$/.test(sinTilde(q));
+      if (!on && +volMu.value > 0) musicaAntes = +volMu.value;
+      volMu.value = on ? Math.max(30, musicaAntes) : 0;
+      volMu.oninput();
+      return on ? 'Música encendida.' : 'Música apagada.';
+    }
+    const s = buscar(SONGS, q, s => s.name);
+    if (!s) throw new Error('Canciones: ' + SONGS.map(s => s.name).join(', ') + '.');
+    MUS.idx = MUS.pending = SONGS.indexOf(s);
+    saveMus();
+    refreshMenu();
+    return 'Suena «' + s.name + '».';
+  },
+  () => ['siguiente', 'off', 'on', ...SONGS.map(s => s.name.split(' ')[0])]
+);
+cmd(
+  ['volumen', 'vol'],
+  '/volumen [0–100] | /volumen musica 0–100',
+  'volumen general o de la música',
+  ([a, b]) => {
+    if (!a) return `General ${Math.round(volM.value)} % · música ${Math.round(volMu.value)} %.`;
+    const mus = sinTilde(a).startsWith('mus'),
+      n = +(mus ? b : a);
+    if (!(n >= 0 && n <= 100)) throw new Error('Un número de 0 a 100.');
+    (mus ? volMu : volM).value = n;
+    volM.oninput();
+    return (mus ? 'Música' : 'Volumen general') + ' al ' + n + ' %.';
+  },
+  () => ['musica', '50', '100']
+);
+cmd(
+  ['voz'],
+  '/voz [on|off|tono 0.5–2]',
+  'la voz del personaje al hablar',
+  ([a, b]) => {
+    if (!a) return `Voz ${VOZ.on ? 'activada' : 'desactivada'}, tono ×${VOZ.tono}.`;
+    if (sinTilde(a) === 'tono') {
+      const n = +b;
+      if (!(n >= 0.5 && n <= 2)) throw new Error('Tono de 0.5 (grave) a 2 (agudo).');
+      VOZ.tono = n;
+    } else VOZ.on = /^(on|si|encender)$/.test(sinTilde(a));
+    vozGuardar();
+    return `Voz ${VOZ.on ? 'activada' : 'desactivada'}, tono ×${VOZ.tono}.`;
+  },
+  () => ['on', 'off', 'tono']
+);
+cmd(['tono'], '/tono <0.5–2>', 'tono de la voz (atajo de /voz tono)', ([n]) => cmdDe('voz').fn(['tono', n]));
+cmd(['decir', 'say'], '/decir <texto>', 'tu personaje lo dice (sin salir en el chat como mensaje)', args => {
+  if (!args.length) throw new Error('¿Qué digo?');
+  chatDecir(args.join(' '));
+});
+cmd(['dormir'], '/dormir', 'a la cama del rincón del descanso', () => {
+  if (Math.hypot(hero.x - CAMA[0], hero.z - CAMA[1]) > 2.5) {
+    irA(CAMA[0] + 0.2, GY, CAMA[1] + 0.9);
+    hero.ground = true;
+    hero.y = GY;
+  }
+  setTimeout(dormEmpezar, 120);
+  return 'A dormir…';
+});
+cmd(['respawn', 'inicio', 'spawn'], '/respawn', 'vuelve al punto de inicio', () => {
+  respawn();
+  return 'De vuelta al inicio.';
+});
+cmd(['clear', 'limpiar', 'cls'], '/clear', 'limpia el chat', () => {
+  chatLog.textContent = '';
+});

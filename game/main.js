@@ -31,6 +31,7 @@
 //@include mundo/rincon-del-descanso.js
 //@include mundo/actualizar-mundo.js
 //@include mundo/cielo.js
+//@include ui/chat.js
 //@include entrada/teclado-y-raton.js
 //@include combate/catalogo-habilidades.js
 //@include ui/iconos-voxel.js
@@ -39,6 +40,7 @@
 //@include ui/ajustes-graficos.js
 //@include ui/hitboxes.js
 //@include ui/rendimiento.js
+//@include ui/comandos.js
 //@include visual/estilo.js
 //@include visual/personaje-legible.js
 //@include visual/objetos-legibles.js

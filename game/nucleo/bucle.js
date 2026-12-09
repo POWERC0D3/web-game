@@ -345,6 +345,7 @@ function frame(now) {
     tagEl.style.left = p[0] * 100 + '%';
     tagEl.style.top = p[1] * 100 + '%';
     tagEl.style.display = p[2] && keys.has('Tab') ? 'block' : 'none';
+    chatPaso(dt);
     stamEl.style.width = ((ST.v / ST.max) * 100).toFixed(1) + '%';
     stamEl.style.background = ST.v < ST.wall ? '#e05a5a' : '#ffd166';
   }
