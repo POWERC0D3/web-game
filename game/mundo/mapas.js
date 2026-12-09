@@ -4,8 +4,11 @@
    trozos de 8×8 (TROZO): hoy se cargan todos a la vez; es la base para cargar y descargar por trozos al moverse.
    Añadir un mapa: una entrada en MAPAS con nombre, dentro(x, z), aparicion, sitios y, si se genera, generar/quitar y
    entidades() (su lista de fábrica; lo que se cambie se guarda solo, ver mundo/entidades.js). */
-const MAPA_POOL = { n: 60000, i0: 0, usados: 0 };
+const MAPA_POOL = { n: 90000, i0: 0, usados: 0 };
 const TROZO = 8;
+const SUELO_N = 6, // splats por lado de cada cuadro del suelo del mapa de prueba
+  SUELO_R = 0.075, // y su tamaño (poco más de la mitad de la separación, como el suelo de la isla)
+  SUELO_BORDE = 0.062; // los de la fila del borde, más estrechos hacia fuera: que no asomen al cuadro de al lado
 // el mapa de prueba: lejos de la isla, para que no se dibujen a la vez
 const PRUEBA = { x: 0, z: 2000, medio: 20, y: GY, hecho: false, trozos: [], coll: [], ms: 0 };
 const MAPAS = {
@@ -218,7 +221,10 @@ function generarPrueba() {
   PRUEBA.coll.length = 0;
   PRUEBA.trozos.length = 0;
   PRUEBA.i0 = MAPA_POOL.usados;
-  // el suelo, trozo a trozo (8×8): cuadros de 1 en dos tonos claros
+  // el suelo, trozo a trozo (8×8): cuadros de 1 en dos tonos claros. Splats pequeños y juntos, como el suelo de las islas:
+  // grandes (los de antes, 4×4 de 0,16) se metían en el cuadro de al lado y, a la misma altura, el orden de dibujo
+  // cambiaba con la cámara (bordes ondulados que bailan, y tapaban lo que se pone encima). Por eso, además, un tono va
+  // 3 mm más alto: así siempre se sabe cuál queda encima
   for (let tz = -M; tz < M; tz += TROZO)
     for (let tx = -M; tx < M; tx += TROZO) {
       const a = MAPA_POOL.usados;
@@ -226,10 +232,20 @@ function generarPrueba() {
         for (let cx = 0; cx < TROZO; cx++) {
           const u = tx + cx,
             v = tz + cz,
-            col = PACK[((u + v) & 1 ? MP.suelo : MP.sueloB)[0]];
-          for (let j = 0; j < 4; j++)
-            for (let i = 0; i < 4; i++)
-              mpSplat(X + u + (i + 0.5) / 4, Y - 0.012, Z + v + (j + 0.5) / 4, 0.16, 0.012, 0.16, col);
+            claro = (u + v) & 1,
+            col = PACK[(claro ? MP.suelo : MP.sueloB)[0]],
+            y = Y - 0.012 + (claro ? 0 : 0.003);
+          for (let j = 0; j < SUELO_N; j++)
+            for (let i = 0; i < SUELO_N; i++)
+              mpSplat(
+                X + u + (i + 0.5) / SUELO_N,
+                y,
+                Z + v + (j + 0.5) / SUELO_N,
+                i % (SUELO_N - 1) ? SUELO_R : SUELO_BORDE,
+                0.012,
+                j % (SUELO_N - 1) ? SUELO_R : SUELO_BORDE,
+                col
+              );
         }
       PRUEBA.trozos.push({ tx, tz, i0: a, i1: MAPA_POOL.usados });
     }
