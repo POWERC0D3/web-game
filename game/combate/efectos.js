@@ -92,8 +92,10 @@ function fxUpdate(dt) {
       q.y += q.vy * dt;
       const nx = q.cx + Math.cos(q.ang) * q.rad,
         nz = q.cz + Math.sin(q.ang) * q.rad;
-      q.vx = (nx - q.x) / dt;
-      q.vz = (nz - q.z) / dt;
+      if (dt > 0) {
+        q.vx = (nx - q.x) / dt;
+        q.vz = (nz - q.z) / dt;
+      }
       q.x = nx;
       q.z = nz;
     } else {

@@ -23,3 +23,20 @@
 #bocadillo:before,#bocadillo:after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);border:8px solid transparent;border-top-color:var(--ink2)}
 #bocadillo:after{border-width:5px;border-top-color:var(--cream)}
 #bocadillo:empty:before,#bocadillo:empty:after{display:none}
+
+/* /pausa y /velocidad: una etiqueta arriba en el centro mientras el tiempo no sea el normal */
+#tiempoTag {
+  display: none;
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 3px 10px;
+  font: 12px/1.2 var(--pf);
+  letter-spacing: 0.12em;
+  color: #eef0fb;
+  background: rgba(10, 12, 26, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}

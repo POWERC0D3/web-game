@@ -257,12 +257,14 @@
       }
       for (const g of barco.gente) {
         if (g.est === 'aire') {
+          if (g.cae) g.giro += 0.32; // el que se cae da vueltas
           g.vy += 0.12;
           g.x += g.vx;
           g.y += g.vy;
           if (g.vy > 0 && g.y + 4 >= superficie(g.x + 2)) {
             g.est = 'agua';
-            g.t = 1.4;
+            g.cae = false;
+            g.t = g.giro ? 2.2 : 1.4;
             salpicar(g.x + 2, superficie(g.x + 2), 12, 3);
             empujar(g.x + 2, 6, 4.5);
           }
@@ -308,6 +310,7 @@
       if (cieloAlto > H * 0.12) tipos.push(dia < 0.3 ? 'fugaz' : 'gaviota', 'gaviota');
       if (sentados.length && visible && barco.y > 22) tipos.push('chapuzon');
       if (visible) tipos.push('farolillo');
+      if (forzado === 'caida') return tirarDelBarco(barco.x < W / 2 ? 1 : -1, true);
       const tipo = forzado || (primero && sentados.length ? 'saludo' : tipos[(Math.random() * tipos.length) | 0]);
       primero = false;
       if (tipo === 'saludo') {
@@ -418,12 +421,17 @@
         x0 = Math.round(B.x - a / 2),
         base = Math.round(B.y) - 2, // la borda; dos filas más abajo, el agua
         dy = x => Math.round(B.incl * (x - B.x)),
-        pj = (g, x, y, filas = 6) => {
+        pj = (g, x, y, filas = 6, giro = 0) => {
           const s = PJ[g.id];
           for (let r = 0; r < filas; r++)
             for (let c = 0; c < 5; c++) {
               const ch = s.f[r][c];
-              if (ch !== '.') px(x + c, y + r, s.c[ch]);
+              if (ch === '.') continue;
+              // girado (0..3 cuartos de vuelta) alrededor del centro del dibujo
+              const u = c - 2,
+                v = r - 3,
+                [ru, rv] = giro === 1 ? [-v, u] : giro === 2 ? [-u, -v] : giro === 3 ? [v, -u] : [u, v];
+              px(x + 2 + ru, y + 3 + rv, s.c[ch]);
             }
           // saludando: el brazo arriba, moviéndose
           if (g.saluda > 0 && filas === 6) {
@@ -545,7 +553,7 @@
       }
       // quien salta y quien nada (solo asoma la cabeza)
       for (const g of B.gente)
-        if (g.est === 'aire') pj(g, g.x, g.y);
+        if (g.est === 'aire') pj(g, g.x, g.y, 6, g.cae ? (g.giro | 0) & 3 : 0);
         else if (g.est === 'agua') pj(g, g.x, superficie(g.x + 2) - 2, 3);
       // farolillos que suben, con su halo
       for (const f of sucesos.farolillos) {
@@ -691,7 +699,29 @@
       if (gotas.length < 160) gotas.push({ x: x ?? 8 + Math.random() * (W - 16), y: -2, vx: 0, vy: 0.5, chica: false });
     }
     // el ratón: rozando la superficie la arrastra; atravesándola deprisa, salpica
+    // el ratón sobre el barco: a veces uno pierde el equilibrio y se cae (y vuelve nadando)
+    function tirarDelBarco(d, forzado) {
+      const sentados = barco.gente.filter(g => g.est === 'sentado'),
+        ahora = performance.now();
+      if (tFinal >= 0 || !sentados.length || (barco.gente.length > 1 && sentados.length < 2)) return;
+      if (!forzado && (ahora < (barco.caidaT || 0) || Math.random() > 0.35)) return;
+      barco.caidaT = ahora + 1500;
+      const g = sentados[(Math.random() * sentados.length) | 0];
+      Object.assign(g, {
+        est: 'aire',
+        cae: true,
+        giro: 0,
+        x: asiento(g),
+        y: barco.y - 8,
+        vx: d * (0.6 + Math.random() * 0.3),
+        vy: -1.5
+      });
+      empujar(barco.x, 4, 2.5); // y el barco se bambolea
+    }
     function moverRaton(x, y, ahora) {
+      const sobre = Math.abs(x - barco.x) < barco.ancho / 2 + 2 && y > barco.y - 14 && y < barco.y + 3;
+      if (sobre && !barco.raton) tirarDelBarco(raton && x < raton.x ? -1 : 1);
+      barco.raton = sobre;
       if (raton && ahora - raton.t < 200) {
         const dx = x - raton.x,
           dy = y - raton.y,
@@ -1040,7 +1070,7 @@
           }
         } else if (d.t === 'raton') moverRaton(d.x, d.y, performance.now());
         else if (d.t === 'clic') clic(d.x);
-        // (para probar: CARGA.suceso('pez'), CARGA.barco('vela'))
+        // (para probar: CARGA.suceso('pez'), CARGA.suceso('caida'), CARGA.barco('vela'))
         else if (d.t === 'suceso') suceso(d.tipo);
         else if (d.t === 'barco')
           Object.assign(barco, { tipo: d.tipo, ancho: barco.gente.length * 6 + (d.tipo === 'vela' ? 10 : 8) });

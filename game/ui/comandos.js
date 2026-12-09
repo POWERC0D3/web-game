@@ -234,6 +234,47 @@ cmd(
   },
   prev => (prev.length ? ['on', 'off'] : Object.keys(VER))
 );
+/* el tiempo del juego: pausa, velocidad y reiniciar. Arriba en el centro sale «PAUSA» o «×0,25» mientras no sea normal */
+const tiempoTag = document.createElement('div');
+tiempoTag.id = 'tiempoTag';
+document.body.appendChild(tiempoTag);
+function tiempoEtiqueta() {
+  const txt = TIEMPO.pausa ? 'PAUSA' : TIEMPO.escala !== 1 ? '×' + String(TIEMPO.escala).replace('.', ',') : '';
+  tiempoTag.textContent = txt;
+  tiempoTag.style.display = txt ? 'block' : 'none';
+}
+cmd(
+  ['pausa', 'pause'],
+  '/pausa [on|off]',
+  'congela el juego (la cámara y el chat siguen)',
+  ([a]) => {
+    const q = a === undefined ? !TIEMPO.pausa : onOff(a);
+    if (q === null) throw new Error('Pon on u off (o nada, para cambiarla).');
+    TIEMPO.pausa = q;
+    tiempoEtiqueta();
+    return TIEMPO.pausa ? 'En pausa. /pausa para seguir.' : 'Sigue el juego.';
+  },
+  () => ['on', 'off']
+);
+cmd(
+  ['velocidad', 'speed', 'lento'],
+  '/velocidad [x]',
+  'el juego a otra velocidad: 0.25 cámara lenta, 2 el doble, 1 normal',
+  ([a]) => {
+    if (a === undefined) return 'Velocidad: ×' + TIEMPO.escala + (TIEMPO.pausa ? ' (en pausa).' : '.');
+    const v = +String(a).replace(',', '.').replace(/^x/i, '');
+    if (!(v >= 0.05 && v <= 4)) throw new Error('De 0.05 a 4 (1 = normal).');
+    TIEMPO.escala = v;
+    TIEMPO.pausa = false;
+    tiempoEtiqueta();
+    return 'Velocidad ×' + v + (v < 1 ? ' (cámara lenta).' : v > 1 ? '.' : ' (normal).');
+  },
+  () => ['0.1', '0.25', '0.5', '1', '2']
+);
+cmd(['reiniciar', 'restart', 'reload'], '/reiniciar', 'vuelve a cargar el juego entero', () => {
+  setTimeout(() => location.reload(), 150);
+  return 'Reiniciando…';
+});
 cmd(['performance', 'perf', 'rendimiento'], '/performance', 'muestra u oculta el desglose de rendimiento', () => {
   document.getElementById('aProf').click();
   return 'Rendimiento ' + si(GFX.prof) + (GFX.prof ? ' (arriba a la izquierda).' : '.');

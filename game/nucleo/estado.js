@@ -98,6 +98,9 @@ try {
 if (!(GFX.radius >= 4 && GFX.radius <= 20)) GFX.radius = 14;
 if (!(GFX.pop >= 6 && GFX.pop <= 32)) GFX.pop = 18;
 if (GFX.gradual === undefined) GFX.gradual = true;
+// el reloj del juego: avanza con la velocidad (/velocidad) y se para en pausa (/pausa). La cámara y la interfaz
+// siguen con el tiempo real, para responder aunque esté parado
+const TIEMPO = { escala: 1, pausa: false, reloj: 0 };
 // aparecer poco a poco: el mundo sale a tu alrededor hasta este radio (999 = apagado, todo entero). /radio on|off
 // (durante la entrada al mundo crece desde 1: ver ENTRADA en nucleo/carga.js)
 const radioCarga = () => {

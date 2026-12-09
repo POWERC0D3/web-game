@@ -54,35 +54,39 @@ const statsEl = document.getElementById('stats'),
   maskCv = document.createElement('canvas'),
   mctx = maskCv.getContext('2d');
 let last = performance.now(),
-  t0 = last,
   fc = 0,
   fts = 0;
 function frame(now) {
   const rawDt = (now - last) / 1000, // el de verdad, para medir; el juego usa dt, con tope
-    dt = Math.min(0.05, rawDt);
+    dtR = Math.min(0.05, rawDt), // (la cámara y la interfaz van con este, el real)
+    esc = TIEMPO.pausa ? 0 : TIEMPO.escala,
+    dt = dtR * esc;
   last = now;
-  const t = (now - t0) / 1000;
+  TIEMPO.reloj += dt;
+  const t = TIEMPO.reloj;
   perfStart();
-  cam.yawT += rotHeld * 1.8 * dt;
+  cam.yawT += rotHeld * 1.8 * dtR;
   G.now = t;
-  // durmiendo en la cama del rincón del descanso, el personaje lo mueve dormPaso
-  const sp = DORM.on ? dormPaso(dt) : stepHero(dt, t);
-  vbPaso(dt);
-  entradaPaso(dt);
-  persPaso(dt, sp);
-  rinconPaso(t, dt);
+  // durmiendo en la cama del rincón del descanso, el personaje lo mueve dormPaso (en pausa, nadie se mueve)
+  const sp = esc === 0 ? 0 : DORM.on ? dormPaso(dt) : stepHero(dt, t);
+  if (esc > 0) {
+    vbPaso(dt);
+    entradaPaso(dt);
+    persPaso(dt, sp);
+    rinconPaso(t, dt);
+  }
   const look = 0.35;
-  cam.tx = lerp(cam.tx, hero.x + hero.vx * look, 1 - Math.exp(-4 * dt));
-  cam.tz = lerp(cam.tz, hero.z + hero.vz * look, 1 - Math.exp(-4 * dt));
-  cam.ty = lerp(cam.ty, hero.y + 0.35 + DORM.alto, 1 - Math.exp(-4 * dt));
-  cam.yaw = lerp(cam.yaw, cam.yawT, 1 - Math.exp(-6 * dt));
+  cam.tx = lerp(cam.tx, hero.x + hero.vx * look, 1 - Math.exp(-4 * dtR));
+  cam.tz = lerp(cam.tz, hero.z + hero.vz * look, 1 - Math.exp(-4 * dtR));
+  cam.ty = lerp(cam.ty, hero.y + 0.35 + DORM.alto, 1 - Math.exp(-4 * dtR));
+  cam.yaw = lerp(cam.yaw, cam.yawT, 1 - Math.exp(-6 * dtR));
   cam.pitch = lerp(
     cam.pitch,
     hero.y < GY - 0.6 && !ADM.cam ? Math.min(cam.pitchT, 0.42) : cam.pitchT,
-    1 - Math.exp(-(ADM.cam ? 8 : 3) * dt)
+    1 - Math.exp(-(ADM.cam ? 8 : 3) * dtR)
   );
-  cam.dist = lerp(cam.dist, cam.distT * cam.zoom, 1 - Math.exp(-4 * dt));
-  MAP.k = clamp(MAP.k + (MAP.on ? dt : -dt) / 0.9, 0, 1);
+  cam.dist = lerp(cam.dist, cam.distT * cam.zoom, 1 - Math.exp(-4 * dtR));
+  MAP.k = clamp(MAP.k + (MAP.on ? dtR : -dtR) / 0.9, 0, 1);
   MAP.e = smooth01(MAP.k);
   // primer plano: al acercar del todo la cámara baja, se centra en el personaje (sin adelantarse) y se acerca más
   {
