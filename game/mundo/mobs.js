@@ -36,12 +36,20 @@ function mobCrear(tipo, pos, opc = {}) {
 // una pieza más del mob: una entidad que no choca ni se guarda
 function mobPieza(m, proto, opc = {}) {
   const e = entCrear({ proto, pos: m.pos, giro: m.giro, guardar: false, choca: false, mapa: m.mapa, ...opc });
+  e.mob = m; // (el editor elige el mob por cualquiera de sus piezas)
   m.piezas.push(e);
   return e;
 }
 function mobBorrar(m) {
   for (const e of m.piezas) entBorrar(e.id, false);
   MOBS.delete(m.id);
+}
+// ponerlo en otro sitio (el editor): ahí se queda y esa pasa a ser su zona
+function mobMover(m, pos) {
+  m.pos = [...pos];
+  m.casa = [...pos];
+  m.vel = [0, 0, 0];
+  if (m.est !== undefined) m.est = 'quieto';
 }
 function mobBorrarTodos(mapa) {
   for (const m of [...MOBS.values()]) if (!mapa || m.mapa === mapa) mobBorrar(m);
@@ -60,7 +68,7 @@ function mobActualizar(t, dt) {
     }
     if (Math.hypot(m.pos[0] - hero.x, m.pos[2] - hero.z) > MOB_LEJOS) continue;
     m.inmune = Math.max(0, m.inmune - dt);
-    MOB_TIPOS[m.tipo].paso(m, dt, t);
+    MOB_TIPOS[m.tipo].paso(m, m.congelado ? 0 : dt, t); // congelado: seleccionado en el editor (se dibuja, no se mueve)
   }
   mobSeparar();
 }

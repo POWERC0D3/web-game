@@ -3,7 +3,7 @@
    clic derecho y arrastrar = orbitar, rueda = acercar, clic central o Shift + clic derecho = desplazar, WASD = mover
    el foco, F = centrar en lo seleccionado. Clic = seleccionar la entidad bajo el ratón (un rayo contra la caja de
    cada una). Arrastrar un eje del gizmo mueve solo por ese eje; el cuadradito del centro, por el suelo. Ctrl = imán a
-   0,25. Supr borra, Ctrl+Z / Ctrl+Y deshacen y rehacen.
+   0,25. Supr borra, Ctrl+Z deshace y Ctrl+Shift+Z rehace.
    El aspecto es «pixel 3D»: los gizmos, las esquinas de la selección y la rejilla son prototipos hechos de vóxeles
    (splats cúbicos que brillan solos) colocados como entidades que no se guardan; se dibujan cada fotograma a un tamaño
    fijo en pantalla. Solo se editan las entidades del mundo (las de los mobs y las del editor no). */
@@ -159,7 +159,8 @@ function edPantalla(p) {
 }
 
 /* ---------------- elegir con el rayo ---------------- */
-const edEditable = e => e && e.guardar && e.visible;
+// se pueden elegir las entidades del mundo y las piezas de los mobs (no la sombra ni los gizmos)
+const edEditable = e => e && e.visible && !e.noElegir && (e.guardar || e.mob);
 // la caja de una entidad en su espacio (la del prototipo), algo holgada
 function edCaja(e) {
   const { min, max } = protoDatos(e.proto).caja,
@@ -226,12 +227,14 @@ function edSeleccionar(id) {
   if (antes) {
     delete antes.capaVer;
     entEstampar(antes);
+    if (antes.mob) antes.mob.congelado = false;
   }
   ED.sel = id;
   const e = ENTS.get(id);
   if (e) {
     e.capaVer = 1; // resaltada con la capa «seleccionada» (no se guarda: es solo lo que se ve)
     entEstampar(e);
+    if (e.mob) e.mob.congelado = true; // quieto mientras está elegido
   }
   edHudInfo();
 }
@@ -390,8 +393,16 @@ function edArrastreMover(ray, iman) {
     p[a] += t - A.t0;
     if (iman) p[a] = edIman(p[a]);
   }
-  entCambiar(e.id, { pos: p });
+  edPoner(e, p);
   edHudInfo();
+}
+// poner una entidad (o el mob al que pertenece) en otra posición
+function edPoner(e, p) {
+  if (!e.mob) return entCambiar(e.id, { pos: p });
+  const m = e.mob,
+    d = [0, 1, 2].map(i => p[i] - e.pos[i]); // (la pieza puede no estar en el centro del mob)
+  mobMover(m, [m.pos[0] + d[0], m.pos[1] + d[1], m.pos[2] + d[2]]);
+  e.pos = [...p];
 }
 const edIman = v => Math.round(v * 4) / 4;
 function edArrastreAcabar() {
@@ -410,7 +421,17 @@ function edApuntar(paso) {
 }
 function edAplicar(paso, alReves) {
   if (paso.tipo === 'cambiar') {
-    if (ENTS.has(paso.id)) entCambiar(paso.id, alReves ? paso.antes : paso.despues);
+    const e = ENTS.get(paso.id);
+    if (e) edPoner(e, (alReves ? paso.antes : paso.despues).pos);
+  } else if (paso.tipo === 'mob-borrar') {
+    if (alReves) {
+      const m = mobCrear(paso.mt, paso.pos, paso.opc);
+      paso.id = m.piezas[m.piezas.length - 1].id;
+    } else {
+      const e = ENTS.get(paso.id);
+      if (ED.sel === paso.id) edSeleccionar(null);
+      if (e && e.mob) mobBorrar(e.mob);
+    }
   } else if (paso.tipo === 'borrar') {
     if (alReves) entCrear(paso.datos);
     else {
@@ -427,11 +448,22 @@ function edDeshacer(rehacer) {
   if (!paso) return edAviso(rehacer ? 'Nada que rehacer.' : 'Nada que deshacer.');
   edAplicar(paso, !rehacer);
   a.push(paso);
-  edAviso((rehacer ? 'Rehecho: ' : 'Deshecho: ') + (paso.tipo === 'borrar' ? 'borrar ' : 'mover ') + paso.id);
+  edAviso(
+    (rehacer ? 'Rehecho: ' : 'Deshecho: ') +
+      ({ borrar: 'borrar ', 'mob-borrar': 'borrar ' }[paso.tipo] || 'mover ') +
+      paso.id
+  );
 }
 function edBorrarSel() {
   const e = ENTS.get(ED.sel);
   if (!e) return;
+  if (e.mob) {
+    const m = e.mob;
+    edSeleccionar(null);
+    mobBorrar(m);
+    edApuntar({ tipo: 'mob-borrar', id: e.id, mt: m.tipo, pos: [...m.pos], opc: { color: m.color, tam: m.tam } });
+    return edAviso('Borrado ' + m.id + ' (Ctrl+Z para recuperarlo).');
+  }
   const datos = {
     id: e.id,
     proto: e.proto,
@@ -448,10 +480,8 @@ function edBorrarSel() {
 }
 
 /* ---------------- cada fotograma ---------------- */
-// (bucle.js) mueve el foco con WASD y coloca los gizmos; frame: el del fotograma anterior, para la cámara
-function edPaso(dtR, frame) {
-  if (!ED.on) return;
-  if (frame) edCamaraLeer(frame);
+// (bucle.js) mueve el foco con WASD, lee la cámara de este fotograma, coloca los gizmos y devuelve la cámara
+function edPaso(dtR, t) {
   const v = ED.dist * 0.9 * dtR,
     f = [-Math.sin(ED.yaw), -Math.cos(ED.yaw)],
     r = [Math.cos(ED.yaw), -Math.sin(ED.yaw)];
@@ -465,10 +495,13 @@ function edPaso(dtR, frame) {
   if (ED.teclas.has('KeyQ')) ED.foco[1] -= v;
   ED.foco[0] += mx * v;
   ED.foco[2] += mz * v;
+  const rc = edCamara();
+  edCamaraLeer({ yaw: rc.yaw, pitch: rc.pitch, dist: rc.dist, target: [rc.tx, rc.ty, rc.tz], time: t });
   if (ED.sel && !ENTS.has(ED.sel)) edSeleccionar(null);
   if (!ED.arr && !ED.orb) ED.eje = edAsa(...ED.raton);
   canvas.style.cursor = ED.arr || ED.orb ? 'grabbing' : ED.eje ? 'grab' : 'default';
   edDibujarPiezas();
+  return rc;
 }
 ED.teclas = new Set();
 
@@ -541,9 +574,6 @@ addEventListener('keydown', e => {
   if (e.ctrlKey && e.code === 'KeyZ') {
     e.preventDefault();
     edDeshacer(e.shiftKey);
-  } else if (e.ctrlKey && e.code === 'KeyY') {
-    e.preventDefault();
-    edDeshacer(true);
   } else if (e.code === 'Delete' || e.code === 'Backspace') edBorrarSel();
   else if (e.code === 'KeyF') {
     const s = ENTS.get(ED.sel);
@@ -565,7 +595,7 @@ const edHudEl = document.createElement('div');
 edHudEl.id = 'edHud';
 edHudEl.innerHTML =
   '<div class="ed-cab"><b>EDITOR</b> <span id="edInfo"></span></div>' +
-  '<div class="ed-ayuda">clic: elegir · arrastra un eje: mover (Ctrl: imán) · clic der.: orbitar · Shift+clic der.: desplazar · rueda: zoom · WASD/QE: cámara · F: centrar · Supr: borrar · Ctrl+Z/Y · Esc · F2: salir</div>' +
+  '<div class="ed-ayuda">clic: elegir · arrastra un eje: mover (Ctrl: imán) · clic der.: orbitar · Shift+clic der.: desplazar · rueda: zoom · WASD/QE: cámara · F: centrar · Supr: borrar · Ctrl+Z / Ctrl+Shift+Z · Esc · F2: salir</div>' +
   '<div class="ed-aviso" id="edAviso"></div>';
 document.body.appendChild(edHudEl);
 function edHud(on) {
@@ -577,7 +607,13 @@ function edHudInfo() {
   const el = document.getElementById('edInfo'),
     e = ENTS.get(ED.sel);
   if (!el) return;
-  el.textContent = e ? `${e.id} · ${e.proto} · ${e.pos.map(v => v.toFixed(2)).join(', ')}` : 'nada seleccionado';
+  const m = e && e.mob,
+    pos = p => p.map(v => v.toFixed(2)).join(', ');
+  el.textContent = m
+    ? `${m.id} · ${m.tipo}${m.color ? ` ${m.color} ${m.tam}` : ''} · vida ${m.vida}/${m.vidaMax} · ${pos(m.pos)}`
+    : e
+      ? `${e.id} · ${e.proto} · ${pos(e.pos)}`
+      : 'nada seleccionado';
 }
 let edAvisoT = 0;
 function edAviso(txt) {

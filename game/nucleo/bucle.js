@@ -114,7 +114,9 @@ function frame(now) {
     (MAP.e > 0.01 || Math.abs(cam.dist - cam.distT * cam.zoom) < 0.01 * cam.dist)
   )
     size();
-  if (ED.on) RC = edCamara(); // el editor lleva su propia cámara
+  // el editor lleva su propia cámara; sus gizmos se colocan ya con la de este fotograma (y antes de juntar las filas
+  // cambiadas: si no, irían un fotograma por detrás y, como van pegados a la cámara, se descolocarían al girar)
+  if (ED.on) RC = edPaso(dtR, t);
   if (HOL.shake > 0.01) {
     const a = HOL.shake * HOL.shake * 0.12;
     RC.tx += (Math.random() - 0.5) * a;
@@ -212,7 +214,6 @@ function frame(now) {
   perfMark('prep');
   const gq = perfGpuBegin(),
     dq = gq ? null : depGpuBegin();
-  edPaso(dtR, G.frameUlt);
   const fr = {
     raw: ADM.nopix,
     width: AW,
@@ -249,7 +250,6 @@ function frame(now) {
     style: estiloFrame(t)
   };
   renderer.render(G.world, fr);
-  G.frameUlt = fr;
   perfGpuEnd(gq);
   depGpuEnd(dq);
   depDibujo(changed.length);

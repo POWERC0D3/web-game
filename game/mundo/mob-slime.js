@@ -146,6 +146,7 @@ mobTipo('slime', {
       destello: 0
     });
     m.sombra = mobPieza(m, 'sombra', { escala: T.r * 1.1 });
+    m.sombra.noElegir = true;
     m.cuerpo = mobPieza(m, `slime_${color}_${tam}`);
   },
   radio: m => SLIME_TAM[m.tam].r,
