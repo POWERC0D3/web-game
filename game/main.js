@@ -6,6 +6,7 @@
 //@include mundo/paleta.js
 //@include mundo/geografia.js
 //@include mundo/mapas.js
+//@include mundo/prototipos.js
 //@include mundo/vidriera.js
 //@include mundo/construir-mundo.js
 //@include personajes/personajes.js

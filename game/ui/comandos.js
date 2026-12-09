@@ -358,6 +358,27 @@ cmd(
       ? Object.keys(MAPAS)
       : ['mapa', 'spawn', ...Object.keys(sitiosDe(mapaEn(hero.x, hero.z))), ...Object.keys(JUGADORES)]
 );
+// /protos: los moldes de las entidades (game/mundo/prototipos.js)
+cmd(
+  ['protos', 'prototipos'],
+  '/protos [construir]',
+  'los prototipos (moldes de las entidades) por categoría; «construir» los hace todos ya',
+  ([a]) => {
+    const todos = Object.values(PROTOS);
+    if (a && sinTilde(a).startsWith('cons')) for (const p of todos) protoDatos(p.nombre);
+    return PROTO_CATS.filter(c => todos.some(p => p.cat === c))
+      .map(
+        c =>
+          `${c[0].toUpperCase() + c.slice(1)}: ` +
+          todos
+            .filter(p => p.cat === c)
+            .map(p => (p.datos ? `${p.nombre} (${p.n} splats, ${p.ms.toFixed(0)} ms)` : p.nombre))
+            .join(' · ')
+      )
+      .join('\n');
+  },
+  () => ['construir']
+);
 cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado; «quitar» vacía el de prueba', ([a]) => {
   if (a && sinTilde(a) === 'quitar') {
     if (mapaEn(hero.x, hero.z) === 'prueba') irAMapa('isla');

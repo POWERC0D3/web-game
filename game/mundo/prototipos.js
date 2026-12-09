@@ -1,0 +1,138 @@
+/* ---- prototipos: los moldes de los que salen las entidades ----
+   Un prototipo es un grupo de splats hecho una sola vez, centrado en su origen (el suelo en y = 0, mirando a +z). Las
+   entidades (fase 2) son copias suyas colocadas en el mundo con posición, giro y escala: 20 árboles salen de 5 pinos.
+   Se construyen la primera vez que hacen falta (protoDatos) con un constructor propio, igual que el de la isla
+   (makeBuilder + escultor, misma paleta y misma luz), así que no alargan la carga.
+   Añadir uno: proto('nombre', 'categoría', ({ S, B, P, azar }) => { …dibujarlo en el origen… }).
+   Los datos quedan sin movimiento propio (viento, mecerse): esos tipos dependen de dónde está cada splat. */
+const PROTOS = {};
+const PROTO_CATS = ['árbol', 'roca', 'mob', 'decoración'];
+function proto(nombre, cat, hacer) {
+  PROTOS[nombre] = { nombre, cat, hacer, datos: null, n: 0, caja: null, ms: 0 };
+}
+// el prototipo con sus splats ya hechos: { datos (16 floats por splat), n, caja: { min, max }, … }
+function protoDatos(nombre) {
+  const p = PROTOS[nombre];
+  if (!p) throw new Error(`No hay ningún prototipo «${nombre}».`);
+  if (!p.datos) protoConstruir(p);
+  return p;
+}
+// azar propio de cada prototipo (sale igual siempre y no toca el azar con el que se construye la isla)
+function protoAzar(nombre) {
+  let s = 2166136261;
+  for (const c of nombre) s = Math.imul(s ^ c.charCodeAt(0), 16777619);
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function protoConstruir(p) {
+  const t0 = performance.now(),
+    B = makeBuilder(17, PAL),
+    S = K.sculpt(makeSculpt(B)),
+    P = i => B.shade([0, 1, 0], [i], 0);
+  Object.assign(S, { pixel: true, amb: 0.2, sky: 0.12, sunK: 0.6, sun: norm([-0.25, 0.75, -0.6]) });
+  p.hacer({ S, B, P, azar: protoAzar(p.nombre) });
+  S.bake();
+  const w = B.finish({ detail: 14, dither: 0.3, radius: 14 }),
+    n = w.count,
+    D = w.data.slice(0, n * 16),
+    min = [Infinity, Infinity, Infinity],
+    max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) {
+    const o = i * 16,
+      k = D[o + 11];
+    D[o + 11] = k - (k % 16); // sin movimiento propio
+    D[o + 12] = D[o + 13] = D[o + 14] = D[o + 15] = 0;
+    if (D[o + 3] <= 0) continue;
+    for (let a = 0; a < 3; a++) {
+      min[a] = Math.min(min[a], D[o + a]);
+      max[a] = Math.max(max[a], D[o + a]);
+    }
+  }
+  Object.assign(p, { datos: D, n, caja: { min, max }, ms: performance.now() - t0 });
+}
+
+/* ---------------- los prototipos ---------------- */
+// pinos oscuros: la misma receta que los de la isla (construir/06-pinos.part.js), con 5 tamaños
+const PINO_ESC = [0.8, 0.9, 1, 1.1, 1.25];
+PINO_ESC.forEach((sc, v) =>
+  proto(`pino_${v + 1}`, 'árbol', ({ S, azar }) => {
+    const pine = { r: [9, 10, 11, 12] },
+      bark = { r: [16, 20, 17, 21] },
+      h = (2.0 + azar() * 1.1) * sc,
+      lean = [(azar() - 0.5) * 0.25, (azar() - 0.5) * 0.25];
+    S.tube(
+      [
+        [0, -0.05, 0],
+        [lean[0], h * 0.85, lean[1]]
+      ],
+      0.11 * sc + 0.03,
+      0.03,
+      bark,
+      { res: 0.045 }
+    );
+    const tiers = 4 + (azar() < 0.5 ? 1 : 0);
+    for (let k = 0; k < tiers; k++) {
+      const f = k / tiers,
+        y = h * (0.18 + f * 0.7),
+        r = (0.62 - f * 0.44) * sc * (0.9 + azar() * 0.25);
+      S.lathe(
+        [lean[0] * f + (azar() - 0.5) * 0.08, y, lean[1] * f + (azar() - 0.5) * 0.08],
+        h * 0.34 * (1 - f * 0.25),
+        [r, 0.02],
+        pine,
+        { res: 0.09, bump: [0.07, 5] }
+      );
+    }
+  })
+);
+// rocas facetadas: la misma receta que las de la isla (construir/09-rocas.part.js). [radio, ¿con musgo?]
+const ROCA_TIPOS = [
+  [0.22, false],
+  [0.34, true],
+  [0.5, false]
+];
+ROCA_TIPOS.forEach(([r, musgo], v) =>
+  proto(`roca_${v + 1}`, 'roca', ({ S, B, P, azar }) => {
+    const rx = r,
+      ry = r * 0.75,
+      rz = r * (0.8 + azar() * 0.3),
+      y = r * 0.35,
+      n = 9 + ((azar() * 4) | 0),
+      planes = [{ n: [0, -1, 0], d: ry * 0.55 }];
+    for (let k = 0; k < n; k++) {
+      const u = azar() * 2 - 1,
+        a = azar() * TAU,
+        q = Math.sqrt(1 - u * u * 0.6),
+        nv = norm([Math.cos(a) * q, Math.abs(u) * 0.9 + 0.1, Math.sin(a) * q]);
+      planes.push({ n: nv, d: Math.hypot(nv[0] * rx, nv[1] * ry, nv[2] * rz) * (0.82 + azar() * 0.18) });
+    }
+    S.poly([0, y, 0], planes, musgo ? { r: [2, 3, 10, 11, 12] } : { r: [3, 4, 5, 6, 7, 55] }, {
+      res: Math.max(0.024, Math.min(rx, ry, rz) * 0.28),
+      rd: Math.min(rx, ry, rz) * 0.12
+    });
+    // musgo por encima y piedrecitas alrededor
+    for (let k = 0, m = (rx * 60) | 0; k < m; k++) {
+      const a = azar() * TAU,
+        d = Math.sqrt(azar()) * rx * 0.6;
+      if (azar() < (musgo ? 0.9 : 0.35))
+        B.iso(
+          Math.cos(a) * d,
+          y + ry * 0.55 + (1 - d / rx) * ry * 0.25,
+          Math.sin(a) * d * (rz / rx),
+          0.02,
+          P([11, 12, 13, 33][(azar() * 4) | 0]),
+          2.6,
+          {}
+        );
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = azar() * TAU,
+        d = rx * (1.05 + azar() * 0.5);
+      B.iso(Math.cos(a) * d, 0.02, Math.sin(a) * d, 0.02 + azar() * 0.015, P([4, 5, 6, 55][(azar() * 4) | 0]), 2.6, {});
+    }
+  })
+);
