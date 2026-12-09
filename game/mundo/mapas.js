@@ -2,7 +2,8 @@
    Al construir el mundo se reserva un espacio de splats vacío (MAPA_POOL, al final de construir/18-reservas-dinamicas.part.js).
    Un mapa se escribe ahí la primera vez que vas y se puede quitar (alpha 0) para dejar sitio. Cada mapa está partido en
    trozos de 8×8 (TROZO): hoy se cargan todos a la vez; es la base para cargar y descargar por trozos al moverse.
-   Añadir un mapa: una entrada en MAPAS con nombre, dentro(x, z), aparicion, sitios y, si se genera, generar/quitar. */
+   Añadir un mapa: una entrada en MAPAS con nombre, dentro(x, z), aparicion, sitios y, si se genera, generar/quitar y
+   entidades() (su lista de fábrica; lo que se cambie se guarda solo, ver mundo/entidades.js). */
 const MAPA_POOL = { n: 60000, i0: 0, usados: 0 };
 const TROZO = 8;
 // el mapa de prueba: lejos de la isla, para que no se dibujen a la vez
@@ -29,6 +30,7 @@ const MAPAS = {
     }),
     generar: () => generarPrueba(),
     quitar: () => quitarPrueba(),
+    entidades: () => entPruebaFabrica(),
     cargado: () => PRUEBA.hecho
   }
 };
@@ -285,7 +287,7 @@ function generarPrueba() {
   zonaTamanos(X, Y, Z);
   zonaLuces(X, Y, Z);
   zonaObjetos(X, Y, Z);
-  zonaEntidades(X, Y, Z);
+  zonaEntidades();
   PRUEBA.i1 = MAPA_POOL.usados;
   for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
   PRUEBA.hecho = true;
@@ -326,9 +328,17 @@ const ENT_PRUEBA = [
   ['roca_1', -7.5, 16.8, 5.2, 0.7],
   ['roca_2', 14.5, 13.5, 3.8, 1]
 ];
-function zonaEntidades(X, Y, Z) {
-  for (const [proto, dx, dz, giro, escala] of ENT_PRUEBA)
-    entCrear({ proto, pos: [X + dx, Y, Z + dz], giro, escala, mapa: 'prueba' });
+// la lista de fábrica, como la guarda entDatos (si hay una guardada en el navegador, se usa esa)
+const entPruebaFabrica = () =>
+  ENT_PRUEBA.map(([proto, dx, dz, giro, escala], k) => ({
+    id: `${proto}-p${k + 1}`,
+    proto,
+    pos: [PRUEBA.x + dx, PRUEBA.y, PRUEBA.z + dz],
+    giro,
+    escala
+  }));
+function zonaEntidades() {
+  entCargarMapa('prueba', entPruebaFabrica());
 }
 // físicas: rampas, escaleras, plataformas a varias alturas, huecos, paredes para el wall jump y una torre
 function zonaFisicas(X, Y, Z) {

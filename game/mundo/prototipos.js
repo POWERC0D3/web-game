@@ -3,12 +3,14 @@
    entidades (fase 2) son copias suyas colocadas en el mundo con posición, giro y escala: 20 árboles salen de 5 pinos.
    Se construyen la primera vez que hacen falta (protoDatos) con un constructor propio, igual que el de la isla
    (makeBuilder + escultor, misma paleta y misma luz), así que no alargan la carga.
-   Añadir uno: proto('nombre', 'categoría', ({ S, B, P, azar }) => { …dibujarlo en el origen… }).
+   Añadir uno: proto('nombre', 'categoría', ({ S, B, P, azar }) => { …dibujarlo en el origen… }, { choque }).
+   choque (opcional): { r } cilindro centrado, { caja: [x0, x1, z0, z1] } o false; sin él, sale de la categoría y de su
+   caja (árbol: el tronco; roca: un cilindro algo menor que la roca; lo demás: la caja entera).
    Los datos quedan sin movimiento propio (viento, mecerse): esos tipos dependen de dónde está cada splat. */
 const PROTOS = {};
 const PROTO_CATS = ['árbol', 'roca', 'mob', 'decoración'];
-function proto(nombre, cat, hacer) {
-  PROTOS[nombre] = { nombre, cat, hacer, datos: null, n: 0, caja: null, ms: 0 };
+function proto(nombre, cat, hacer, opc = {}) {
+  PROTOS[nombre] = { nombre, cat, hacer, opc, datos: null, n: 0, caja: null, choque: null, ms: 0 };
 }
 // el prototipo con sus splats ya hechos: { datos (16 floats por splat), n, caja: { min, max }, … }
 function protoDatos(nombre) {
@@ -53,6 +55,21 @@ function protoConstruir(p) {
     }
   }
   Object.assign(p, { datos: D, n, caja: { min, max }, ms: performance.now() - t0 });
+  p.choque = protoChoque(p);
+}
+// la forma con la que choca, en su espacio: { cil: [x, z, r] } o { caja: [x0, x1, z0, z1] }, con alto (o null)
+function protoChoque(p) {
+  const o = p.opc.choque,
+    { min, max } = p.caja,
+    alto = max[1];
+  if (o === false) return null;
+  if (o && o.r) return { cil: [0, 0, o.r], alto: o.alto ?? alto };
+  if (o && o.caja) return { caja: o.caja, alto: o.alto ?? alto };
+  if (p.cat === 'árbol') return { cil: [0, 0, 0.14], alto };
+  const cx = (min[0] + max[0]) / 2,
+    cz = (min[2] + max[2]) / 2;
+  if (p.cat === 'roca') return { cil: [cx, cz, ((max[0] - min[0] + max[2] - min[2]) / 4) * 0.75], alto: alto * 0.95 };
+  return { caja: [min[0], max[0], min[2], max[2]], alto };
 }
 
 /* ---------------- los prototipos ---------------- */
@@ -136,3 +153,7 @@ ROCA_TIPOS.forEach(([r, musgo], v) =>
     }
   })
 );
+// caja de madera: el primer objeto con choque de caja (se puede subir encima)
+proto('caja_1', 'decoración', ({ S }) => {
+  S.box([0, 0.25, 0], [0.25, 0.25, 0.25], { r: [20, 21, 19] }, { res: 0.05 });
+});

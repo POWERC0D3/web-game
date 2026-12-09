@@ -380,10 +380,10 @@ cmd(
   () => ['construir']
 );
 // /ent: crear, borrar y ver entidades (game/mundo/entidades.js)
-const ENT_SUB = ['lista', 'crear', 'borrar', 'cerca', 'girar', 'escala'];
+const ENT_SUB = ['lista', 'crear', 'borrar', 'cerca', 'girar', 'escala', 'copiar', 'pegar', 'reiniciar'];
 cmd(
   ['ent', 'entidad', 'entidades'],
-  '/ent [lista | crear <proto> [escala] [giro°] | borrar [id] | cerca | girar <grados> | escala <x>]',
+  '/ent [lista | crear <proto> [escala] [giro°] | borrar [id] | cerca | girar <grados> | escala <x> | copiar | pegar | reiniciar]',
   'entidades: copias de los prototipos colocadas en el mundo (sin id, la más cercana)',
   ([a = 'lista', b, c, d]) => {
     const sub = buscar(ENT_SUB, a);
@@ -429,6 +429,38 @@ cmd(
       return 'Borrada ' + e.id + '.';
     }
     if (sub === 'cerca') return info(cerca());
+    // las de este mapa: se guardan solas; copiar/pegar las pasa de un sitio a otro; reiniciar vuelve a las de fábrica
+    const aqui = mapaEn(hero.x, hero.z);
+    if (sub === 'copiar') {
+      const txt = JSON.stringify(entDatos(aqui));
+      navigator.clipboard.writeText(txt).then(
+        () => chatLinea('Entidades copiadas al portapapeles.', 'sis'),
+        () => depVentana(txt)
+      );
+      return '';
+    }
+    if (sub === 'pegar') {
+      navigator.clipboard.readText().then(
+        txt => {
+          try {
+            const f = entCargar(aqui, JSON.parse(txt));
+            entGuardarLuego(aqui);
+            chatLinea(
+              `Entidades pegadas en ${MAPAS[aqui].nombre}` + (f ? ` (${f} no cabían o no existen).` : '.'),
+              'sis'
+            );
+          } catch (err) {
+            chatLinea(err.message, 'error');
+          }
+        },
+        () => chatLinea('No se pudo leer el portapapeles.', 'error')
+      );
+      return '';
+    }
+    if (sub === 'reiniciar') {
+      entReiniciar(aqui, MAPAS[aqui].entidades ? MAPAS[aqui].entidades() : []);
+      return `Entidades de ${MAPAS[aqui].nombre} como de fábrica.`;
+    }
     const e = cerca();
     if (sub === 'girar') entCambiar(e.id, { giro: e.giro + (num(b || 45) * Math.PI) / 180 });
     else entCambiar(e.id, { escala: Math.max(0.1, Math.min(5, num(b || 1))) });

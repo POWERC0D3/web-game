@@ -9,7 +9,13 @@ function biomeAt(x, z) {
   if (TREES.some(([a, b, sc]) => Math.hypot(x - a, z - b) < 1.4 * sc)) return 'Pinar';
   return 'Prado';
 }
+// el suelo: el del sitio y, si hay alguna entidad más alta debajo (encima de una roca…), esa
 function groundAt(x, z, y) {
+  const b = sueloSitio(x, z, y),
+    e = ENTS.size ? entSuelo(x, z, y) : null;
+  return e === null ? b : b === null ? e : Math.max(b, e);
+}
+function sueloSitio(x, z, y) {
   if (enPrueba(x, z)) return sueloPrueba(x, z, y);
   let top = null;
   for (const c of COLL) {
@@ -36,6 +42,10 @@ function groundAt(x, z, y) {
   return null;
 }
 function collide(nx, nz) {
+  [nx, nz] = chocarSitio(nx, nz);
+  return ENTS.size ? entChocar(nx, nz, hero.y) : [nx, nz];
+}
+function chocarSitio(nx, nz) {
   if (enPrueba(nx, nz)) return chocarPrueba(nx, nz);
   const r = 0.14;
   for (const c of COLL) {
