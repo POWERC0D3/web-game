@@ -916,7 +916,8 @@
       const chapa = Math.max(...Object.keys(ETIQUETA).map(e => tc.measureText(e.toUpperCase()).width)) + pad * 2;
       tc.font = `400 ${fz}px ${fam}`;
       const lineas = nov.lineas.slice(0, n),
-        ancho = Math.min(tw * 0.92, chapa + sep + Math.max(...lineas.map(l => tc.measureText(l.t).width))),
+        // (con tope: una frase larga no ensancha la columna ni la mueve de sitio; se corta con «…»)
+        ancho = Math.min(tw * 0.92, fz * 48, chapa + sep + Math.max(...lineas.map(l => tc.measureText(l.t).width))),
         x0 = Math.round((tw - ancho) / 2);
       // título y una rayita
       tc.globalAlpha = alfa;

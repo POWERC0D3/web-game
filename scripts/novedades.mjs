@@ -13,6 +13,15 @@ const OUT = join(ROOT, 'carga', 'novedades.json');
 const ETIQUETAS = ['New', 'Fix', 'Buff', 'Nerf', 'Change', 'Perf', 'Visual', 'Audio', 'UI'];
 const LINEA = new RegExp(`^(?:- )?(${ETIQUETAS.join('|')}):\\s*(.+?)\\s*$`);
 const MAX = 14;
+const LARGO = 80; // letras como mucho por frase (más largas se cortan por una palabra, con «…»)
+// una línea con varias etiquetas pegadas («New: … Change: …») son varias novedades
+const TROZOS = new RegExp(`\\s+(?=(?:${ETIQUETAS.join('|')}):\\s)`);
+const corta = t => {
+  if (t.length <= LARGO) return t;
+  const c = t.slice(0, LARGO - 1),
+    sp = c.lastIndexOf(' ');
+  return c.slice(0, sp > LARGO * 0.6 ? sp : c.length).replace(/[\s,.;:(]+$/, '') + '…';
+};
 
 export function novedades({ quiet = false } = {}) {
   let log;
@@ -31,11 +40,11 @@ export function novedades({ quiet = false } = {}) {
     vistas = new Set();
   for (const commit of log.split('\x1e')) {
     const [titulo = '', cuerpo = ''] = commit.trim().split('\x1f');
-    for (const l of [titulo, ...cuerpo.split('\n')]) {
+    for (const l of [titulo, ...cuerpo.split('\n')].flatMap(l => l.split(TROZOS))) {
       const m = l.trim().match(LINEA);
       if (!m || vistas.has(m[2])) continue;
       vistas.add(m[2]);
-      lineas.push({ e: m[1], t: m[2] });
+      lineas.push({ e: m[1], t: corta(m[2]) });
     }
     if (lineas.length >= MAX) break;
   }
@@ -45,7 +54,7 @@ export function novedades({ quiet = false } = {}) {
       const m = l.startsWith('- ') && l.trim().match(LINEA);
       if (!m || vistas.has(m[2])) continue;
       vistas.add(m[2]);
-      lineas.push({ e: m[1], t: m[2] });
+      lineas.push({ e: m[1], t: corta(m[2]) });
     }
   } catch {
     /* sin CHANGELOG: solo los commits */
