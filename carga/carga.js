@@ -41,6 +41,10 @@
       estrellaT: [86, 90, 134],
       luna: [238, 234, 214],
       lunaS: [182, 178, 168],
+      sol: [255, 244, 200],
+      solS: [255, 208, 120],
+      solH: [255, 226, 150],
+      solH2: [236, 200, 150],
       halo: [26, 26, 48],
       fondo: [26, 33, 64],
       fondoC: [46, 58, 102],
@@ -60,6 +64,47 @@
       reflejo: [222, 228, 238],
       burbuja: [150, 192, 238]
     };
+    // el día: el cielo, el agua y el reflejo pasan de los tonos de noche (los de P) a estos; al amanecer y al atardecer
+    // el horizonte se tiñe de OCASO. Se mezclan una vez por fotograma y el tramado sigue siendo el mismo
+    const NOCHE = {
+        cielo: P.cielo,
+        agua: P.agua,
+        fondo: P.fondo,
+        fondoC: P.fondoC,
+        brillo: P.brillo,
+        reflejo: P.reflejo
+      },
+      DIA = {
+        cielo: [
+          [78, 132, 204],
+          [98, 152, 218],
+          [124, 176, 230],
+          [160, 202, 240]
+        ],
+        agua: [
+          [118, 178, 226],
+          [92, 152, 210],
+          [72, 128, 192],
+          [56, 104, 168],
+          [42, 82, 140],
+          [30, 60, 108],
+          [20, 40, 80]
+        ],
+        fondo: [64, 106, 160],
+        fondoC: [92, 136, 188],
+        brillo: [156, 200, 240],
+        reflejo: [255, 232, 166]
+      },
+      OCASO = [236, 146, 112],
+      mezcla = (a, b, k) =>
+        [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k].map(Math.round),
+      CICLO = 40; // segundos que dura un día entero en la pantalla de carga
+    // en qué momento del día empieza: la hora real del ordenador (0 = medianoche, 0,5 = mediodía)
+    const ahoraR = new Date();
+    let fase0 = (ahoraR.getHours() + ahoraR.getMinutes() / 60) / 24,
+      dia = 0, // 0 noche … 1 día
+      sol = null, // dónde están el sol y la luna: { x, y, alto } (alto < 0: bajo el horizonte)
+      luna = null;
     const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(q => (q + 0.5) / 16),
       bayer = (x, y) => B4[(y & 3) * 4 + (x & 3)];
     const mc = mos.getContext('2d'),
@@ -269,7 +314,7 @@
       const tipos = [];
       if (sentados.length && visible) tipos.push('saludo', 'saludo');
       tipos.push('pez');
-      if (cieloAlto > H * 0.12) tipos.push('fugaz', 'gaviota');
+      if (cieloAlto > H * 0.12) tipos.push(dia < 0.3 ? 'fugaz' : 'gaviota', 'gaviota');
       if (sentados.length && visible && barco.y > 22) tipos.push('chapuzon');
       if (visible) tipos.push('farolillo');
       const tipo = forzado || (primero && sentados.length ? 'saludo' : tipos[(Math.random() * tipos.length) | 0]);
@@ -678,6 +723,27 @@
       salpicar(x, superficie(x), 12, 3.4);
     }
 
+    /* ---- el ciclo de día y noche: el sol y la luna cruzan el cielo en arco, uno enfrente del otro ---- */
+    function ciclo(t) {
+      const fase = (((fase0 + t / CICLO) % 1) + 1) % 1,
+        astro = f => {
+          // f: 0 sale por la izquierda, 0,5 en lo alto, 1 se pone por la derecha (fuera de 0..1, bajo el horizonte)
+          const alto = Math.sin(f * Math.PI);
+          return { x: W * (0.08 + 0.84 * f), y: H * 0.66 - alto * H * 0.54, alto: f > 0 && f < 1 ? alto : -1 };
+        };
+      sol = astro(fase * 2 - 0.5); // sale a las 6 y se pone a las 18
+      luna = astro(((fase + 0.5) % 1) * 2 - 0.5);
+      const e = Math.sin((fase - 0.25) * 2 * Math.PI); // altura del sol, de -1 a 1
+      dia = Math.min(1, Math.max(0, (e + 0.12) / 0.42));
+      const ocaso = Math.max(0, 1 - Math.abs(e) / 0.32) * 0.75;
+      P.cielo = NOCHE.cielo.map((c, k) => mezcla(mezcla(c, DIA.cielo[k], dia), OCASO, ocaso * (k / 3) ** 1.5));
+      P.agua = NOCHE.agua.map((c, k) => mezcla(c, DIA.agua[k], dia));
+      for (const k of ['fondo', 'fondoC', 'brillo']) P[k] = mezcla(NOCHE[k], DIA[k], dia);
+      P.fondo = mezcla(P.fondo, OCASO, ocaso * 0.35);
+      P.reflejo = mezcla(NOCHE.reflejo, DIA.reflejo, sol.alto > 0 ? 1 : 0);
+      P.halo = mezcla(P.cielo[1], P.luna, 0.12);
+    }
+
     function pintarAgua(t) {
       const n0 = nivel(),
         d = marco.data,
@@ -687,17 +753,19 @@
         yb[x] = Math.round(n0 - 4 + h[x] * 0.5 + Math.sin(x * 0.045 + t * 0.8) * 2.2 + Math.sin(x * 0.11 - t * 0.5));
       }
       colocarBarco(t);
-      // la luna y su reflejo (si el agua aún no la ha tapado)
+      ciclo(t);
+      // la luna (o el sol) y su reflejo; el agua los tapa píxel a píxel al subir, igual que a las estrellas
       const lr = Math.max(4, Math.round(H * 0.032)),
-        lx = Math.round(W * 0.78),
-        ly = Math.round(H * 0.19),
-        conLuna = ly + lr + 4 < n0,
+        arriba = sol.alto > 0 ? sol : luna,
+        lx = Math.round(luna.x),
+        ly = Math.round(luna.y),
+        conLuna = arriba.alto > 0.05 && arriba.y + lr < n0,
         fila = Math.floor(t * 5);
       for (let y = 0; y < H; y++) {
         const cielo = (y / H) * 3.3,
           prof = Math.sqrt(Math.max(0, y - n0) / hondo) * 6.2,
           // el reflejo de la luna: rayitas que tiemblan, más anchas cuanto más cerca de ti
-          rx = lx + Math.sin(y * 0.35 + t * 2.2) * 1.5,
+          rx = arriba.x + Math.sin(y * 0.35 + t * 2.2) * 1.5,
           rw =
             conLuna && y > n0 + 2 && y < n0 + hondo * 0.55 && (y & 1) === 0 && hash(y, fila, 3) > 0.3
               ? 1 + hash(y, fila, 5) * (2 + (y - n0) * 0.08)
@@ -741,8 +809,22 @@
         d[o + 2] = c[2];
       };
       const cielo = (x, y) => x >= 0 && x < W && y < yb[x | 0] && y < ys[x | 0];
+      // el sol: un disco con el borde más cálido y un halo tramado en dos anillos
+      if (sol.alto > -0.1) {
+        const sr = Math.round(lr * 1.15),
+          sx = Math.round(sol.x),
+          sy = Math.round(sol.y);
+        for (let y = sy - sr - 5; y <= sy + sr + 5; y++)
+          for (let x = sx - sr - 5; x <= sx + sr + 5; x++) {
+            if (!cielo(x, y)) continue;
+            const r = Math.hypot(x - sx, y - sy);
+            if (r <= sr) px(x, y, r > sr - 1.3 ? P.solS : P.sol);
+            else if (r <= sr + 2 && bayer(x, y) < 0.7) px(x, y, P.solH);
+            else if (r <= sr + 5 && bayer(x, y) < (1 - (r - sr - 2) / 3) * 0.4) px(x, y, P.solH2);
+          }
+      }
       // la luna: un disco con algún cráter y un halo tramado
-      if (conLuna)
+      if (luna.alto > -0.1)
         for (let y = ly - lr - 3; y <= ly + lr + 3; y++)
           for (let x = lx - lr - 3; x <= lx + lr + 3; x++) {
             if (!cielo(x, y)) continue;
@@ -759,7 +841,8 @@
           }
       // estrellas que titilan (de dos tonos, sin transparencias)
       for (const [x, y, sv] of estrellas)
-        if (cielo(x, y)) px(x, y, Math.sin(t * (0.6 + sv * 1.6) + sv * 40) > 0.1 ? P.estrella : P.estrellaT);
+        if (cielo(x, y) && sv > dia * 1.25)
+          px(x, y, Math.sin(t * (0.6 + sv * 1.6) + sv * 40) > 0.1 ? P.estrella : P.estrellaT);
       // destellos bajo la superficie: rayitas que aparecen y se apagan
       for (const g of destellos) {
         if (Math.sin(t * g.vel + g.f) < 0.6) continue;
@@ -963,7 +1046,9 @@
           '|' +
           fuentes.ok +
           '|' +
-          (nov ? nov.lineas.length : 0);
+          (nov ? nov.lineas.length : 0) +
+          '|' +
+          dia.toFixed(1);
       if (clave === textoHecho) return;
       textoHecho = clave;
       const tw = txt.width,
@@ -977,14 +1062,14 @@
         cx = tw / 2,
         u = Math.min(tw / 22, th / 13, 44 * dpr),
         y = th * 0.42;
-      tc.shadowColor = 'rgba(4,4,10,0.55)';
-      tc.shadowBlur = 12 * dpr;
+      tc.shadowColor = `rgba(4,8,24,${0.55 + dia * 0.25})`;
+      tc.shadowBlur = (12 + dia * 6) * dpr;
       tc.font = `400 ${Math.round(u * 1.35)}px ${fam}`;
       tc.fillStyle = '#eef0fb';
       if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(u * 0.04)}px`;
       tc.fillText(pct + '%', cx, y);
       tc.font = `400 ${Math.round(u * 0.42)}px ${fam}`;
-      tc.fillStyle = '#a9aed2';
+      tc.fillStyle = dia > 0.5 ? '#eef2fc' : '#a9aed2';
       if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(u * 0.06)}px`;
       tc.fillText(frase, cx, y + u * 1.15);
       tc.shadowBlur = 0;
@@ -1088,6 +1173,7 @@
         else if (d.t === 'suceso') suceso(d.tipo);
         else if (d.t === 'barco')
           Object.assign(barco, { tipo: d.tipo, ancho: barco.gente.length * 6 + (d.tipo === 'vela' ? 10 : 8) });
+        else if (d.t === 'hora') fase0 = d.h / 24 - (performance.now() - t0) / 1000 / CICLO;
         else if (d.t === 'nov') {
           nov = d.v && Array.isArray(d.v.lineas) ? d.v : null;
           textoHecho = '';
@@ -1242,6 +1328,7 @@
     },
     suceso: tipo => enviar({ t: 'suceso', tipo }),
     barco: tipo => enviar({ t: 'barco', tipo }),
+    hora: h => enviar({ t: 'hora', h }),
     error(texto) {
       if (worker) worker.terminate();
       worker = null;

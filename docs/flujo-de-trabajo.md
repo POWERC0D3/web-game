@@ -11,6 +11,28 @@ npm run format   # formatea game/ con Prettier (los .part.js no, porque no son c
 
 `npm test` necesita Python y Playwright (`pip install playwright && playwright install chromium`).
 
+## Commits y notas de parche
+
+Todo lo que se ve en GitHub (commits, PR, etiquetas, CHANGELOG) va como las notas de parche de un juego: frases
+cortas en español con una etiqueta en inglés delante.
+
+```
+Visual: el barquito de la pantalla de carga ya navega
+
+- New: tres barcos al azar: a remos, de vela o lancha con motor
+- Change: el barco avanza por el agua en vez de escorarse
+```
+
+Etiquetas: `New`, `Fix`, `Buff`, `Nerf`, `Change`, `Perf`, `Visual`, `Audio`, `UI`.
+
+**Las novedades de la pantalla de carga salen solas de aquí.** En cada `npm run build`, `scripts/novedades.mjs` lee
+los commits (el título y las líneas `- Etiqueta: …`), de la más nueva a la más vieja, y si no llega a 14 completa
+con las líneas del mismo formato de `CHANGELOG.md`. Lo deja en `carga/novedades.json` (generado, no se sube). Por
+eso: una línea con etiqueta = algo que verá el jugador; lo interno (refactors, docs) va sin etiqueta.
+
+Al cerrar una versión: subir `version` en `package.json` y escribir su sección del `CHANGELOG.md` con el mismo
+formato (`- New: …`).
+
 ## Ramas
 
 - `main`: la versión buena. Es la que se publica en el artifact.

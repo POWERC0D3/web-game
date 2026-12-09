@@ -11,4 +11,6 @@
   `engine/cambios-nuestros.patch`.
 - La demo pública es un artifact de claude.ai: `npm run publicar` deja en `publicar/` lo que se sube (con el motor en
   la raíz, como espera el artifact).
+- Commits y CHANGELOG en estilo notas de parche (`New:`, `Fix:`, `Change:`…): de ahí salen solas las novedades de la
+  pantalla de carga. Ver `docs/flujo-de-trabajo.md`.
 - Ramas: `main` es la versión buena; las variaciones van en ramas propias (ver `docs/flujo-de-trabajo.md`).

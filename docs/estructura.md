@@ -9,7 +9,8 @@ styles/
   texturas-pixel.js        genera por código las texturas de madera/cuero/pergamino de la interfaz
 game/                      el juego, repartido por temas (ver abajo)
 engine/                    la parte del motor Ink Studio que usamos (MIT) + cambios-nuestros.patch
-scripts/build.mjs          junta game/ en game-app.mjs (lo que carga index.html)
+scripts/build.mjs          junta game/ en game-app.mjs (lo que carga index.html) y llama a novedades.mjs
+scripts/novedades.mjs      saca las novedades de los commits y del CHANGELOG → carga/novedades.json (generado)
 tests/humo.py              prueba de humo con capturas; tests/antiguos/ = scripts sueltos de antes
 docs/                      esta documentación
 ```
@@ -52,6 +53,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Volver a base (B, canalizando) y guardar la última posición | `game/jugador/volver-a-base.js` |
 | Personalidad: saludo al acercar la cámara, aburrimiento tras 20 s quieto, rastro y huellas de cada uno | `game/personajes/personalidad.js` |
 | Pantalla de carga (mosaico en un Worker) y sus avisos | `carga/carga.js`, `game/nucleo/carga.js` |
+| Pantalla de carga: barquito (remos, vela, motor), sucesos, ciclo de día y noche (40 s, empieza a la hora real) y novedades bajo el agua. Para probar en la consola: `CARGA.barco(tipo)`, `CARGA.suceso(tipo)`, `CARGA.hora(0..24)` | `carga/carga.js` |
 | Suelo y colisiones | `game/jugador/suelo-y-colisiones.js`; el canto y la panza de las islas en `game/jugador/bordes-de-islas.js` |
 | Herramientas de admin para depurar (hitboxes) | `game/ui/hitboxes.js` |
 | Lista de habilidades (nombre, rareza, descripción) | `game/combate/catalogo-habilidades.js` |
