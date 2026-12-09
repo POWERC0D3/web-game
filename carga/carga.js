@@ -10,8 +10,9 @@
   const PX = 4; // píxeles de pantalla por píxel del dibujo
   const CELDA = 5; // bloques con los que entra el fotograma real (en píxeles del dibujo)
   const REAL = [CELDA, 4, 3, 2, 1]; // y cómo se afina hasta el píxel
-  const FUENTE = 'https://cdn.jsdelivr.net/npm/@fontsource/quicksand@5/files/quicksand-latin-';
-  const FAMILIA = 'Quicksand';
+  // letra: Pixelify Sans (la de la interfaz del juego), en sus pesos más finos: pixelada pero limpia
+  const FUENTE = 'https://cdn.jsdelivr.net/npm/@fontsource/pixelify-sans@5/files/pixelify-sans-latin-';
+  const FAMILIA = 'Pixelify Sans';
   // novedades: se leen bajo el agua mientras carga (estilo notas de parche; las últimas arriba)
   const NOVEDADES = {
     titulo: 'Novedades · v0.2',
@@ -151,6 +152,13 @@
       madera: [116, 72, 48],
       oscura: [72, 44, 34],
       mastil: [92, 60, 44],
+      vela: [236, 228, 206],
+      velaS: [196, 186, 166],
+      remo: [196, 150, 96],
+      remoP: [150, 106, 66],
+      motor: [70, 72, 86],
+      motorT: [204, 66, 70],
+      franja: [232, 226, 214],
       bandera: [228, 84, 98],
       pez: [242, 152, 92],
       pezC: [196, 98, 70],
@@ -175,18 +183,25 @@
         const id = ids[(Math.random() * ids.length) | 0];
         if (!q.includes(id)) q.push(id);
       }
+      // tres barcos (uno al azar en cada carga): a remos, de vela o lancha con motor fueraborda
+      const tipo = ['remos', 'vela', 'motor'][(Math.random() * 3) | 0];
       return {
         gente: q.map((id, k) => ({ id, k, est: 'sentado', x: 0, y: 0, vx: 0, vy: 0, t: 0, saluda: 0 })),
-        ancho: n * 6 + 8,
-        x: -1,
+        tipo,
+        ancho: n * 6 + (tipo === 'vela' ? 10 : 8),
+        x: -999,
         y: -1,
-        incl: 0
+        incl: 0,
+        ph: 0, // fase de la remada
+        golpe: 0,
+        hinche: 0.4, // cuánto se hincha la vela
+        tAnt: -1
       };
     })();
     const sucesos = { peces: [], fugaces: [], gaviotas: [], farolillos: [] };
     let sucesoT = 1.3,
       primero = true;
-    const asiento = g => barco.x - barco.ancho / 2 + 4 + g.k * 6; // x de la izquierda de cada personaje
+    const asiento = g => barco.x - barco.ancho / 2 + 3 + g.k * 6; // x de la izquierda de cada personaje (proa a la derecha)
     // un paso de 1/60 s de todo lo que se mueve por su cuenta
     function pasoSucesos() {
       for (let k = sucesos.peces.length - 1; k >= 0; k--) {
@@ -307,34 +322,54 @@
         });
     }
     // el barco va en la superficie (suave), se inclina con las olas y va y viene despacio
+    // el barco avanza de izquierda a derecha (y vuelve a entrar por la izquierda), cada tipo a su manera: a remos va a
+    // tirones, la vela según se hincha con las rachas y la lancha recta y deprisa, con estela
     function colocarBarco(t) {
-      const a = barco.ancho / 2,
-        cx = Math.round(W * 0.27 + Math.sin(t * 0.11) * W * 0.07),
+      const B = barco,
+        dt = B.tAnt < 0 ? 0 : Math.min(0.1, t - B.tAnt),
+        a = B.ancho / 2;
+      B.tAnt = t;
+      let v;
+      if (B.tipo === 'remos') {
+        const antes = Math.sin(B.ph * Math.PI * 2);
+        B.ph += dt * 0.75;
+        B.golpe = Math.max(0, Math.sin(B.ph * Math.PI * 2));
+        v = 2 + 10 * B.golpe;
+        // la pala entra en el agua: salpica un poco
+        if (antes <= 0 && B.golpe > 0 && tFinal < 0)
+          for (const g of B.gente)
+            if (g.est === 'sentado') {
+              const xs = asiento(g) - 2;
+              salpicar(xs, superficie(xs), 2, 1.2, -1);
+              empujar(xs, 2, 1.2);
+            }
+      } else if (B.tipo === 'vela') {
+        const racha = 0.55 + 0.3 * Math.sin(t * 0.37) + 0.2 * Math.sin(t * 1.3 + 2);
+        B.hinche += (Math.max(0.1, Math.min(1, racha)) - B.hinche) * Math.min(1, dt * 1.5);
+        v = 2.5 + 10 * B.hinche;
+      } else {
+        v = 13 + Math.sin(t * 3) * 0.8;
+        // estela: espuma y el agua revuelta detrás del motor
+        const xs = B.x - a - 3;
+        if (tFinal < 0 && Math.random() < dt * 14) salpicar(xs, superficie(xs), 2, 1.3, -6);
+        if (Math.random() < dt * 20) empujar(xs, 3, 0.9);
+      }
+      if (B.x < -900) B.x = W * 0.12;
+      B.x += v * dt;
+      if (B.x - a > W + 14) B.x = -a - 14;
+      const cx = Math.round(B.x),
         l = Math.max(0, Math.min(N - 1, Math.round(cx - a))),
         r = Math.max(0, Math.min(N - 1, Math.round(cx + a)));
-      let s = 0;
-      for (let x = l; x <= r; x++) s += ys[x];
-      // naufragando: escora hacia un lado, cabecea fuerte, da bandazos de vez en cuando y se hunde un poco y vuelve
-      const bandazo = Math.max(0, Math.sin(t * 0.9) - 0.75) * 4,
-        yo = s / (r - l + 1) + Math.sin(t * 1.7) * 1.1 + Math.max(0, Math.sin(t * 0.31)) * 1.6,
-        ola = Math.max(-0.12, Math.min(0.12, (ys[r] - ys[l]) / Math.max(1, r - l))),
-        inc =
-          0.07 + // escorado
-          Math.sin(t * 1.25) * 0.17 +
-          Math.sin(t * 0.47 + 1) * 0.09 +
-          bandazo * 0.12 * Math.sign(Math.sin(t * 0.45)) +
-          ola;
-      if (barco.y < 0) barco.y = yo;
-      barco.x = cx + Math.round(Math.sin(t * 0.37) * W * 0.015);
-      barco.y += (yo - barco.y) * 0.3;
-      const antes = barco.incl;
-      barco.incl += (Math.max(-0.42, Math.min(0.42, inc)) - barco.incl) * 0.15;
-      // al hundirse un extremo, el agua salpica por ese lado
-      if (Math.abs(barco.incl) > 0.26 && Math.abs(barco.incl) > Math.abs(antes) && Math.random() < 0.12 && tFinal < 0) {
-        const xs = barco.x + Math.sign(barco.incl) * a;
-        salpicar(xs, superficie(xs), 3, 1.6);
-        empujar(xs, 3, 1.4);
-      }
+      let sm = 0;
+      for (let x = l; x <= r; x++) sm += ys[x];
+      const yo = sm / (r - l + 1) + Math.sin(t * 1.7) * 0.4,
+        ola = Math.max(-0.08, Math.min(0.08, (ys[r] - ys[l]) / Math.max(1, r - l))),
+        // la proa (derecha) se levanta al acelerar: la lancha siempre, a remos en cada tirón
+        morro = B.tipo === 'motor' ? -0.08 : B.tipo === 'remos' ? -0.04 * B.golpe : -0.02 * B.hinche,
+        inc = ola + morro + Math.sin(t * 1.3) * 0.02;
+      if (B.y < 0) B.y = yo;
+      B.y += (yo - B.y) * 0.3;
+      B.incl += (inc - B.incl) * 0.2;
     }
     function pintarBarco(px, cielo, t) {
       const B = barco,
@@ -398,26 +433,72 @@
           px(f.x - 2 * u, f.y - 2 * w, PB.pezC);
         }
       if (B.y < H + 8) {
-        // mástil con banderín, a popa
-        const mx = x0 + a - 3,
-          my = base + dy(mx),
-          on = ((t * 3) | 0) & 1;
-        // el mástil se inclina con el barco
-        const mxk = k => mx - Math.round(B.incl * k);
-        for (let k = 1; k <= 8; k++) px(mxk(k), my - k, PB.mastil);
-        px(mxk(8) + 1, my - 8, PB.bandera);
-        px(mxk(7) + 1, my - 7, PB.bandera);
-        px(mxk(8) + 2, my - 8 + on, PB.bandera);
-        // la gente sentada (la última fila queda tapada por la borda)
+        const linea = (xa, ya, xb, yb, c) => {
+          const n = Math.max(Math.abs(xb - xa), Math.abs(yb - ya)) | 0;
+          for (let k = 0; k <= n; k++) px(xa + ((xb - xa) * k) / (n || 1), ya + ((yb - ya) * k) / (n || 1), c);
+        };
+        if (B.tipo === 'vela') {
+          // mástil cerca de la proa y la vela hacia popa, por encima de las cabezas; se hincha con las rachas
+          const mx = x0 + a - 4,
+            my = base + dy(mx),
+            h = 15,
+            on = ((t * 4) | 0) & 1,
+            alto = 8,
+            ancho = a - 7;
+          for (let k = 1; k <= h; k++) px(mx, my - k, PB.mastil);
+          px(mx - 1, my - h, PB.bandera);
+          px(mx - 2, my - h + on, PB.bandera);
+          for (let r = 0; r <= alto; r++) {
+            const yv = my - h + 2 + r,
+              w = Math.round((r / alto) * ancho),
+              panza = Math.round(Math.sin((r / alto) * Math.PI) * (1 + 2 * B.hinche));
+            for (let u = 0; u <= w; u++) px(mx - 1 - u + panza, yv, u > w - 2 ? PB.velaS : PB.vela);
+          }
+          linea(mx, my - 5, mx - ancho, my - 5, PB.mastil); // botavara
+        } else if (B.tipo === 'motor') {
+          // fueraborda en la popa y un banderín corto
+          const mx = x0 - 1,
+            my = base + dy(mx),
+            fx = x0 + 2,
+            fy = base + dy(fx),
+            on = ((t * 8) | 0) & 1;
+          px(mx, my - 1, PB.motorT);
+          px(mx - 1, my - 1, PB.motorT);
+          px(mx, my, PB.motor);
+          px(mx - 1, my, PB.motor);
+          px(mx - 1, my + 1, PB.motor);
+          px(mx - 1, my + 2, PB.motor);
+          for (let k = 1; k <= 4; k++) px(fx, fy - k, PB.mastil);
+          px(fx - 1, fy - 4, PB.bandera);
+          px(fx - 2, fy - 4 + on, PB.bandera);
+        }
+        // la gente sentada (la última fila queda tapada por la borda); a remos se echan atrás en cada tirón
         for (const g of B.gente)
-          if (g.est === 'sentado') pj(g, asiento(g) - Math.round(B.incl * 2), base - 5 + dy(asiento(g) + 2));
-        // el casco
+          if (g.est === 'sentado') {
+            const sx = asiento(g) - (B.tipo === 'remos' ? Math.round(B.golpe) : 0),
+              sy = base - 5 + dy(asiento(g) + 2);
+            pj(g, sx, sy);
+            if (B.tipo === 'remos') {
+              // el remo: de las manos al agua; empuja hacia atrás (pala abajo) y vuelve por el aire
+              const c = Math.cos(B.ph * Math.PI * 2),
+                dentro = Math.sin(B.ph * Math.PI * 2) > 0,
+                hx = sx + 3,
+                hy = sy + 3,
+                tx = hx - 3 + Math.round(c * 3),
+                ty = base + (dentro ? 3 : 1);
+              linea(hx, hy, tx, ty, PB.remo);
+              px(tx, ty, PB.remoP);
+              px(tx - 1, ty, PB.remoP);
+            }
+          }
+        // el casco, con la proa (derecha) levantada
         for (let x = 0; x < a; x++) {
           const X = x0 + x,
             Y = base + dy(X);
-          if (x === 0 || x === a - 1) px(X, Y - 1, PB.borda);
+          if (x === 0 || x >= a - 2) px(X, Y - 1, PB.borda);
+          if (x === a - 1) px(X, Y - 2, PB.borda);
           px(X, Y, PB.borda);
-          if (x >= 1 && x <= a - 2) px(X, Y + 1, PB.madera);
+          if (x >= 1 && x <= a - 2) px(X, Y + 1, B.tipo === 'motor' && x % 3 === 1 ? PB.franja : PB.madera);
           if (x >= 2 && x <= a - 3) px(X, Y + 2, PB.oscura);
         }
       }
@@ -820,11 +901,11 @@
         y = th * 0.42;
       tc.shadowColor = 'rgba(4,4,10,0.55)';
       tc.shadowBlur = 12 * dpr;
-      tc.font = `300 ${Math.round(u * 1.5)}px ${fam}`;
+      tc.font = `400 ${Math.round(u * 1.35)}px ${fam}`;
       tc.fillStyle = '#eef0fb';
       if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(u * 0.04)}px`;
       tc.fillText(pct + '%', cx, y);
-      tc.font = `500 ${Math.round(u * 0.42)}px ${fam}`;
+      tc.font = `400 ${Math.round(u * 0.42)}px ${fam}`;
       tc.fillStyle = '#a9aed2';
       if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(u * 0.06)}px`;
       tc.fillText(frase, cx, y + u * 1.15);
@@ -944,8 +1025,10 @@
           }
         } else if (d.t === 'raton') moverRaton(d.x, d.y, performance.now());
         else if (d.t === 'clic') clic(d.x);
-        else if (d.t === 'suceso')
-          suceso(d.tipo); // (para probar: CARGA.suceso('pez'))
+        // (para probar: CARGA.suceso('pez'), CARGA.barco('vela'))
+        else if (d.t === 'suceso') suceso(d.tipo);
+        else if (d.t === 'barco')
+          Object.assign(barco, { tipo: d.tipo, ancho: barco.gente.length * 6 + (d.tipo === 'vela' ? 10 : 8) });
         else if (d.t === 'tam') tamano(d);
         else if (d.t === 'final') {
           reales = desdeFoto(d.bmp);
@@ -963,7 +1046,7 @@
   const fuentesDe = destino => {
     const fuentes = { ok: false };
     try {
-      const ff = [300, 500].map(p => new FontFace(FAMILIA, `url(${FUENTE}${p}-normal.woff2)`, { weight: String(p) }));
+      const ff = [400, 500].map(p => new FontFace(FAMILIA, `url(${FUENTE}${p}-normal.woff2)`, { weight: String(p) }));
       Promise.all(ff.map(f => f.load())).then(
         fs => {
           for (const f of fs) destino.add(f);
@@ -1085,6 +1168,7 @@
       setTimeout(cerrar, 6000); // pase lo que pase, que no se quede tapando el juego
     },
     suceso: tipo => enviar({ t: 'suceso', tipo }),
+    barco: tipo => enviar({ t: 'barco', tipo }),
     error(texto) {
       if (worker) worker.terminate();
       worker = null;
