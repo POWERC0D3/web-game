@@ -89,7 +89,10 @@ canvas.addEventListener('pointerdown', e => {
     if (lockOk) return;
     camDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   } else camDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  canvas.setPointerCapture(e.pointerId);
+  // (falla si el puntero ya no está activo, p. ej. al capturar el ratón justo en ese clic: no pasa nada)
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch (err) {}
 });
 canvas.addEventListener('pointermove', e => {
   if (joy && e.pointerId === joy.id) {

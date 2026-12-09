@@ -95,6 +95,8 @@ export function createParallelSorter(count = parallelSortWorkers()) {
     },
     // el último orden terminado, una sola vez
     take() { const r = ready; ready = null; return r; },
+    // olvidar lo que tienen los workers (y lo que esté en marcha): el siguiente start manda todo otra vez
+    reset() { data = null; ready = null; job++; busy = false; },
     start(world, view, cull, useAlpha) {
       if (busy || failed) return false;
       if (world.data !== data || world.count !== total) init(world);

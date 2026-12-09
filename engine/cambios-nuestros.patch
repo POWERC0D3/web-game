@@ -26,14 +26,18 @@
      const afterimagesAPI = toolkit.KIT?.afterimages;
      const previewPipelines = [];
      const surfacePipelines = [], brickPipelines=new Map();
-@@ -260,8 +263,34 @@
+@@ -260,8 +263,40 @@
        }
        const moving = world.moving ?? [], back = world.back ?? [];
        const canReuse = reuseOrder && !world.anim?.bones?.length;
 +      // isla: con varios núcleos, el orden lo calculan los workers y llega un fotograma o dos después (como cuando se
 +      // reutilizaba). Solo para mundos como el nuestro: sin instancias, sin splats que se muevan solos ni huesos
-+      if (world.cull && frame.parallelSort !== false && !plan && !tolerance && !moving.length && !back.length && canReuse &&
-+          (rasterRows === undefined || rasterRows === world.data) && !(world.gaussianSort === 'cameraDistance' && !camera.ortho)) {
++      const usePar = world.cull && frame.parallelSort !== false && !plan && !tolerance && !moving.length && !back.length && canReuse &&
++          (rasterRows === undefined || rasterRows === world.data) && !(world.gaussianSort === 'cameraDistance' && !camera.ortho);
++      // isla: fuera de este camino los workers no se enteran de las filas cambiadas: al volver, se empieza de cero
++      if (!usePar && parSort && parShown) { parSort.reset(); parShown = false; }
++      world.sortMode = usePar && parSort && !parSort.failed ? 'paralelo' : 'normal';
++      if (usePar) {
 +        if (!parTried) { parTried = true; if (parallelSortWorkers() >= 2) parSort = createParallelSorter(); }
 +        if (parSort && !parSort.failed) {
 +          parSort.note(world, isNew ? null : frame.changedRows, isNew);
@@ -42,7 +46,9 @@
 +            pipeline.setOrder(submitted(done.order, false), false);
 +            world.drawn = done.drawn;
 +            parShown = true;
-+          }
++            world.sortAge = 0;
++          } else world.sortAge = (world.sortAge || 0) + 1; // fotogramas que lleva en pantalla el mismo orden
++          world.sortMs = parSort.stats.lastMs;
 +          if (!parSort.busy && (!parShown || ++parHeld >= (frame.sortHold || 1))) {
 +            parHeld = 0;
 +            parSort.start(world, camera.view, world.cull, rasterRows !== undefined);
@@ -61,7 +67,7 @@
        if (canReuse && !isNew && (frame.changedRows?.length === 0 || plan && !world.count && !frame.changedRows) &&
            !frame.resetTransparency && !seeking && sorted?.tolerance === tolerance && sameValues(sorted.clock,clock) &&
            (!tolerance || sorted.histories === histories) &&
-@@ -279,8 +308,12 @@
+@@ -279,8 +314,13 @@
          data: source.data, layout: frame.instances, view: camera.view, time: sceneTime, tolerance, depthAt: i => depths[i],
          transparentAt: i => transparencyAPI.isTransparent(data, i, data[i * 16 + 3], opticalSplats?.[i * 12 + 3], backRows)
        }) : undefined;
@@ -71,10 +77,11 @@
 +      // isla: tiempo de la ordenación para el panel de rendimiento del juego (globalThis.__inkPerf, si existe)
 +      const inkPerf = globalThis.__inkPerf;
 +      if (inkPerf) { inkPerf.sortMs += performance.now() - sortT0; inkPerf.sorts++; inkPerf.sorted = order.length; }
++      world.sortMs = performance.now() - sortT0; world.sortAge = 0;
        pipeline.setOrder(submitted(order,!!plan), !!plan);
        sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
          clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;
-@@ -617,6 +650,7 @@
+@@ -617,6 +657,7 @@
            } else {
              gl.clearBufferfv(gl.COLOR, 0, options.background);
              gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 1]);
@@ -82,7 +89,7 @@
            }
            if (options.layeredGlass && !water) {
              const at = buffer.textures.length-2;
-@@ -1129,7 +1163,7 @@
+@@ -1129,7 +1170,7 @@
          else dryGlassGeometry ??= target(4);
        }
        let geometry = waterScene ? (layeredGlass ? wetGlassGeometry : wetGeometry) :
@@ -91,7 +98,7 @@
        const worldIdentity = viewPoses?.source(world) ?? world;
        const isNew = worldIdentity !== lastWorld || world.data !== lastData || world.count !== lastCount || group !== lastInstances;
        const materialStyles = !!(world.materialPixelStyles || group && instancePlan(group).hasMaterialPixelStyles);
-@@ -1633,8 +1667,13 @@
+@@ -1633,8 +1674,13 @@
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
@@ -107,7 +114,7 @@
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
            u_waterAndRainTime:[motion.water,rainClocks[1]] }),
-@@ -1662,7 +1701,7 @@
+@@ -1662,7 +1708,7 @@
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
        const captureSplatCoverage = world.gaussianHarmonics && frame[gaussianCoverageFrame];
@@ -116,7 +123,7 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1935,6 +1974,7 @@
+@@ -1935,6 +1981,7 @@
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -124,7 +131,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2006,15 @@
+@@ -1966,8 +2013,15 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -141,7 +148,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2350,19 @@
+@@ -2303,6 +2357,19 @@
    }
  }
  
@@ -630,7 +637,7 @@
          const j = counts[keys[i]]++ * 2;
 --- /dev/null
 +++ b/src/webgl/parallel-sort.mjs
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,115 @@
 +// isla: la ordenación de splats repartida entre varios workers (uno por núcleo libre), fuera del hilo principal.
 +// Mismo resultado que createDepthSorter (view.mjs) para un mundo sin instancias, splats que se muevan solos ni huesos:
 +//   1. cada worker calcula la profundidad y el recorte de su trozo, y su mínimo y máximo
@@ -728,6 +735,8 @@
 +    },
 +    // el último orden terminado, una sola vez
 +    take() { const r = ready; ready = null; return r; },
++    // olvidar lo que tienen los workers (y lo que esté en marcha): el siguiente start manda todo otra vez
++    reset() { data = null; ready = null; job++; busy = false; },
 +    start(world, view, cull, useAlpha) {
 +      if (busy || failed) return false;
 +      if (world.data !== data || world.count !== total) init(world);

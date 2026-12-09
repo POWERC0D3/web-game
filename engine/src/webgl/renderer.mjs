@@ -265,8 +265,12 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
       const canReuse = reuseOrder && !world.anim?.bones?.length;
       // isla: con varios núcleos, el orden lo calculan los workers y llega un fotograma o dos después (como cuando se
       // reutilizaba). Solo para mundos como el nuestro: sin instancias, sin splats que se muevan solos ni huesos
-      if (world.cull && frame.parallelSort !== false && !plan && !tolerance && !moving.length && !back.length && canReuse &&
-          (rasterRows === undefined || rasterRows === world.data) && !(world.gaussianSort === 'cameraDistance' && !camera.ortho)) {
+      const usePar = world.cull && frame.parallelSort !== false && !plan && !tolerance && !moving.length && !back.length && canReuse &&
+          (rasterRows === undefined || rasterRows === world.data) && !(world.gaussianSort === 'cameraDistance' && !camera.ortho);
+      // isla: fuera de este camino los workers no se enteran de las filas cambiadas: al volver, se empieza de cero
+      if (!usePar && parSort && parShown) { parSort.reset(); parShown = false; }
+      world.sortMode = usePar && parSort && !parSort.failed ? 'paralelo' : 'normal';
+      if (usePar) {
         if (!parTried) { parTried = true; if (parallelSortWorkers() >= 2) parSort = createParallelSorter(); }
         if (parSort && !parSort.failed) {
           parSort.note(world, isNew ? null : frame.changedRows, isNew);
@@ -275,7 +279,9 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
             pipeline.setOrder(submitted(done.order, false), false);
             world.drawn = done.drawn;
             parShown = true;
-          }
+            world.sortAge = 0;
+          } else world.sortAge = (world.sortAge || 0) + 1; // fotogramas que lleva en pantalla el mismo orden
+          world.sortMs = parSort.stats.lastMs;
           if (!parSort.busy && (!parShown || ++parHeld >= (frame.sortHold || 1))) {
             parHeld = 0;
             parSort.start(world, camera.view, world.cull, rasterRows !== undefined);
@@ -314,6 +320,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
       // isla: tiempo de la ordenación para el panel de rendimiento del juego (globalThis.__inkPerf, si existe)
       const inkPerf = globalThis.__inkPerf;
       if (inkPerf) { inkPerf.sortMs += performance.now() - sortT0; inkPerf.sorts++; inkPerf.sorted = order.length; }
+      world.sortMs = performance.now() - sortT0; world.sortAge = 0;
       pipeline.setOrder(submitted(order,!!plan), !!plan);
       sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
         clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;

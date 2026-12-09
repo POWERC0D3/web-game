@@ -276,6 +276,26 @@ cmd(['reiniciar', 'restart', 'reload'], '/reiniciar', 'vuelve a cargar el juego 
   setTimeout(() => location.reload(), 150);
   return 'Reiniciando…';
 });
+/* /orden: cómo se ordenan los splats antes de pintarlos. «paralelo» (lo normal) lo reparte entre varios núcleos y el
+   orden llega un fotograma o dos tarde; «normal» lo hace aquí mismo, cada vez. Para descartar fallos (no se guarda) */
+let ORDEN_PAR = true;
+cmd(
+  ['orden', 'sort'],
+  '/orden [paralelo|normal]',
+  'ordenación de splats: repartida entre núcleos (paralelo) o en el hilo principal (normal)',
+  ([a]) => {
+    const modo = () => (G.world && G.world.sortMode) || (ORDEN_PAR ? 'paralelo' : 'normal');
+    if (a === undefined) return 'Ordenación: ' + modo() + (ORDEN_PAR ? '' : ' (forzada)') + '.';
+    const s = sinTilde(a);
+    if (s.startsWith('par')) ORDEN_PAR = true;
+    else if (s.startsWith('nor')) ORDEN_PAR = false;
+    else throw new Error('Pon paralelo o normal.');
+    return ORDEN_PAR
+      ? 'Ordenación en paralelo.'
+      : 'Ordenación normal, en el hilo principal (puede bajar los fps). /orden paralelo para volver.';
+  },
+  () => ['paralelo', 'normal']
+);
 cmd(
   ['performance', 'perf', 'rendimiento'],
   '/performance [copiar]',

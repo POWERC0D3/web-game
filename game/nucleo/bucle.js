@@ -204,7 +204,8 @@ function frame(now) {
   calmaPinos();
   estiloAntesDeDibujar();
   perfMark('prep');
-  const gq = perfGpuBegin();
+  const gq = perfGpuBegin(),
+    dq = gq ? null : depGpuBegin();
   renderer.render(G.world, {
     raw: ADM.nopix,
     width: AW,
@@ -218,6 +219,7 @@ function frame(now) {
     sky: G.sky,
     dof: G.dof,
     sortHold: GFX.sort,
+    parallelSort: ORDEN_PAR,
     isle: [hero.x, hero.z, radioCarga() >= 99 ? 999 : lerp(radioCarga(), 40, MAP.e), G.staticEnd],
     f3: HOL.f3,
     f3d: HOL.f3d,
@@ -235,6 +237,8 @@ function frame(now) {
     style: estiloFrame(t)
   });
   perfGpuEnd(gq);
+  depGpuEnd(dq);
+  depDibujo(changed.length);
   cargaTrasDibujar();
   estiloDespuesDeDibujar();
   perfMark('render');
