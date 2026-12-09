@@ -65,6 +65,7 @@ function frame(now) {
   TIEMPO.reloj += dt;
   const t = TIEMPO.reloj;
   perfStart();
+  depPaso(dtR);
   cam.yawT += rotHeld * 1.8 * dtR;
   G.now = t;
   // durmiendo en la cama del rincón del descanso, el personaje lo mueve dormPaso (en pausa, nadie se mueve)
@@ -392,6 +393,7 @@ function frame(now) {
 // gancho para las pruebas automáticas (tests/humo.py)
 globalThis.__game = {
   hero,
+  depTexto,
   cam,
   keys,
   ISLA_SOLIDA,

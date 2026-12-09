@@ -42,6 +42,7 @@
 //@include ui/hitboxes.js
 //@include ui/rendimiento.js
 //@include ui/comandos.js
+//@include nucleo/depurar.js
 //@include visual/estilo.js
 //@include visual/personaje-legible.js
 //@include visual/objetos-legibles.js

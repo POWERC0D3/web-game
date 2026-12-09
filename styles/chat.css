@@ -40,3 +40,16 @@
   border: 1px solid rgba(255, 255, 255, 0.18);
   pointer-events: none;
 }
+
+/* /debug sin portapapeles: el texto a la vista para copiarlo a mano */
+#depTexto {
+  position: fixed;
+  inset: 8% 10%;
+  z-index: 50;
+  font: 11px/1.35 monospace;
+  color: #e8e2ff;
+  background: rgba(16, 12, 28, 0.94);
+  border: 1px solid #6c5fa8;
+  padding: 10px;
+  white-space: pre;
+}

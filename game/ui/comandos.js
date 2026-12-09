@@ -38,6 +38,7 @@ const guardarGfx = () => {
 function comandoEjecutar(linea) {
   const [cab = '', ...args] = linea.slice(1).trim().split(/\s+/);
   const c = cmdDe(cab);
+  depAviso('comando', linea);
   if (!c) return chatLinea(`No conozco «/${cab}». Escribe /help para ver la lista.`, 'error');
   try {
     const r = c.fn(args.filter(Boolean));

@@ -3,6 +3,7 @@
 // Cada línea «//@include ruta» se sustituye por el contenido de ese archivo (ruta relativa al que la incluye).
 // Uso: node scripts/build.mjs          → genera una vez
 //      node scripts/build.mjs --watch  → vuelve a generar al guardar cualquier archivo de game/
+import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, watch } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,11 +62,19 @@ export function build({ quiet = false } = {}) {
     mappings: mappings.join(';')
   };
   const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
-  // la primera línea lleva también la versión del juego (VERSION_JUEGO), así el mapa de fuentes no se mueve
+  let commit = '';
+  try {
+    commit = execSync('git rev-parse --short HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch (e) {
+    commit = '?';
+  }
+  // la primera línea lleva también la versión del juego (VERSION_JUEGO) y el commit (COMMIT_JUEGO, para /debug), así el mapa de fuentes no se mueve
   writeFileSync(
     OUT,
     [
-      `const VERSION_JUEGO = '${version}'; ${HEADER}`,
+      `const VERSION_JUEGO = '${version}', COMMIT_JUEGO = '${commit}'; ${HEADER}`,
       ...lines.map(l => l.text),
       '//# sourceMappingURL=game-app.mjs.map',
       ''
