@@ -8,7 +8,8 @@ const MAPA_POOL = { n: 90000, i0: 0, usados: 0 };
 const TROZO = 8;
 const SUELO_N = 6, // splats por lado de cada cuadro del suelo del mapa de prueba
   SUELO_R = 0.075, // y su tamaño (poco más de la mitad de la separación, como el suelo de la isla)
-  SUELO_BORDE = 0.062; // los de la fila del borde, más estrechos hacia fuera: que no asomen al cuadro de al lado
+  SUELO_BORDE = 0.062, // los de la fila del borde, más estrechos hacia fuera: que no asomen al cuadro de al lado
+  SUELO_GROSOR = 0.04; // casi redondos, como el suelo de la isla (planos del todo salen rayas en sus bordes)
 // el mapa de prueba: lejos de la isla, para que no se dibujen a la vez
 const PRUEBA = { x: 0, z: 2000, medio: 20, y: GY, hecho: false, trozos: [], coll: [], ms: 0 };
 const MAPAS = {
@@ -243,6 +244,9 @@ function sueloTono(hex, x, z) {
     c = s => Math.min(255, Math.round(((hex >> s) & 255) * k));
   return c(16) + c(8) * 256 + c(0) * 65536;
 }
+// un poco fuera de su sitio (los de dentro; los del borde no, para no asomar al cuadro de al lado): en filas perfectas,
+// las filas de splats interfieren con los píxeles de la pantalla y salen rayas de guiones que se mueven con la cámara
+const sueloMueve = (k, x, z) => (k % (SUELO_N - 1) ? (sueloAzar(x * 1.37, z * 0.91) - 0.5) * 0.07 : 0);
 function generarPrueba() {
   const t0 = performance.now(),
     { x: X, z: Z, medio: M, y: Y } = PRUEBA;
@@ -262,15 +266,15 @@ function generarPrueba() {
             v = tz + cz,
             claro = (u + v) & 1,
             base = PAL[(claro ? MP.suelo : MP.sueloB)[0]],
-            y = Y - 0.012 + (claro ? 0 : 0.003);
+            y = Y - SUELO_GROSOR + (claro ? 0 : 0.003);
           for (let j = 0; j < SUELO_N; j++)
             for (let i = 0; i < SUELO_N; i++)
               mpSplat(
-                X + u + (i + 0.5) / SUELO_N,
+                X + u + (i + 0.5) / SUELO_N + sueloMueve(i, X + u + i, Z + v + j * 1.7),
                 y,
-                Z + v + (j + 0.5) / SUELO_N,
+                Z + v + (j + 0.5) / SUELO_N + sueloMueve(j, X + u + i * 2.3, Z + v + j),
                 i % (SUELO_N - 1) ? SUELO_R : SUELO_BORDE,
-                0.012,
+                SUELO_GROSOR,
                 j % (SUELO_N - 1) ? SUELO_R : SUELO_BORDE,
                 sueloTono(base, X + u + i / SUELO_N, Z + v + j / SUELO_N)
               );
