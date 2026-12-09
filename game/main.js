@@ -41,6 +41,7 @@
 //@include ui/ajustes-graficos.js
 //@include ui/hitboxes.js
 //@include ui/rendimiento.js
+//@include ui/panel-rendimiento.js
 //@include ui/comandos.js
 //@include nucleo/depurar.js
 //@include visual/estilo.js

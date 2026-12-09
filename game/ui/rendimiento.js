@@ -46,7 +46,10 @@ try {
 function perfSet(on) {
   PERF.on = on;
   globalThis.__inkPerf = on ? { sortMs: 0, sorts: 0, sorted: 0 } : null;
-  if (!on) PERF.frames.length = 0;
+  if (!on) {
+    PERF.frames.length = 0;
+    ppOcultar();
+  }
 }
 // principio del fotograma, una marca tras cada parte y el final
 function perfStart() {
@@ -116,6 +119,7 @@ function perfEnd(dt) {
     perfGl.deleteQuery(q);
     PERF.gpu.shift();
   }
+  ppFotograma();
   if (PERF.bench) benchStep();
 }
 // resumen de los últimos n fotogramas
@@ -172,36 +176,6 @@ const PART_NAME = {
   render: 'render (envío)',
   despues: 'después del render'
 };
-function perfText() {
-  const s = perfSummary();
-  if (!s) return 'midiendo…';
-  const f = v => (v === null ? '—' : v.toFixed(1)),
-    P = s.parts,
-    world = Object.entries(P)
-      .filter(([k]) => k.startsWith('m:'))
-      .sort((a, b) => b[1] - a[1]),
-    mundo = world.reduce((a, [, v]) => a + v, 0),
-    top = world
-      .slice(0, 4)
-      .map(([k, v]) => `${k.slice(2)} ${f(v)}`)
-      .join(', ');
-  const renderSinOrden = (P.render || 0) - s.sort,
-    par = globalThis.__inkPerf && globalThis.__inkPerf.parallel,
-    orden = par
-      ? `ordenar en ${par.workers} núcleos ${f(par.lastMs)} ms (fuera del hilo principal)`
-      : `ordenar ${f(s.sortEach)} cada ${s.sortEvery ? s.sortEvery.toFixed(1) : '—'} fot.`;
-  return (
-    `${Math.round(s.fps)} fps · ${f(s.ms)} ms (peor 1 %: ${f(s.p99)} ms) · ${AW}×${AH} · ` +
-    `${(G.world.drawn ?? G.world.count).toLocaleString('es-ES')} splats dibujados\n` +
-    `CPU ${f(s.cpu)} ms → mundo ${f(mundo)} (${top}) · jugador ${f(P.jugador || 0)} · escena ${f(P.escena || 0)} · ` +
-    `cielo ${f(P.cielo || 0)} · ${orden} · ` +
-    `render ${f(renderSinOrden)} · después ${f(P.despues || 0)}\n` +
-    `GPU ${perfTq ? f(s.gpu) + ' ms' : 'no medible en este navegador'} · ${Math.round(s.draws)} dibujos · ` +
-    `${Math.round(s.uploads)} subidas (${s.rowsMB.toFixed(1)} MB/fot.) · memoria JS ${s.heapMB ? s.heapMB.toFixed(0) + ' MB' : '—'}` +
-    (s.gcPerS !== null ? ` · ${s.gcPerS.toFixed(1)} limpiezas/s` : '') +
-    ` · tareas largas ${s.long}\nLimita: ${perfVerdict(s)}`
-  );
-}
 // el equipo y el navegador, para el informe
 function perfHardware() {
   const dbg = perfGl && perfGl.getExtension('WEBGL_debug_renderer_info'),

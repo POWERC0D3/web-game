@@ -73,7 +73,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 
 ## Rendimiento
 
-El perfil y la prueba automática están en `game/ui/rendimiento.js`. Para medir una parte nueva del fotograma, pon
+El perfil y la prueba automática están en `game/ui/rendimiento.js`; el panel que lo enseña (gráfica, CPU/GPU, tirones con su causa y «Copiar resumen»), en `game/ui/panel-rendimiento.js`. Para medir una parte nueva del fotograma, pon
 `perfMark('nombre')` justo después de ella. Lo medido y lo propuesto está en `docs/rendimiento.md`.
 
 ## Mapas que se generan al ir

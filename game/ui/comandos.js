@@ -276,10 +276,20 @@ cmd(['reiniciar', 'restart', 'reload'], '/reiniciar', 'vuelve a cargar el juego 
   setTimeout(() => location.reload(), 150);
   return 'Reiniciando…';
 });
-cmd(['performance', 'perf', 'rendimiento'], '/performance', 'muestra u oculta el desglose de rendimiento', () => {
-  document.getElementById('aProf').click();
-  return 'Rendimiento ' + si(GFX.prof) + (GFX.prof ? ' (arriba a la izquierda).' : '.');
-});
+cmd(
+  ['performance', 'perf', 'rendimiento'],
+  '/performance [copiar]',
+  'muestra u oculta el panel de rendimiento; «copiar» copia su resumen',
+  ([a]) => {
+    if (a && sinTilde(a).startsWith('cop')) {
+      perfCopiar();
+      return '';
+    }
+    document.getElementById('aProf').click();
+    return 'Rendimiento ' + si(GFX.prof) + (GFX.prof ? ' (arriba a la izquierda).' : '.');
+  },
+  () => ['copiar']
+);
 cmd(['bench'], '/bench', 'prueba de rendimiento automática (~1 min, no toques nada)', () => {
   if (PERF.bench) throw new Error('Ya hay una prueba en marcha.');
   document.getElementById('aBench').click();

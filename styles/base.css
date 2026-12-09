@@ -117,7 +117,6 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 
 /* sin barras de desplazamiento grises: se desplaza con la rueda */
 .mbox,#inv,#inv *,.mpanel,.mpanel *{scrollbar-width:none!important}.mbox::-webkit-scrollbar,#inv::-webkit-scrollbar,#inv *::-webkit-scrollbar,.mpanel *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
-#stats.perf{background:rgba(8,6,18,.82);color:#e6e0ff;padding:6px 9px;border-radius:7px;max-width:min(92vw,980px);line-height:1.45;font-size:11.5px}
 #accv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:none;z-index:1;pointer-events:none}
 /* volver a base: barra de canalización, encima de la de aguante */
 #vbar{display:none;position:fixed;left:50%;bottom:112px;transform:translateX(-50%);width:170px;height:8px;background:#0b1024;box-shadow:0 0 0 2px #142040,0 0 0 4px #3f74c8,0 0 0 6px #070b18;z-index:5;pointer-events:none}
@@ -125,6 +124,21 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 #vbar span{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;font:500 13px "Pixelify Sans",monospace;color:#d8ecff;text-shadow:0 2px 0 #070b18,0 0 6px rgba(94,230,255,.5)}
 
 /* /ver hud off: sin interfaz, para capturas limpias (el chat se queda para poder volver a encenderla) */
-body.sinhud :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl) {
+body.sinhud :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl, #perfPanel) {
   display: none !important;
 }
+/* panel de rendimiento (game/ui/panel-rendimiento.js) */
+#perfPanel{display:none;position:fixed;left:10px;top:8px;z-index:7;width:360px;max-width:calc(100vw - 20px);padding:8px 10px;background:rgba(8,6,18,.86);border:1px solid rgba(170,150,255,.25);border-radius:7px;color:#e6e0ff;font:11.5px/1.45 system-ui,sans-serif;pointer-events:none}
+#perfPanel>div{padding:4px 0;border-bottom:1px solid rgba(170,150,255,.12)}
+#perfPanel .pp-cab{font-size:12px}#perfPanel .pp-cab b{font-size:20px;margin-right:6px}
+#perfPanel canvas{display:block;width:100%;height:64px;margin-top:6px;background:rgba(0,0,0,.25)}
+#perfPanel .pp-graf{border:0;padding-top:1px}
+#perfPanel small{color:#9d95cc}
+#perfPanel .pp-t{color:#bdb4ef;margin-bottom:2px}
+#perfPanel .pp-n{display:inline-block;width:38px;color:#bdb4ef}
+#perfPanel .pp-n2{display:inline-block;width:110px;color:#cfc8f5}
+#perfPanel .pp-b{display:inline-block;width:90px;height:7px;margin-right:6px;background:rgba(255,255,255,.08);vertical-align:middle}
+#perfPanel .pp-b i{display:block;height:100%}
+#perfPanel button{pointer-events:auto;margin-top:6px;font:inherit;padding:4px 10px;border-radius:5px;border:1px solid rgba(170,150,255,.4);background:#241c48;color:#e6e0ff;cursor:pointer}
+#perfPanel button:hover{background:#3a2e72}
+#perfPanel .pp-sub{padding-left:116px;color:#9d95cc;font-size:10.5px}

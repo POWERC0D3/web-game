@@ -364,9 +364,8 @@ function frame(now) {
   perfMark('despues');
   perfEnd(rawDt);
   if (fts > 0.5) {
-    statsEl.classList.toggle('perf', PERF.on);
-    if (PERF.on) statsEl.textContent = perfText();
-    else
+    statsEl.style.display = PERF.on ? 'none' : ''; // (con el rendimiento abierto, ya lo dice su panel)
+    if (!PERF.on)
       statsEl.textContent = `${Math.round(fc / fts)} fps · ${(G.world.drawn ?? G.world.count).toLocaleString('es-ES')} splats en pantalla`;
     fc = 0;
     fts = 0;
@@ -394,6 +393,7 @@ function frame(now) {
 globalThis.__game = {
   hero,
   depTexto,
+  perfResumen,
   cam,
   keys,
   ISLA_SOLIDA,
