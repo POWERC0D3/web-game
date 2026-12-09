@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, watch } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { novedades } from './novedades.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRY = join(ROOT, 'game', 'main.js');
@@ -71,6 +72,7 @@ export function build({ quiet = false } = {}) {
     ].join('\n')
   );
   writeFileSync(OUT + '.map', JSON.stringify(map));
+  novedades({ quiet });
   if (!quiet) console.log(`game-app.mjs generado (${lines.length} líneas de ${sources.length} archivos)`);
   return lines;
 }

@@ -2,21 +2,19 @@
 
 ## 0.2 — 9 de diciembre de 2026
 
-Todo lo hecho en la rama `legibilidad` desde la 0.1.12 (cada cambio es un commit propio):
-
-- **Legibilidad**: imagen estable (menos parpadeo), personaje legible (contorno reactivo, luz con dirección, sombra de
-  contacto), contorno de objetos, sombras en masas y desenfoque de lo lejano; ajustes por defecto nuevos.
-- **Pantalla de carga** en pixel art: marea con física que el ratón agita, luna, estrellas y un **barquito** con 1–3
-  personajes al azar y mini sucesos (pez, estrella fugaz, gaviotas, chapuzón, farolillo).
-- **Volver a base** con B, **personalidad** de cada personaje (saludo, aburrimiento, ojos, rastro y huellas) y el
-  **rincón del descanso** (cajita de música y cama con dosel: dormir acelera el tiempo ×30).
-- **Cámara** de primer plano automática como el mapa; **viñeta** que oscurece los bordes sobre todo de noche.
-- **Parapente**: atrás (S) frena como un ala delta y gana algo de altura.
-- **Hechizos**: solo púrpura hueco, meteoro (hueco 2,5 s), arcanos (flojos) y corriente ascendente mueven el mundo.
-- **Grimorio por personaje** con presets a su estilo.
-- **Cascada** de la isla como una cortina, igual que las de la islita agua.
-- **Chat** (Enter): bocadillo con voz al estilo de los juegos de animalitos y **comandos** (/help, /admin, /tp,
-  /hora, /clima, /performance, /radio…).
+- New: chat con bocadillos, voz y comandos (Enter, /help)
+- New: grimorio propio para cada personaje
+- New: rincón del descanso con cama y cajita de música
+- New: dormir acelera el tiempo ×30
+- New: volver a base con B
+- New: cada personaje con su personalidad, rastro y huellas
+- New: pantalla de carga en pixel art con marea y barquito
+- Visual: imagen más estable y personaje con contorno y luz
+- Visual: cascada de la isla como cortina de agua
+- Visual: viñeta en los bordes, más de noche
+- Change: atrás en el parapente frena y gana altura
+- Change: solo cuatro hechizos mueven el mundo
+- Fix: el primer plano de la cámara entra solo
 
 ## 0.1.12 — 8 de diciembre de 2026
 

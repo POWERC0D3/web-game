@@ -4,6 +4,7 @@ __pycache__/
 # generado por scripts/build.mjs
 game-app.mjs
 game-app.mjs.map
+carga/novedades.json
 tests/capturas/
 *.png
 publicar/

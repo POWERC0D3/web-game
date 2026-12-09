@@ -13,19 +13,18 @@
   // letra: Pixelify Sans (la de la interfaz del juego), en sus pesos más finos: pixelada pero limpia
   const FUENTE = 'https://cdn.jsdelivr.net/npm/@fontsource/pixelify-sans@5/files/pixelify-sans-latin-';
   const FAMILIA = 'Pixelify Sans';
-  // novedades: se leen bajo el agua mientras carga (estilo notas de parche; las últimas arriba)
-  const NOVEDADES = {
-    titulo: 'Novedades · v0.2',
-    lineas: [
-      'New: chat con bocadillos, voz y comandos (Enter)',
-      'New: grimorio propio para cada personaje',
-      'New: rincón del descanso con cama y cajita de música',
-      'Change: atrás en el parapente frena y gana altura',
-      'Change: solo cuatro hechizos mueven el mundo',
-      'Visual: cascada de la isla como cortina de agua',
-      'Visual: viñeta en los bordes, más de noche',
-      'Fix: el primer plano de la cámara entra solo'
-    ]
+  // novedades: se leen bajo el agua mientras carga. Salen solas de los commits y del CHANGELOG (estilo notas de
+  // parche): scripts/novedades.mjs las deja en carga/novedades.json en cada build
+  const ETIQUETA = {
+    New: '#7fc79a',
+    Fix: '#e08a8a',
+    Buff: '#8fd0c6',
+    Nerf: '#d6a0b8',
+    Change: '#d9b46a',
+    Visual: '#b49ae0',
+    Perf: '#8ab4e6',
+    Audio: '#8ab4e6',
+    UI: '#8ab4e6'
   };
 
   /* ---------------- dibujo (igual en el Worker que en la página) ---------------- */
@@ -96,7 +95,8 @@
       raton = null,
       pintado = false,
       fin = false,
-      textoHecho = '';
+      textoHecho = '',
+      nov = null;
     const peq = new OffscreenCanvasOrCanvas(1, 1),
       pc = peq.getContext('2d');
     let img = null;
@@ -881,11 +881,89 @@
       mc.drawImage(peq, 0, 0, w * s, hh * s);
     }
 
+    /* ---- novedades: una columna bajo el agua con chapitas de color por etiqueta; las más hondas, más apagadas.
+       Solo se ve lo que ya ha cubierto la marea ---- */
+    function novedades(alfa, fam, u, ya) {
+      const tw = txt.width,
+        th = txt.height,
+        fz = Math.max(10 * dpr, Math.round(u * 0.28)),
+        lh = Math.round(fz * 1.75),
+        y0 = Math.round(th * 0.7),
+        n = Math.min(nov.lineas.length, Math.floor((th - y0 - lh * 2.2) / lh));
+      if (n <= 0 || ya > th) return;
+      const pad = Math.round(fz * 0.4),
+        sep = Math.round(fz * 0.7),
+        r = Math.max(1, Math.round(fz / 10)); // un «píxel» de la chapita
+      tc.save();
+      tc.beginPath();
+      tc.rect(0, ya, tw, th - ya);
+      tc.clip();
+      tc.shadowBlur = 0;
+      tc.textAlign = 'left';
+      if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(fz * 0.06)}px`;
+      tc.font = `500 ${Math.round(fz * 0.8)}px ${fam}`;
+      const chapa = Math.max(...Object.keys(ETIQUETA).map(e => tc.measureText(e.toUpperCase()).width)) + pad * 2;
+      tc.font = `400 ${fz}px ${fam}`;
+      const lineas = nov.lineas.slice(0, n),
+        ancho = Math.min(tw * 0.92, chapa + sep + Math.max(...lineas.map(l => tc.measureText(l.t).width))),
+        x0 = Math.round((tw - ancho) / 2);
+      // título y una rayita
+      tc.globalAlpha = alfa * 0.85;
+      tc.font = `500 ${Math.round(fz * 1.05)}px ${fam}`;
+      tc.fillStyle = '#b4c8ea';
+      tc.fillText('Novedades', x0, y0);
+      const tt = tc.measureText('Novedades ').width;
+      tc.font = `400 ${fz}px ${fam}`;
+      tc.fillStyle = '#6f88b4';
+      tc.fillText('v' + nov.version, x0 + tt, y0);
+      tc.globalAlpha = alfa * 0.35;
+      tc.fillStyle = '#8fa9d2';
+      tc.fillRect(x0, Math.round(y0 + fz * 0.75), Math.round(ancho), r);
+      lineas.forEach((l, i) => {
+        const y = Math.round(y0 + lh * (i + 1.5)),
+          c = ETIQUETA[l.e] || ETIQUETA.UI,
+          k = alfa * (0.9 - 0.55 * (i / Math.max(1, n - 1)));
+        // la chapita: un rectángulo con las esquinas mordidas (pixel art) y la etiqueta en mayúsculas
+        const hy = Math.round(fz * 0.62),
+          cy = y - hy;
+        tc.globalAlpha = k * 0.22;
+        tc.fillStyle = c;
+        tc.fillRect(x0 + r, cy, chapa - 2 * r, hy * 2);
+        tc.fillRect(x0, cy + r, chapa, hy * 2 - 2 * r);
+        tc.globalAlpha = k;
+        tc.font = `500 ${Math.round(fz * 0.8)}px ${fam}`;
+        tc.textAlign = 'center';
+        tc.fillText(l.e.toUpperCase(), x0 + chapa / 2, y + r);
+        tc.textAlign = 'left';
+        tc.font = `400 ${fz}px ${fam}`;
+        tc.fillStyle = '#9db4da';
+        let t = l.t.charAt(0).toUpperCase() + l.t.slice(1);
+        const max = ancho - chapa - sep;
+        if (tc.measureText(t).width > max) {
+          while (t.length > 4 && tc.measureText(t + '…').width > max) t = t.slice(0, -1);
+          t += '…';
+        }
+        tc.fillText(t, x0 + chapa + sep, y + r);
+      });
+      tc.restore();
+    }
+
     /* ---- texto: el porcentaje y, debajo, qué se está haciendo ---- */
     function texto(alfa) {
       const pct = Math.min(100, Math.floor(vis * 100)),
         agua = Math.round(nivel()),
-        clave = frase + '|' + pct + '|' + agua + '|' + alfa.toFixed(2) + '|' + fuentes.ok;
+        clave =
+          frase +
+          '|' +
+          pct +
+          '|' +
+          agua +
+          '|' +
+          alfa.toFixed(2) +
+          '|' +
+          fuentes.ok +
+          '|' +
+          (nov ? nov.lineas.length : 0);
       if (clave === textoHecho) return;
       textoHecho = clave;
       const tw = txt.width,
@@ -910,26 +988,7 @@
       if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(u * 0.06)}px`;
       tc.fillText(frase, cx, y + u * 1.15);
       tc.shadowBlur = 0;
-      // las novedades: letra pequeña bajo el agua, en un azul apagado; se van viendo según sube la marea
-      const ya = (agua + 3) * (th / H),
-        fz = Math.max(10 * dpr, Math.round(u * 0.3)),
-        lh = fz * 1.65,
-        y0 = th * 0.64;
-      if (ya < y0 + lh * (NOVEDADES.lineas.length + 1)) {
-        tc.save();
-        tc.beginPath();
-        tc.rect(0, ya, tw, th - ya);
-        tc.clip();
-        tc.globalAlpha = alfa * 0.8;
-        if ('letterSpacing' in tc) tc.letterSpacing = `${Math.round(fz * 0.08)}px`;
-        tc.font = `500 ${Math.round(fz * 1.05)}px ${fam}`;
-        tc.fillStyle = '#a7c0e6';
-        tc.fillText(NOVEDADES.titulo, cx, y0);
-        tc.font = `400 ${fz}px ${fam}`;
-        tc.fillStyle = '#8fa9d2';
-        NOVEDADES.lineas.forEach((l, i) => tc.fillText(l, cx, y0 + lh * (i + 1.4)));
-        tc.restore();
-      }
+      if (nov && nov.lineas.length) novedades(alfa, fam, u, (agua + 3) * (th / H));
       tc.globalAlpha = 1;
     }
 
@@ -1029,7 +1088,10 @@
         else if (d.t === 'suceso') suceso(d.tipo);
         else if (d.t === 'barco')
           Object.assign(barco, { tipo: d.tipo, ancho: barco.gente.length * 6 + (d.tipo === 'vela' ? 10 : 8) });
-        else if (d.t === 'tam') tamano(d);
+        else if (d.t === 'nov') {
+          nov = d.v && Array.isArray(d.v.lineas) ? d.v : null;
+          textoHecho = '';
+        } else if (d.t === 'tam') tamano(d);
         else if (d.t === 'final') {
           reales = desdeFoto(d.bmp);
           obj = 1;
@@ -1099,6 +1161,7 @@
   });
   let worker = null,
     local = null,
+    novedadesV = null,
     listoYa = false,
     alListo = [],
     terminado = false;
@@ -1123,6 +1186,7 @@
     worker = null;
     const [m, t] = lienzos();
     local = motor(m, t, tam(), alAviso, fuentesDe(document.fonts));
+    if (novedadesV) local.msg({ t: 'nov', v: novedadesV });
     const bucle = ahora => {
       if (terminado) return;
       local.dibujar(ahora);
@@ -1148,6 +1212,15 @@
   setTimeout(marcarListo, 1500); // por si el Worker no llega a avisar
   const enviar = d => (worker ? worker.postMessage(d) : local && local.msg(d));
   addEventListener('resize', () => enviar({ t: 'tam', ...tam() }));
+  // las novedades (generadas en el build); si no están, la pantalla sale igual sin ellas
+
+  fetch(src ? new URL('novedades.json', src) : 'carga/novedades.json', { cache: 'no-cache' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(v => {
+      novedadesV = v;
+      if (v) enviar({ t: 'nov', v });
+    })
+    .catch(() => {});
   // el ratón (o el dedo) sobre la pantalla de carga mueve el agua
   load.addEventListener('pointermove', e => enviar({ t: 'raton', x: e.clientX / PX, y: e.clientY / PX }));
   load.addEventListener('pointerdown', e => enviar({ t: 'clic', x: e.clientX / PX, y: e.clientY / PX }));
