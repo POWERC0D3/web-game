@@ -3,7 +3,7 @@
    Biblioteca (B): los prototipos por categoría y los mobs, una entrada por familia (pino_1…pino_5 = «pino»: la
    variante, el color o el tamaño se eligen luego en el panel). Arrastrar uno al mundo lo pone bajo el ratón (se ve mientras
    lo arrastras; soltarlo fuera del mundo lo cancela); un clic sin arrastrar lo pone en el centro de la cámara.
-   Propiedades (a la derecha): lo elegido en números (variante, posición, giro, escala, escala por ejes, capa,
+   Propiedades (a la derecha): lo elegido en números (variante, posición, giro en x/y/z, escala, escala por ejes, capa,
    visible; de un mob, sus características y su vida); cada cambio se puede deshacer. */
 // familias: el nombre sin lo que va tras el último «_» (pino_3 → pino, bombilla_roja → bombilla), en su categoría
 const edFamilia = n => (n.includes('_') ? n.slice(0, n.lastIndexOf('_')) : n);
@@ -178,7 +178,7 @@ function edProps() {
     return;
   }
   pon('proto', est.proto);
-  pon('giro', (est.giro * ED_GRADOS).toFixed(1));
+  [est.giroX, est.giro, est.giroZ].forEach((g, a) => pon('g' + a, (g * ED_GRADOS).toFixed(1)));
   pon('escala', est.escala.toFixed(2));
   (est.eje || UNO3).forEach((v, a) => pon('e' + a, v.toFixed(2)));
   pon('capa', est.capa);
@@ -217,7 +217,7 @@ function edPropsHtml(e) {
         )
       : '') +
     fila('pos', xyz('p', 0.25)) +
-    fila('giro °', num('giro', 15)) +
+    fila('giro °', xyz('g', 15)) +
     fila('escala', num('escala', 0.1)) +
     fila('ejes', xyz('e', 0.1)) +
     fila(
@@ -264,7 +264,8 @@ function edPropsCambio() {
     est = { ...antes, pos: [0, 1, 2].map(a => v('p' + a)) };
   if (!e.mob) {
     est.proto = texto('proto') || e.proto;
-    est.giro = (((v('giro') / ED_GRADOS) % TAU) + TAU) % TAU;
+    const ang = a => (((v('g' + a) / ED_GRADOS) % TAU) + TAU) % TAU;
+    [est.giroX, est.giro, est.giroZ] = [ang(0), ang(1), ang(2)];
     est.escala = clamp(v('escala') || 1, 0.05, 20);
     const q = [0, 1, 2].map(a => clamp(v('e' + a) || 1, 0.05, 20));
     est.eje = q.every(x => x === 1) ? null : q;

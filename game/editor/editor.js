@@ -3,9 +3,10 @@
    clic derecho y arrastrar = orbitar (y, con él pulsado, WASD/QE = volar), rueda = acercar, clic central o Shift + clic
    derecho = desplazar, F = centrar en lo seleccionado. Clic = elegir lo que hay bajo el ratón (un rayo contra la caja
    de cada entidad; también las piezas de los mobs).
-   Herramientas (barra de arriba a la izquierda): mover (flechas por eje y marco por el suelo), girar (anillo) y escalar
+   Herramientas (barra de arriba a la izquierda): mover (flechas por eje y marco por el suelo), girar (tres anillos:
+   rojo X, verde Y, azul Z; el giro es Ry·Rx·Rz, ver entRot) y escalar
    (ejes con un cubo en la punta, por eje; el cubo del centro, todo). G, R y S hacen lo mismo sin el gizmo, siguiendo
-   al ratón como en Blender (X/Y/Z: solo ese eje; clic o Intro: vale; Esc o clic derecho: cancela). Ctrl = imán.
+   al ratón como en Blender (X/Y/Z: ese eje; clic o Intro: vale; Esc o clic derecho: cancela). Ctrl = imán.
    Ctrl+C / Ctrl+V copian y pegan bajo el ratón, Supr borra, Ctrl+Z deshace y Ctrl+Shift+Z rehace.
    El aspecto es «pixel 3D»: los gizmos, las esquinas de la selección y la rejilla son prototipos hechos de vóxeles
    (splats cúbicos que brillan solos) colocados como entidades que no se guardan; se dibujan cada fotograma a un tamaño
@@ -18,7 +19,7 @@ const ED = {
   dist: 9,
   sel: null, // id de la entidad seleccionada (de un mob: la de su cuerpo)
   modo: 'mover', // la herramienta: 'mover', 'girar' o 'escalar'
-  eje: null, // el asa del gizmo bajo el ratón: x, y, z, c (mover), anillo (girar), ex, ey, ez, ec (escalar) o null
+  eje: null, // el asa del gizmo bajo el ratón: x, y, z, c (mover), rx, ry, rz (girar), ex, ey, ez, ec (escalar) o null
   arr: null, // cambiando algo con el ratón (arrastrando un asa o con G/R/S): ver edOpEmpezar
   orb: null, // orbitando o desplazando con el ratón: { x, y, mover }
   raton: [0, 0],
@@ -79,21 +80,23 @@ proto(
   },
   { crudo: true, choque: false }
 );
-// girar: un anillo plano de vóxeles alrededor del eje vertical (radio 0,9), a rayas
-proto(
-  'ed_anillo',
-  'editor',
-  () => {
-    const L = [],
-      n = Math.round((TAU * 0.9) / ED_VOX);
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * TAU;
-      L.push(edVox(Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9, k % 8 < 4 ? 38 : 50));
-    }
-    return L;
-  },
-  { crudo: true, choque: false }
-);
+// girar: un anillo plano de vóxeles (radio 0,9) en el plano xz, a rayas, uno por eje con su color; los de x y z se
+// ponen de canto al dibujarlos (edDibujarPiezas)
+for (const k in ED_EJES)
+  proto(
+    `ed_anillo_${k}`,
+    'editor',
+    () => {
+      const L = [],
+        n = Math.round((TAU * 0.9) / ED_VOX);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU;
+        L.push(edVox(Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9, i % 10 < 7 ? ED_EJES[k][0] : 50));
+      }
+      return L;
+    },
+    { crudo: true, choque: false }
+  );
 // escalar: una línea con un cubo de 3×3×3 en la punta, y un cubo solo para el centro
 function edCubo(L, x, y, z, c) {
   for (let i = -1; i <= 1; i++)
@@ -223,18 +226,11 @@ function edElegir(ray) {
     tMejor = Infinity;
   for (const e of ENTS.values()) {
     if (!edEditable(e)) continue;
-    const c = Math.cos(e.giro),
-      s = Math.sin(e.giro),
-      k = e.eje || UNO3,
-      kx = e.escala * k[0],
-      ky = e.escala * k[1],
-      kz = e.escala * k[2],
-      ox = ray.o[0] - e.pos[0],
-      oy = ray.o[1] - e.pos[1],
-      oz = ray.o[2] - e.pos[2],
-      // al espacio de la entidad: girar al revés y deshacer la escala
-      o = [(c * ox - s * oz) / kx, oy / ky, (s * ox + c * oz) / kz],
-      d = [(c * ray.d[0] - s * ray.d[2]) / kx, ray.d[1] / ky, (s * ray.d[0] + c * ray.d[2]) / kz],
+    // al espacio de la entidad: con la inversa de su matriz (giro, escala…)
+    const I = edInversa(entMatriz(e));
+    if (!I) continue;
+    const o = edPorMat(I, [ray.o[0] - e.pos[0], ray.o[1] - e.pos[1], ray.o[2] - e.pos[2]]),
+      d = edPorMat(I, ray.d),
       [lo, hi] = edCaja(e);
     let t0 = -Infinity,
       t1 = Infinity;
@@ -264,13 +260,34 @@ function edCentro(e) {
   return edAlMundo(e, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]);
 }
 function edAlMundo(e, p) {
-  const c = Math.cos(e.giro),
-    s = Math.sin(e.giro),
-    k = e.eje || UNO3,
-    x = p[0] * e.escala * k[0],
-    y = p[1] * e.escala * k[1],
-    z = p[2] * e.escala * k[2];
-  return [e.pos[0] + c * x + s * z, e.pos[1] + y, e.pos[2] - s * x + c * z];
+  const q = edPorMat(entMatriz(e), p);
+  return [e.pos[0] + q[0], e.pos[1] + q[1], e.pos[2] + q[2]];
+}
+// matrices 3×3 por filas
+const edPorMat = (M, v) => [
+  M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+  M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
+  M[6] * v[0] + M[7] * v[1] + M[8] * v[2]
+];
+function edInversa(M) {
+  const [a, b, c, d, e, f, g, h, i] = M,
+    A = e * i - f * h,
+    B = f * g - d * i,
+    C = d * h - e * g,
+    det = a * A + b * B + c * C;
+  if (Math.abs(det) < 1e-12) return null;
+  const k = 1 / det;
+  return [
+    A * k,
+    (c * h - b * i) * k,
+    (b * f - c * e) * k,
+    B * k,
+    (a * i - c * g) * k,
+    (c * d - a * f) * k,
+    C * k,
+    (b * g - a * h) * k,
+    (a * e - b * d) * k
+  ];
 }
 function edSeleccionar(id) {
   const antes = ENTS.get(ED.sel);
@@ -290,10 +307,11 @@ function edSeleccionar(id) {
 }
 
 /* ---------------- las piezas del gizmo (entidades que no se guardan) ---------------- */
-const ED_PIEZAS = { x: 'ed_eje_x', y: 'ed_eje_y', z: 'ed_eje_z', c: 'ed_centro', anillo: 'ed_anillo' };
+const ED_PIEZAS = { x: 'ed_eje_x', y: 'ed_eje_y', z: 'ed_eje_z', c: 'ed_centro' };
 for (const k of ['x', 'y', 'z', 'c']) ED_PIEZAS['e' + k] = `ed_esc_${k}`;
+for (const k of ['x', 'y', 'z']) ED_PIEZAS['r' + k] = `ed_anillo_${k}`;
 // qué asas tiene cada herramienta (un mob solo se mueve)
-const ED_ASAS = { mover: ['x', 'y', 'z', 'c'], girar: ['anillo'], escalar: ['ex', 'ey', 'ez', 'ec'] };
+const ED_ASAS = { mover: ['x', 'y', 'z', 'c'], girar: ['rx', 'ry', 'rz'], escalar: ['ex', 'ey', 'ez', 'ec'] };
 const edModo = e => (e && e.mob ? 'mover' : ED.modo);
 function edPiezas() {
   const ok = ED.piezas && Object.values(ED.piezas).every(e => ENTS.has(e.id));
@@ -328,7 +346,7 @@ function edDelante(p, s) {
 }
 function edDibujarPiezas() {
   const P = edPiezas(),
-    pon = (e, vis, pos, giro = 0, eje = null, escala = 1, capa = 0) => {
+    pon = (e, vis, pos, giro = 0, eje = null, escala = 1, capa = 0, gx = 0, gz = 0) => {
       if (!vis) {
         if (e.visible) {
           e.visible = false;
@@ -339,6 +357,8 @@ function edDibujarPiezas() {
       e.visible = true;
       e.escala = escala;
       e.capa = capa;
+      e.giroX = gx;
+      e.giroZ = gz;
       entPose(e, pos, giro, eje);
     };
   // rejilla: bajo el foco, encajada a 1 m
@@ -352,9 +372,16 @@ function edDibujarPiezas() {
   const c = edCentro(e),
     [cd, td] = edDelante(c, edTamPantalla(c)),
     asas = ED_ASAS[edModo(e)],
-    activa = ED.arr ? ED.arr.asa : ED.eje;
-  // las asas de escalar van giradas con la entidad (escalan en sus ejes); las de mover, en los del mundo
-  for (const k in ED_PIEZAS) pon(P[k], asas.includes(k), cd, k[0] === 'e' ? e.giro : 0, null, td, activa === k ? 2 : 0);
+    activa = ED.arr ? ED.arr.asa || (ED.arr.tipo === 'girar' ? 'r' + ED.arr.eje : null) : ED.eje;
+  // las asas de escalar van giradas con la entidad (escalan en sus ejes); las de mover, en los del mundo; los anillos,
+  // cada uno en el marco de su ángulo (y: el suelo; x: tras el giro en y; z: tras el giro en y y en x)
+  const gx = e.giroX || 0,
+    gz = e.giroZ || 0,
+    ROT = { rx: [e.giro, 0, -Math.PI / 2], ry: [0, 0, 0], rz: [e.giro, gx + Math.PI / 2, 0] };
+  for (const k in ED_PIEZAS) {
+    const r = ROT[k] || (k[0] === 'e' ? [e.giro, gx, gz] : [0, 0, 0]);
+    pon(P[k], asas.includes(k), cd, r[0], null, td, activa === k ? 2 : 0, r[1], r[2]);
+  }
   // las 8 esquinas de la caja, con los brazos hacia dentro
   const [lo, hi] = edCaja(e);
   for (let i = 0; i < 8; i++) {
@@ -370,17 +397,28 @@ function edDibujarPiezas() {
       p,
       e.giro,
       s.map(b => (b ? -1 : 1)),
-      tq
+      tq,
+      0,
+      gx,
+      gz
     );
   }
 }
 // los ejes de una entidad en el mundo (girados con ella)
-const edEjeLocal = (e, k) =>
-  k === 'y'
-    ? [0, 1, 0]
-    : k === 'x'
-      ? [Math.cos(e.giro), 0, -Math.sin(e.giro)]
-      : [Math.sin(e.giro), 0, Math.cos(e.giro)];
+const edEjeLocal = (e, k) => {
+  const R = entRot(e),
+    a = ['x', 'y', 'z'].indexOf(k);
+  return [R[a], R[3 + a], R[6 + a]];
+};
+// un anillo de girar: su eje n y la base (u, v) de su plano en el mundo; girar en + lleva u hacia v (como entRot)
+function edAnillo(e, k) {
+  const F = k === 'y' ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : entRot({ giro: e.giro, giroX: k === 'z' ? e.giroX || 0 : 0 }),
+    col = i => [F[i], F[3 + i], F[6 + i]];
+  if (k === 'y') return { n: col(1), u: col(2), v: col(0) };
+  if (k === 'x') return { n: col(0), u: col(1), v: col(2) };
+  return { n: col(2), u: col(0), v: col(1) };
+}
+const ED_GIRO = { x: 'giroX', y: 'giro', z: 'giroZ' };
 const edVec = k => (k === 'x' ? [1, 0, 0] : k === 'y' ? [0, 1, 0] : [0, 0, 1]);
 const edMas = (c, a, t) => [c[0] + a[0] * t, c[1] + a[1] * t, c[2] + a[2] * t];
 // el asa del gizmo bajo el ratón (mirando en pantalla), o null
@@ -400,12 +438,15 @@ function edAsa(mx, my) {
     if (d < dMejor) [mejor, dMejor] = [k, d];
   };
   if (modo === 'girar') {
-    let a = null;
-    for (let n = 0; n <= 48; n++) {
-      const w = (n / 48) * TAU,
-        b = edPantalla([c[0] + Math.sin(w) * t * 0.9, c[1], c[2] + Math.cos(w) * t * 0.9]);
-      if (n) tramo('anillo', a, b);
-      a = b;
+    for (const k of ['x', 'y', 'z']) {
+      const { u, v } = edAnillo(e, k);
+      let a = null;
+      for (let n = 0; n <= 48; n++) {
+        const w = (n / 48) * TAU,
+          b = edPantalla(edMas(edMas(c, u, Math.cos(w) * t * 0.9), v, Math.sin(w) * t * 0.9));
+        if (n) tramo('r' + k, a, b);
+        a = b;
+      }
     }
     return mejor;
   }
@@ -457,6 +498,8 @@ const edEstado = e =>
         proto: e.proto, // (la variante)
         pos: [...e.pos],
         giro: e.giro,
+        giroX: e.giroX || 0,
+        giroZ: e.giroZ || 0,
         escala: e.escala,
         eje: e.eje ? [...e.eje] : null,
         capa: e.capa,
@@ -471,7 +514,19 @@ function edPoner(e, est) {
   e.pos = [...est.pos];
 }
 const edIman = v => Math.round(v * 4) / 4;
-const edAngulo = (q, c) => Math.atan2(q[0] - c[0], q[2] - c[2]);
+// girar: el ángulo del ratón alrededor del centro en pantalla, y hacia qué lado gira el anillo visto desde aquí
+const edAnguloPantalla = A => Math.atan2(ED.raton[1] - A.p0[1], ED.raton[0] - A.p0[0]);
+function edGiroEmpezar(A, e, k) {
+  const { u, v } = edAnillo(e, k),
+    a = edPantalla(edMas(A.c0, u, 1)),
+    b = edPantalla(edMas(edMas(A.c0, u, Math.cos(0.2)), v, Math.sin(0.2)));
+  if (!A.p0 || !a || !b) return false;
+  const da = Math.atan2(b[1] - A.p0[1], b[0] - A.p0[0]) - Math.atan2(a[1] - A.p0[1], a[0] - A.p0[0]);
+  A.eje = k;
+  A.signo = Math.sin(da) >= 0 ? 1 : -1;
+  A.a0 = edAnguloPantalla(A);
+  return true;
+}
 // empezar a cambiar la entidad elegida. tipo: 'mover', 'girar' o 'escalar'; asa: la del gizmo (o null con G/R/S);
 // modal: con G/R/S (sigue al ratón sin botón pulsado hasta clic o Intro)
 function edOpEmpezar(tipo, asa, modal = false) {
@@ -486,9 +541,7 @@ function edOpEmpezar(tipo, asa, modal = false) {
     A.t0 = A.eje ? edEnEje(ray, c, edVec(A.eje)) : edEnSuelo(ray, c[1]);
     if (A.t0 === null) return false;
   } else if (tipo === 'girar') {
-    const q = edEnSuelo(ray, c[1]);
-    if (!q) return false;
-    A.a0 = edAngulo(q, c);
+    if (!edGiroEmpezar(A, e, asa ? asa[1] : 'y')) return false;
   } else {
     A.eje = asa && asa !== 'ec' ? asa[1] : null;
     if (A.eje) {
@@ -523,11 +576,10 @@ function edOpMover(iman) {
       if (iman) p[a] = edIman(p[a]);
     }
   } else if (A.tipo === 'girar') {
-    const q = edEnSuelo(ray, A.c0[1]);
-    if (!q) return;
-    let g = A.antes.giro + edAngulo(q, A.c0) - A.a0;
+    const campo = ED_GIRO[A.eje];
+    let g = A.antes[campo] + A.signo * (edAnguloPantalla(A) - A.a0);
     if (iman) g = Math.round(g / (Math.PI / 12)) * (Math.PI / 12); // imán: de 15 en 15 grados
-    est.giro = ((g % TAU) + TAU) % TAU;
+    est[campo] = ((g % TAU) + TAU) % TAU;
   } else if (A.eje) {
     const t = edEnEje(ray, A.c0, edEjeLocal(e, A.eje));
     if (t === null) return;
@@ -550,7 +602,14 @@ function edOpEje(k) {
   const A = ED.arr,
     e = A && ENTS.get(A.id),
     ray = edRayo(...ED.raton);
-  if (!e || !ray || A.tipo !== 'mover') return;
+  if (!e || !ray || A.tipo === 'escalar') return;
+  // con R: girar sobre otro eje (vuelve a como estaba y empieza a medir desde aquí)
+  if (A.tipo === 'girar') {
+    if (A.eje === k) return;
+    edPoner(e, A.antes);
+    if (edGiroEmpezar(A, e, k)) edAviso('Girar en ' + k.toUpperCase());
+    return;
+  }
   const d = [0, 1, 2].map(i => e.pos[i] - A.antes.pos[i]);
   if (A.eje === k) {
     const q = edEnSuelo(ray, A.c0[1]);
@@ -606,6 +665,8 @@ function edDatos(e) {
       proto: e.proto,
       pos: [...e.pos],
       giro: e.giro,
+      giroX: e.giroX || 0,
+      giroZ: e.giroZ || 0,
       escala: e.escala,
       eje: e.eje ? [...e.eje] : null,
       capa: e.capa,
@@ -790,7 +851,7 @@ function edPaso(dtR, t) {
 ED.teclas = new Set();
 
 /* ---------------- ratón y teclado (los del juego no hacen nada con el editor abierto) ---------------- */
-const ED_OP_ASA = { x: 'mover', y: 'mover', z: 'mover', c: 'mover', anillo: 'girar' };
+const ED_OP_ASA = { x: 'mover', y: 'mover', z: 'mover', c: 'mover', rx: 'girar', ry: 'girar', rz: 'girar' };
 canvas.addEventListener('pointerdown', e => {
   if (!ED.on) return;
   ED.raton = [e.clientX, e.clientY];
@@ -887,7 +948,7 @@ addEventListener('keydown', e => {
       edAviso(
         { mover: 'Mover', girar: 'Girar', escalar: 'Escalar' }[op] +
           ': clic o Intro = vale · Esc = cancelar' +
-          (op === 'mover' ? ' · X/Y/Z = eje' : '')
+          (op !== 'escalar' ? ' · X/Y/Z = eje' : '')
       );
   } else if (e.code === 'Delete' || e.code === 'Backspace') edBorrarSel();
   else if (e.code === 'KeyF') {

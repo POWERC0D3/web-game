@@ -42,28 +42,58 @@ function tramoMarcar(i, n) {
 }
 
 /* ---------------- dibujar ---------------- */
-// copia el prototipo a su tramo con A = R·M: p' = A·p + pos y la forma de cada splat Σ' = A·Σ·Aᵀ. R gira sobre y; M
-// escala (escala × eje [x, y, z], para aplastar y estirar) e inclina hacia delante con la altura (z += inclina·y)
-function entEstampar(e) {
-  const p = protoDatos(e.proto),
-    S = p.datos,
-    D = G.D,
-    c = Math.cos(e.giro),
+// el giro de una entidad: R = Ry(giro)·Rx(giroX)·Rz(giroZ) (primero se tumba hacia los lados o hacia delante, luego se
+// orienta en el suelo), en una matriz 3×3 por filas
+function entRot(e) {
+  const c = Math.cos(e.giro),
     s = Math.sin(e.giro),
+    ca = Math.cos(e.giroX || 0),
+    sa = Math.sin(e.giroX || 0),
+    cb = Math.cos(e.giroZ || 0),
+    sb = Math.sin(e.giroZ || 0),
+    // Rx·Rz
+    m = [cb, -sb, 0, ca * sb, ca * cb, -sa, sa * sb, sa * cb, ca];
+  // Ry·(Rx·Rz), con Ry = [[c,0,s],[0,1,0],[-s,0,c]]
+  return [
+    c * m[0] + s * m[6],
+    c * m[1] + s * m[7],
+    c * m[2] + s * m[8],
+    m[3],
+    m[4],
+    m[5],
+    -s * m[0] + c * m[6],
+    -s * m[1] + c * m[7],
+    -s * m[2] + c * m[8]
+  ];
+}
+// A = R·M: M escala (escala × eje [x, y, z], para aplastar y estirar) e inclina hacia delante con la altura (z += inclina·y)
+function entMatriz(e) {
+  const R = entRot(e),
     k = e.escala,
     ej = e.eje || UNO3,
     kx = k * ej[0],
     ky = k * ej[1],
     kz = k * ej[2],
-    sh = k * (e.inclina || 0),
-    // A = R·M con R = [[c,0,s],[0,1,0],[-s,0,c]] y M = [[kx,0,0],[0,ky,0],[0,sh,kz]]
-    a00 = c * kx,
-    a01 = s * sh,
-    a02 = s * kz,
-    a11 = ky,
-    a20 = -s * kx,
-    a21 = c * sh,
-    a22 = c * kz,
+    sh = k * (e.inclina || 0);
+  // M = [[kx,0,0],[0,ky,0],[0,sh,kz]]
+  return [
+    R[0] * kx,
+    R[1] * ky + R[2] * sh,
+    R[2] * kz,
+    R[3] * kx,
+    R[4] * ky + R[5] * sh,
+    R[5] * kz,
+    R[6] * kx,
+    R[7] * ky + R[8] * sh,
+    R[8] * kz
+  ];
+}
+// copia el prototipo a su tramo: p' = A·p + pos y la forma de cada splat Σ' = A·Σ·Aᵀ
+function entEstampar(e) {
+  const p = protoDatos(e.proto),
+    S = p.datos,
+    D = G.D,
+    [a00, a01, a02, a10, a11, a12, a20, a21, a22] = entMatriz(e),
     [px, py, pz] = e.pos,
     vis = e.visible ? 1 : 0,
     capa = (e.capaVer ?? e.capa) * 65536; // capaVer: solo cómo se ve (el editor resalta así lo seleccionado)
@@ -74,29 +104,32 @@ function entEstampar(e) {
       y = S[o + 1],
       z = S[o + 2];
     D[q] = a00 * x + a01 * y + a02 * z + px;
-    D[q + 1] = a11 * y + py;
+    D[q + 1] = a10 * x + a11 * y + a12 * z + py;
     D[q + 2] = a20 * x + a21 * y + a22 * z + pz;
     D[q + 3] = S[o + 3] * vis;
-    // Σ' = A·Σ·Aᵀ (la fila 1 de A es [0, a11, 0])
     const xx = S[o + 4],
       xy = S[o + 5],
       xz = S[o + 6],
       yy = S[o + 8],
       yz = S[o + 9],
       zz = S[o + 10],
-      // B = A·Σ (filas 0 y 2; la 1 es a11·[xy, yy, yz])
+      // B = A·Σ
       b00 = a00 * xx + a01 * xy + a02 * xz,
       b01 = a00 * xy + a01 * yy + a02 * yz,
       b02 = a00 * xz + a01 * yz + a02 * zz,
+      b10 = a10 * xx + a11 * xy + a12 * xz,
+      b11 = a10 * xy + a11 * yy + a12 * yz,
+      b12 = a10 * xz + a11 * yz + a12 * zz,
       b20 = a20 * xx + a21 * xy + a22 * xz,
       b21 = a20 * xy + a21 * yy + a22 * yz,
       b22 = a20 * xz + a21 * yz + a22 * zz;
+    // Σ' = B·Aᵀ
     D[q + 4] = b00 * a00 + b01 * a01 + b02 * a02;
-    D[q + 5] = b01 * a11;
+    D[q + 5] = b00 * a10 + b01 * a11 + b02 * a12;
     D[q + 6] = b00 * a20 + b01 * a21 + b02 * a22;
     D[q + 7] = S[o + 7];
-    D[q + 8] = a11 * a11 * yy;
-    D[q + 9] = a11 * (xy * a20 + yy * a21 + yz * a22);
+    D[q + 8] = b10 * a10 + b11 * a11 + b12 * a12;
+    D[q + 9] = b10 * a20 + b11 * a21 + b12 * a22;
     D[q + 10] = b20 * a20 + b21 * a21 + b22 * a22;
     D[q + 11] = S[o + 11] + capa; // (la capa, en los bits 16–19: ver visual/capas.js)
     D[q + 12] = D[q + 13] = D[q + 14] = D[q + 15] = 0;
@@ -115,6 +148,8 @@ function entCrear({
   proto: nombre,
   pos,
   giro = 0,
+  giroX = 0,
+  giroZ = 0,
   escala = 1,
   capa = 0,
   visible = true,
@@ -134,6 +169,8 @@ function entCrear({
     proto: nombre,
     pos: [...pos],
     giro,
+    giroX, // (tumbada hacia un lado o hacia delante; los choques siguen siendo los de su huella en el suelo)
+    giroZ,
     escala,
     capa,
     visible,
@@ -162,7 +199,7 @@ function entPose(e, pos, giro, eje, inclina = 0) {
   e.inclina = inclina;
   entEstampar(e);
 }
-const ENT_CAMPOS = ['proto', 'pos', 'giro', 'escala', 'eje', 'capa', 'visible'];
+const ENT_CAMPOS = ['proto', 'pos', 'giro', 'giroX', 'giroZ', 'escala', 'eje', 'capa', 'visible'];
 function entCambiar(id, cambio) {
   const e = ENTS.get(id);
   if (!e) throw new Error(`No hay ninguna entidad «${id}».`);
@@ -315,6 +352,8 @@ function entDatos(mapa) {
         proto: e.proto,
         pos: e.pos.map(r3),
         giro: r3(e.giro),
+        ...(e.giroX ? { giroX: r3(e.giroX) } : {}),
+        ...(e.giroZ ? { giroZ: r3(e.giroZ) } : {}),
         escala: r3(e.escala),
         capa: e.capa,
         visible: e.visible,
