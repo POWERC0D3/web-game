@@ -399,9 +399,14 @@
         if (tFinal < 0 && Math.random() < dt * 14) salpicar(xs, superficie(xs), 2, 1.3, -6);
         if (Math.random() < dt * 20) empujar(xs, 3, 0.9);
       }
-      if (B.x < -900) B.x = W * 0.12;
-      B.x += v * dt;
-      if (B.x - a > W + 14) B.x = -a - 14;
+      // avanza con la carga: del 12 % del ancho (0 %) al 88 % (100 %). Persigue ese punto con el ritmo de cada barco
+      // (los tirones de los remos, las rachas de la vela, el motor parejo): cuanto más deprisa carga, más deprisa va
+      const x0 = W * 0.12,
+        meta = x0 + (W * 0.88 - x0) * vis,
+        ritmo = B.tipo === 'remos' ? 0.25 + 1.5 * B.golpe : B.tipo === 'vela' ? 0.35 + 1.3 * B.hinche : 1;
+      if (B.x < -900) B.x = x0;
+      B.x += Math.max(0, meta - B.x) * Math.min(1, dt * 2.2 * ritmo) + v * dt * 0.04;
+      B.x = Math.min(B.x, Math.max(meta, x0));
       const cx = Math.round(B.x),
         l = Math.max(0, Math.min(N - 1, Math.round(cx - a))),
         r = Math.max(0, Math.min(N - 1, Math.round(cx + a)));
@@ -971,7 +976,7 @@
         th = txt.height,
         fz = Math.max(10 * dpr, Math.round(u * 0.28)),
         lh = Math.round(fz * 1.75),
-        y0 = Math.round(th * 0.7),
+        y0 = Math.round(th * 0.61),
         n = Math.min(nov.lineas.length, Math.floor((th - y0 - lh * 2.2) / lh));
       if (n <= 0 || ya > th) return;
       const pad = Math.round(fz * 0.4),
@@ -991,25 +996,25 @@
         ancho = Math.min(tw * 0.92, chapa + sep + Math.max(...lineas.map(l => tc.measureText(l.t).width))),
         x0 = Math.round((tw - ancho) / 2);
       // título y una rayita
-      tc.globalAlpha = alfa * 0.85;
+      tc.globalAlpha = alfa;
       tc.font = `500 ${Math.round(fz * 1.05)}px ${fam}`;
-      tc.fillStyle = '#b4c8ea';
+      tc.fillStyle = '#dce7fa';
       tc.fillText('Novedades', x0, y0);
       const tt = tc.measureText('Novedades ').width;
       tc.font = `400 ${fz}px ${fam}`;
-      tc.fillStyle = '#6f88b4';
+      tc.fillStyle = '#a3b8dc';
       tc.fillText('v' + nov.version, x0 + tt, y0);
-      tc.globalAlpha = alfa * 0.35;
+      tc.globalAlpha = alfa * 0.5;
       tc.fillStyle = '#8fa9d2';
       tc.fillRect(x0, Math.round(y0 + fz * 0.75), Math.round(ancho), r);
       lineas.forEach((l, i) => {
         const y = Math.round(y0 + lh * (i + 1.5)),
           c = ETIQUETA[l.e] || ETIQUETA.UI,
-          k = alfa * (0.9 - 0.55 * (i / Math.max(1, n - 1)));
+          k = alfa * (1 - 0.4 * (i / Math.max(1, n - 1)));
         // la chapita: un rectángulo con las esquinas mordidas (pixel art) y la etiqueta en mayúsculas
         const hy = Math.round(fz * 0.62),
           cy = y - hy;
-        tc.globalAlpha = k * 0.22;
+        tc.globalAlpha = k * 0.32;
         tc.fillStyle = c;
         tc.fillRect(x0 + r, cy, chapa - 2 * r, hy * 2);
         tc.fillRect(x0, cy + r, chapa, hy * 2 - 2 * r);
@@ -1019,7 +1024,7 @@
         tc.fillText(l.e.toUpperCase(), x0 + chapa / 2, y + r);
         tc.textAlign = 'left';
         tc.font = `400 ${fz}px ${fam}`;
-        tc.fillStyle = '#9db4da';
+        tc.fillStyle = '#d0ddf3';
         let t = l.t.charAt(0).toUpperCase() + l.t.slice(1);
         const max = ancho - chapa - sep;
         if (tc.measureText(t).width > max) {
