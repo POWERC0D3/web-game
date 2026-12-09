@@ -106,7 +106,7 @@ for (const t in SLIME_TAM)
 // sombra de los mobs: un disco oscuro y suave de radio 1 (se escala con el mob y encoge cuando salta)
 proto(
   'sombra',
-  'decoración',
+  'mob',
   () => {
     const L = [];
     for (let r = 0; r < 1; r += 0.12)

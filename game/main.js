@@ -7,6 +7,7 @@
 //@include mundo/geografia.js
 //@include mundo/mapas.js
 //@include mundo/prototipos.js
+//@include mundo/protos-prueba.js
 //@include visual/capas.js
 //@include mundo/entidades.js
 //@include mundo/mobs.js
@@ -49,6 +50,7 @@
 //@include ui/panel-rendimiento.js
 //@include ui/comandos.js
 //@include editor/editor.js
+//@include editor/editor-paneles.js
 //@include nucleo/depurar.js
 //@include visual/estilo.js
 //@include visual/personaje-legible.js

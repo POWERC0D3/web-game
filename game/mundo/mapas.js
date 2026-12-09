@@ -51,8 +51,10 @@ const tonoMapa = (rampa, n) => {
   const l = Math.max(0, Math.min(0.999, 0.35 + 0.65 * (n[0] * SOL_MAPA[0] + n[1] * SOL_MAPA[1] + n[2] * SOL_MAPA[2])));
   return PACK[rampa[Math.floor(l * rampa.length)]];
 };
-let mpFlags = 0;
+let mpFlags = 0,
+  mpLista = null; // si hay lista, los splats van a ella (para hacer prototipos, ver protos-prueba.js)
 function mpSplat(x, y, z, sx, sy, sz, color, a = 2.2) {
+  if (mpLista) return mpLista.push([x, y, z, sx, sy, sz, color, a, mpFlags]) > 0;
   if (MAPA_POOL.usados >= MAPA_POOL.n) return false;
   const D = G.D,
     o = (MAPA_POOL.i0 + MAPA_POOL.usados++) * 16;
@@ -107,7 +109,7 @@ function mpCaja(x0, x1, y0, y1, z0, z1, rampa, { paso, solida = true } = {}) {
   mpCara([x1, cy, cz], [0, dy, 0], [0, 0, dz], [1, 0, 0], rampa, paso);
   mpCara([cx, cy, z0], [dx, 0, 0], [0, dy, 0], [0, 0, -1], rampa, paso);
   mpCara([cx, cy, z1], [dx, 0, 0], [0, dy, 0], [0, 0, 1], rampa, paso);
-  if (solida) PRUEBA.coll.push({ box: [x0, x1, z0, z1], y0, top: y1 });
+  if (solida && !mpLista) PRUEBA.coll.push({ box: [x0, x1, z0, z1], y0, top: y1 });
 }
 // una rampa que sube a lo largo de x (de h0 a h1), con sus dos costados
 function mpRampa(x0, x1, z0, z1, h0, h1, rampa) {
@@ -263,9 +265,7 @@ function generarPrueba() {
       );
     }
   }
-  // centro: un poste con un farolillo y cuatro flechas en el suelo hacia cada zona
-  mpCaja(X - 0.08, X + 0.08, Y, Y + 1.1, Z - 0.08, Z + 0.08, MP.madera, { paso: 0.08 });
-  mpEsfera(X, Y + 1.22, Z, 0.1, [59, 31, 60, 49], { em: true, paso: 0.04 });
+  // centro: cuatro flechas en el suelo hacia cada zona (la farola es una entidad)
   for (const [dx, dz, c] of [
     [1, -1, 33],
     [-1, -1, 32],
@@ -329,7 +329,23 @@ const ENT_PRUEBA = [
   ['roca_2', 7.6, 16.2, 2.6, 1.2],
   ['roca_3', 10.6, 13, 0.9, 0.8],
   ['roca_1', -7.5, 16.8, 5.2, 0.7],
-  ['roca_2', 14.5, 13.5, 3.8, 1]
+  ['roca_2', 14.5, 13.5, 3.8, 1],
+  // lo que antes era parte fija del mapa (se añade al final: los ids de arriba no cambian)
+  ['farola', 0, 0, 0, 1],
+  ['pino_1', 5, 5, 0, 1],
+  ['roca_1', 8, 5, 0, 1.4],
+  ['caja_1', 11, 5, 0, 1.2],
+  ['farol', 14, 5, 0, 1],
+  ['bombilla_roja', -5, 12, 0, 1],
+  ['bombilla_verde', -6.5, 12, 0, 1],
+  ['bombilla_azul', -8, 12, 0, 1],
+  ['esfera_piedra', -5, 15, 0, 1],
+  ['esfera_azul', -7, 15, 0, 1],
+  ['esfera_luz', -9, 15, 0, 1],
+  ['cubo_025', -4.125, -5, 0, 1],
+  ['cubo_05', -5.5, -5, 0, 1],
+  ['cubo_1', -7.25, -5, 0, 1],
+  ['cubo_2', -9.75, -5, 0, 1]
 ];
 // la lista de fábrica, como la guarda entDatos (si hay una guardada en el navegador, se usa esa)
 const entPruebaFabrica = () =>
@@ -391,16 +407,7 @@ function zonaFisicas(X, Y, Z) {
 }
 // tamaños: cubos de referencia, postes con marcas cada 0,5 y ocho huecos para poner personajes en fila
 function zonaTamanos(X, Y, Z) {
-  let u = -4;
-  [
-    [0.25, [31, 32]],
-    [0.5, [12, 13, 33]],
-    [1, [42, 56, 34]],
-    [2, [35, 61, 36, 62]]
-  ].forEach(([s, r]) => {
-    mpCaja(X + u - s, X + u, Y, Y + s, Z - 5 - s / 2, Z - 5 + s / 2, r);
-    u -= s + 1;
-  });
+  // (los cubos de referencia son entidades: cubo_*)
   [1, 2, 3].forEach((h, k) => {
     const x = X - 4 - k * 2.5,
       z = Z - 9;
@@ -433,40 +440,12 @@ function zonaLuces(X, Y, Z) {
   ])
     mpCaja(X + px, X + px + 0.2, Y, Y + 1.6, Z + pz, Z + pz + 0.2, MP.piedra, { paso: 0.1 });
   mpCaja(X - 15.3, X - 9.7, Y + 1.6, Y + 1.75, Z + 3.7, Z + 9.3, MP.madera);
-  [
-    [30, [26, 27, 30]],
-    [33, [11, 13, 33]],
-    [34, [42, 56, 34]]
-  ].forEach(([c, r], k) => {
-    const x = X - 5 - k * 1.5,
-      z = Z + 12;
-    mpCaja(x - 0.05, x + 0.05, Y, Y + 0.6, z - 0.05, z + 0.05, MP.piedra, { paso: 0.06 });
-    mpEsfera(x, Y + 0.72, z, 0.12, r, { em: true, paso: 0.04 });
-  });
-  mpEsfera(X - 5, Y + 0.4, Z + 15, 0.4, MP.piedra);
-  mpEsfera(X - 7, Y + 0.4, Z + 15, 0.4, [3, 56, 57, 39]);
-  mpEsfera(X - 9, Y + 0.4, Z + 15, 0.4, [59, 31, 60, 49], { em: true });
-  for (const [x, r] of [
-    [-5, 0.4],
-    [-7, 0.4],
-    [-9, 0.4]
-  ])
-    PRUEBA.coll.push({ c: [X + x, Z + 15, r], y0: 0, top: Y + r * 2 });
+  // (las bombillas y las esferas son entidades)
   mpCaja(X - 16, X - 4, Y, Y + 2, Z + 18, Z + 18.25, MP.blanco);
 }
 // objetos: muestras copiadas de la isla (pino, roca), una caja, un farol y un sitio libre para lanzar hechizos
 function zonaObjetos(X, Y, Z) {
-  const [tx, tz, sc] = TREES[0];
-  mpCopiar(tx, tz, 0.95 * sc, GY - 0.05, X + 5, Z + 5);
-  PRUEBA.coll.push({ c: [X + 5, Z + 5, 0.12 * sc], y0: 0, top: Y + 1.5 });
-  if (G_ROCKS.length) {
-    const [rx, rz, rr] = G_ROCKS[0];
-    mpCopiar(rx, rz, rr * 1.4, GY - 0.2, X + 8, Z + 5);
-    PRUEBA.coll.push({ c: [X + 8, Z + 5, rr], y0: 0, top: Y + rr * 1.15 });
-  }
-  mpCaja(X + 10.7, X + 11.3, Y, Y + 0.6, Z + 4.7, Z + 5.3, MP.madera);
-  mpCaja(X + 13.95, X + 14.05, Y, Y + 0.9, Z + 4.95, Z + 5.05, MP.madera, { paso: 0.06 });
-  mpEsfera(X + 14, Y + 0.98, Z + 5, 0.08, [59, 31, 60, 49], { em: true, paso: 0.03 });
+  // (el pino, la roca, la caja y el farol son entidades)
   // diana en el suelo para los hechizos
   for (const [r, c] of [
     [2.5, 27],

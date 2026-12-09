@@ -147,6 +147,29 @@ body.sinhud :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #
 #edHud{display:none;position:fixed;inset:0;z-index:7;font-family:var(--pf);color:#f4ecd8;pointer-events:none}
 #edHud .ed-cab{position:absolute;left:50%;top:8px;transform:translateX(-50%);white-space:nowrap;padding:4px 10px;background:rgba(12,8,20,.82);border:1px solid #f4ecd8;box-shadow:2px 2px 0 rgba(0,0,0,.5);font-size:13px}
 #edHud .ed-cab b{color:#ffc94a;letter-spacing:.08em;margin-right:6px}
-#edHud .ed-ayuda{position:absolute;left:50%;top:38px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 20px);padding:3px 8px;background:rgba(12,8,20,.7);border:1px solid rgba(244,236,216,.35);font-size:11px;color:#cfc6e8;text-align:center}
-#edHud .ed-aviso{position:absolute;left:50%;top:64px;transform:translateX(-50%);white-space:nowrap;font-size:12px;color:#ffc94a;opacity:0;transition:opacity .3s;text-shadow:1px 1px 0 #000}
+#edHud .ed-ayuda{position:absolute;left:50%;top:38px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 480px);padding:3px 8px;background:rgba(12,8,20,.7);border:1px solid rgba(244,236,216,.35);font-size:11px;color:#cfc6e8;text-align:center}
+#edHud .ed-aviso{position:absolute;left:50%;top:104px;transform:translateX(-50%);white-space:nowrap;font-size:12px;color:#ffc94a;opacity:0;transition:opacity .3s;text-shadow:1px 1px 0 #000}
+#edHud .ed-panel{position:absolute;pointer-events:auto;background:rgba(12,8,20,.86);border:1px solid #f4ecd8;box-shadow:2px 2px 0 rgba(0,0,0,.5);font-size:11px}
+#edHud .ed-barra{left:8px;top:8px;display:flex;gap:2px;padding:2px}
+#edHud .ed-barra button{font:inherit;color:#cfc6e8;background:none;border:1px solid transparent;padding:3px 7px;cursor:pointer}
+#edHud .ed-barra button i{font-style:normal;color:#ffc94a;margin-right:4px}
+#edHud .ed-barra button:hover{border-color:rgba(244,236,216,.4)}
+#edHud .ed-barra button.on{background:#f4ecd8;color:#1a1226}
+#edHud .ed-barra button.on i{color:#a0461e}
+#edHud .ed-lib{left:8px;top:40px;width:160px;max-height:calc(100vh - 190px);overflow-y:auto;padding:4px 0}
+#edHud .ed-lib-cat{padding:5px 8px 2px;color:#ffc94a;letter-spacing:.08em;text-transform:uppercase;font-size:10px}
+#edHud .ed-lib-it{padding:2px 8px 2px 14px;color:#f4ecd8;cursor:grab;user-select:none}
+#edHud .ed-lib-it:hover{background:#f4ecd8;color:#1a1226}
+.ed-lib-fant{position:fixed;z-index:9;pointer-events:none;font-family:var(--pf);font-size:11px;padding:2px 6px;background:#f4ecd8;color:#1a1226;box-shadow:2px 2px 0 rgba(0,0,0,.5)}
+#edHud .ed-props{right:8px;top:8px;width:200px;padding:6px 8px}
+#edHud .ed-props-t{color:#ffc94a;font-size:12px;word-break:break-all}
+#edHud .ed-props-s{color:#cfc6e8;margin:1px 0 6px}
+#edHud .ed-props label{display:flex;align-items:center;gap:3px;margin:3px 0}
+#edHud .ed-props label span{width:44px;flex:none;color:#cfc6e8}
+#edHud .ed-props input[type=number],#edHud .ed-props select{min-width:0;flex:1;font:inherit;color:#f4ecd8;background:#1a1226;border:1px solid rgba(244,236,216,.35);padding:1px 3px}
+#edHud .ed-props input:focus,#edHud .ed-props select:focus{outline:none;border-color:#ffc94a}
+#edHud .ed-props-b{display:flex;gap:4px;margin-top:6px}
+#edHud .ed-props-b button{flex:1;font:inherit;color:#f4ecd8;background:none;border:1px solid rgba(244,236,216,.5);padding:2px;cursor:pointer}
+#edHud .ed-props-b button:hover{background:#f4ecd8;color:#1a1226}
+#edHud [hidden]{display:none}
 body.editando :is(#stam, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #maptag, #maplbl){display:none !important}

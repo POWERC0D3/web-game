@@ -162,7 +162,7 @@ function entPose(e, pos, giro, eje, inclina = 0) {
   e.inclina = inclina;
   entEstampar(e);
 }
-const ENT_CAMPOS = ['pos', 'giro', 'escala', 'capa', 'visible'];
+const ENT_CAMPOS = ['pos', 'giro', 'escala', 'eje', 'capa', 'visible'];
 function entCambiar(id, cambio) {
   const e = ENTS.get(id);
   if (!e) throw new Error(`No hay ninguna entidad «${id}».`);
@@ -176,7 +176,7 @@ function entCambiar(id, cambio) {
     if (e.guardar) entGuardarLuego(e.mapa);
     return e;
   }
-  for (const k of ENT_CAMPOS) if (cambio[k] !== undefined) e[k] = k === 'pos' ? [...cambio[k]] : cambio[k];
+  for (const k of ENT_CAMPOS) if (cambio[k] !== undefined) e[k] = Array.isArray(cambio[k]) ? [...cambio[k]] : cambio[k];
   entEstampar(e);
   entFormar(e);
   G.marks = null;
@@ -216,18 +216,21 @@ function entFormar(e) {
   if (!f) return (e.forma = null);
   const c = Math.cos(e.giro),
     s = Math.sin(e.giro),
-    k = e.escala,
-    mundo = (x, z) => [e.pos[0] + c * x * k + s * z * k, e.pos[2] - s * x * k + c * z * k],
+    q = e.eje || UNO3, // (escala por ejes)
+    kx = e.escala * q[0],
+    kz = e.escala * q[2],
+    mundo = (x, z) => [e.pos[0] + c * x * kx + s * z * kz, e.pos[2] - s * x * kx + c * z * kz],
     y0 = e.pos[1],
-    top = e.pos[1] + f.alto * k;
+    top = e.pos[1] + f.alto * e.escala * q[1];
   if (f.cil) {
-    const [x, z] = mundo(f.cil[0], f.cil[1]);
-    e.forma = { c: [x, z, f.cil[2] * k], y0, top, rad: f.cil[2] * k };
+    const [x, z] = mundo(f.cil[0], f.cil[1]),
+      r = f.cil[2] * Math.max(kx, kz);
+    e.forma = { c: [x, z, r], y0, top, rad: r };
   } else {
     const [x0, x1, z0, z1] = f.caja,
       [x, z] = mundo((x0 + x1) / 2, (z0 + z1) / 2),
-      hx = ((x1 - x0) / 2) * k,
-      hz = ((z1 - z0) / 2) * k;
+      hx = ((x1 - x0) / 2) * kx,
+      hz = ((z1 - z0) / 2) * kz;
     e.forma = { o: [x, z, c, s, hx, hz], y0, top, rad: Math.hypot(hx, hz) };
   }
 }
@@ -305,8 +308,11 @@ function entDatos(mapa) {
         giro: r3(e.giro),
         escala: r3(e.escala),
         capa: e.capa,
-        visible: e.visible
-      }))
+        visible: e.visible,
+        ...(e.eje ? { eje: e.eje.map(r3) } : {})
+      })),
+    // los ids de la lista de fábrica de ahora: al cargar, lo que se haya añadido a la fábrica después también sale
+    fabrica: MAPAS[mapa] && MAPAS[mapa].entidades ? MAPAS[mapa].entidades().map(d => d.id) : undefined
   };
 }
 function entGuardarLuego(mapa) {
@@ -356,7 +362,11 @@ function entCargarMapa(mapa, fabrica) {
   try {
     datos = JSON.parse(localStorage.getItem(entClave(mapa)) || 'null');
   } catch (e) {}
-  if (datos && datos.version === ENT_VERSION) return entCargar(mapa, datos);
+  if (datos && datos.version === ENT_VERSION) {
+    const vistas = new Set(datos.fabrica || datos.entidades.map(d => d.id));
+    datos.entidades.push(...fabrica.filter(d => !vistas.has(d.id)));
+    return entCargar(mapa, datos);
+  }
   return entCargar(mapa, { version: ENT_VERSION, entidades: fabrica });
 }
 // vuelve a la lista de fábrica y olvida lo guardado

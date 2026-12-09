@@ -161,6 +161,7 @@ addEventListener(
     if (!G || e.repeat || menuOpen || invOpen || e.ctrlKey || e.altKey || e.metaKey) return;
     const abre = e.code === 'Enter' || e.code === 'NumpadEnter' ? '' : e.key === '/' ? '/' : null;
     if (abre === null) return;
+    if (abre === '' && ED.on && ED.arr) return; // (en el editor, Intro confirma lo que se está moviendo)
     e.preventDefault();
     e.stopImmediatePropagation();
     chatAbrir(abre);

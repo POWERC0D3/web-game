@@ -1,0 +1,230 @@
+/* ---- editor: barra de herramientas, biblioteca y panel de propiedades ----
+   Barra (arriba a la izquierda): mover, girar, escalar y abrir la biblioteca.
+   Biblioteca (B): los prototipos por categoría y los mobs. Arrastrar uno al mundo lo pone bajo el ratón (se ve mientras
+   lo arrastras; soltarlo fuera del mundo lo cancela); un clic sin arrastrar lo pone en el centro de la cámara.
+   Propiedades (a la derecha): lo elegido en números (posición, giro, escala, escala por ejes, capa, visible); cada
+   cambio se puede deshacer. */
+let edPanelesHechos = false;
+function edPaneles() {
+  if (edPanelesHechos) return edBarra();
+  edPanelesHechos = true;
+  const barra = document.createElement('div');
+  barra.className = 'ed-barra ed-panel';
+  barra.innerHTML = [
+    ['mover', 'G', 'mover'],
+    ['girar', 'R', 'girar'],
+    ['escalar', 'S', 'escalar'],
+    ['lib', 'B', 'biblioteca']
+  ]
+    .map(([k, t, n]) => `<button data-h="${k}" title="${n} (${t})"><i>${t}</i>${n}</button>`)
+    .join('');
+  barra.addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    b.blur();
+    if (b.dataset.h === 'lib') edBiblioteca();
+    else edHerramienta(b.dataset.h);
+  });
+  const lib = document.createElement('div');
+  lib.className = 'ed-lib ed-panel';
+  lib.id = 'edLib';
+  const props = document.createElement('div');
+  props.className = 'ed-props ed-panel';
+  props.id = 'edProps';
+  edHudEl.append(barra, lib, props);
+  edLibHacer(lib);
+  edBarra();
+}
+function edBarra() {
+  const lib = document.getElementById('edLib');
+  document.querySelectorAll('#edHud .ed-barra button').forEach(b => {
+    b.classList.toggle('on', b.dataset.h === 'lib' ? !!lib && !lib.hidden : b.dataset.h === ED.modo);
+  });
+}
+function edBiblioteca() {
+  const lib = document.getElementById('edLib');
+  if (!lib) return;
+  lib.hidden = !lib.hidden;
+  edBarra();
+}
+
+/* ---------------- biblioteca ---------------- */
+const ED_LIB_FUERA = ['editor', 'mob']; // (las piezas de los mobs salen como mobs enteros, abajo)
+function edLibHacer(el) {
+  let h = '';
+  for (const cat of PROTO_CATS) {
+    if (ED_LIB_FUERA.includes(cat)) continue;
+    const ps = Object.values(PROTOS).filter(p => p.cat === cat);
+    if (!ps.length) continue;
+    h += `<div class="ed-lib-cat">${cat}</div>`;
+    h += ps.map(p => `<div class="ed-lib-it" data-proto="${p.nombre}">${p.nombre.replace(/_/g, ' ')}</div>`).join('');
+  }
+  h += '<div class="ed-lib-cat">mobs</div>';
+  for (const color of Object.keys(SLIME_COL))
+    for (const tam of Object.keys(SLIME_TAM))
+      h += `<div class="ed-lib-it" data-mob="slime" data-color="${color}" data-tam="${tam}">slime ${color} ${tam}</div>`;
+  el.innerHTML = h;
+  el.addEventListener('pointerdown', ev => {
+    const it = ev.target.closest('.ed-lib-it');
+    if (!it || ev.button !== 0) return;
+    ev.preventDefault();
+    const d = it.dataset,
+      fant = document.createElement('div');
+    fant.className = 'ed-lib-fant';
+    fant.textContent = it.textContent;
+    document.body.appendChild(fant);
+    ED.lib = {
+      cosa: d.mob ? { mob: { tipo: d.mob, opc: { color: d.color, tam: d.tam } } } : { proto: d.proto },
+      x0: ev.clientX,
+      y0: ev.clientY,
+      movido: false,
+      id: null,
+      fant
+    };
+    edLibMover(ev);
+  });
+}
+const edEnPanel = ev => !!(ev.target && ev.target.closest && ev.target.closest('.ed-panel'));
+// mientras se arrastra: un rótulo sigue al ratón y, sobre el mundo, la entidad ya se ve en su sitio
+function edLibMover(ev) {
+  const L = ED.lib;
+  if (!L) return;
+  L.fant.style.left = ev.clientX + 12 + 'px';
+  L.fant.style.top = ev.clientY + 8 + 'px';
+  if (Math.hypot(ev.clientX - L.x0, ev.clientY - L.y0) > 5) L.movido = true;
+  const p = !edEnPanel(ev) && edSueloRaton(ev.clientX, ev.clientY);
+  L.pos = p || null;
+  if (!L.cosa.proto) return; // (un mob sale al soltarlo)
+  if (p) {
+    try {
+      if (!L.id)
+        // sin choque mientras se arrastra (si no, se subiría encima de sí mismo)
+        L.id = entCrear({ proto: L.cosa.proto, pos: p, giro: 0, choca: false, guardar: false }).id;
+      else entCambiar(L.id, { pos: p, visible: true });
+    } catch (err) {
+      edAviso(err.message);
+      edLibAcabar(true);
+    }
+  } else if (L.id) entCambiar(L.id, { visible: false });
+}
+function edLibAcabar(cancelar) {
+  const L = ED.lib;
+  if (!L) return;
+  ED.lib = null;
+  L.fant.remove();
+  let pos = L.pos;
+  if (!L.movido) {
+    // un clic: en el centro de la cámara
+    const f = ED.foco;
+    pos = [f[0], groundAt(f[0], f[2], f[1] + 2) ?? f[1], f[2]];
+  }
+  if (L.id) entBorrar(L.id, false); // (lo de arrastrar era una vista; se crea de verdad abajo, para poder deshacerlo)
+  if (cancelar || !pos) return;
+  edCrear(L.cosa.mob ? { mob: { ...L.cosa.mob, pos } } : { datos: { proto: L.cosa.proto, pos, giro: 0, escala: 1 } });
+}
+addEventListener('pointermove', edLibMover);
+addEventListener('pointerup', () => edLibAcabar(false));
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && ED.lib) edLibAcabar(true);
+});
+
+/* ---------------- propiedades ---------------- */
+let edPropsDe = null; // de quién está hecho el panel (para rehacerlo solo al cambiar de selección)
+const ED_GRADOS = 180 / Math.PI;
+function edProps() {
+  const el = document.getElementById('edProps');
+  if (!el) return;
+  const e = ENTS.get(ED.sel);
+  el.hidden = !e;
+  if (!e) return (edPropsDe = null);
+  if (edPropsDe !== e.id) {
+    edPropsDe = e.id;
+    el.innerHTML = edPropsHtml(e);
+  }
+  // los valores (sin tocar el campo que se está escribiendo)
+  const est = edEstado(e),
+    pon = (k, v) => {
+      const i = el.querySelector(`[data-k="${k}"]`);
+      if (!i || i === document.activeElement) return;
+      if (i.type === 'checkbox') i.checked = v;
+      else i.value = v;
+    };
+  est.pos.forEach((v, a) => pon('p' + a, v.toFixed(2)));
+  if (e.mob) {
+    const v = el.querySelector('.ed-vida');
+    if (v) v.textContent = `vida ${e.mob.vida}/${e.mob.vidaMax}`;
+    return;
+  }
+  pon('giro', (est.giro * ED_GRADOS).toFixed(1));
+  pon('escala', est.escala.toFixed(2));
+  (est.eje || UNO3).forEach((v, a) => pon('e' + a, v.toFixed(2)));
+  pon('capa', est.capa);
+  pon('visible', est.visible);
+}
+function edPropsHtml(e) {
+  const num = (k, paso) => `<input type="number" step="${paso}" data-k="${k}">`,
+    fila = (n, campos) => `<label><span>${n}</span>${campos}</label>`,
+    xyz = (pre, paso) => [0, 1, 2].map(a => num(pre + a, paso)).join('');
+  if (e.mob) {
+    const m = e.mob;
+    return (
+      `<div class="ed-props-t">${m.id}</div>` +
+      `<div class="ed-props-s">${m.tipo}${m.color ? ` ${m.color} ${m.tam}` : ''} · <span class="ed-vida"></span></div>` +
+      fila('pos', xyz('p', 0.25)) +
+      '<div class="ed-props-b"><button data-a="copiar">copiar</button><button data-a="borrar">borrar</button></div>'
+    );
+  }
+  return (
+    `<div class="ed-props-t">${e.id}</div>` +
+    `<div class="ed-props-s">${e.proto} · ${protoDatos(e.proto).n} splats</div>` +
+    fila('pos', xyz('p', 0.25)) +
+    fila('giro °', num('giro', 15)) +
+    fila('escala', num('escala', 0.1)) +
+    fila('ejes', xyz('e', 0.1)) +
+    fila(
+      'capa',
+      `<select data-k="capa">${CAPAS.map((c, n) => `<option value="${n}">${n} ${c.nombre}</option>`).join('')}</select>`
+    ) +
+    fila('visible', '<input type="checkbox" data-k="visible">') +
+    '<div class="ed-props-b"><button data-a="copiar">copiar</button><button data-a="borrar">borrar</button></div>'
+  );
+}
+// un campo cambiado: todo el estado de nuevo desde el panel, aplicado y apuntado para deshacer
+function edPropsCambio() {
+  const el = document.getElementById('edProps'),
+    e = ENTS.get(ED.sel);
+  if (!el || !e) return;
+  const v = k => {
+      const i = el.querySelector(`[data-k="${k}"]`);
+      return i.type === 'checkbox' ? i.checked : +i.value;
+    },
+    antes = edEstado(e),
+    est = { ...antes, pos: [0, 1, 2].map(a => v('p' + a)) };
+  if (!e.mob) {
+    est.giro = (((v('giro') / ED_GRADOS) % TAU) + TAU) % TAU;
+    est.escala = clamp(v('escala') || 1, 0.05, 20);
+    const q = [0, 1, 2].map(a => clamp(v('e' + a) || 1, 0.05, 20));
+    est.eje = q.every(x => x === 1) ? null : q;
+    est.capa = clamp(Math.round(v('capa')), 0, 15);
+    est.visible = v('visible');
+  }
+  if (est.pos.some(x => !isFinite(x))) return edProps();
+  edPoner(e, est);
+  const despues = edEstado(e);
+  if (JSON.stringify(despues) !== JSON.stringify(antes)) edApuntar({ tipo: 'cambiar', id: e.id, antes, despues });
+  edHudInfo();
+}
+addEventListener('change', ev => {
+  if (ED.on && ev.target.closest && ev.target.closest('#edProps')) edPropsCambio();
+});
+addEventListener('click', ev => {
+  const b = ED.on && ev.target.closest && ev.target.closest('#edProps button');
+  if (!b) return;
+  b.blur();
+  if (b.dataset.a === 'copiar') edCopiar();
+  else if (b.dataset.a === 'borrar') edBorrarSel();
+});
+// Intro en un campo: lo da por bueno y devuelve las teclas al editor
+addEventListener('keydown', ev => {
+  if (ED.on && ev.key === 'Enter' && ev.target.closest && ev.target.closest('#edProps')) ev.target.blur();
+});

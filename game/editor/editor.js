@@ -1,25 +1,30 @@
-/* ---- editor (fase 6A): modo editor, cámara libre, seleccionar y mover entidades ----
+/* ---- editor: modo editor, cámara libre, elegir, mover, girar, escalar, copiar y borrar entidades ----
    /editor o F2. El personaje se queda quieto, el ratón queda libre y la cámara orbita un punto (ED.foco):
-   clic derecho y arrastrar = orbitar, rueda = acercar, clic central o Shift + clic derecho = desplazar, WASD = mover
-   el foco, F = centrar en lo seleccionado. Clic = seleccionar la entidad bajo el ratón (un rayo contra la caja de
-   cada una). Arrastrar un eje del gizmo mueve solo por ese eje; el cuadradito del centro, por el suelo. Ctrl = imán a
-   0,25. Supr borra, Ctrl+Z deshace y Ctrl+Shift+Z rehace.
+   clic derecho y arrastrar = orbitar (y, con él pulsado, WASD/QE = volar), rueda = acercar, clic central o Shift + clic
+   derecho = desplazar, F = centrar en lo seleccionado. Clic = elegir lo que hay bajo el ratón (un rayo contra la caja
+   de cada entidad; también las piezas de los mobs).
+   Herramientas (barra de arriba a la izquierda): mover (flechas por eje y marco por el suelo), girar (anillo) y escalar
+   (ejes con un cubo en la punta, por eje; el cubo del centro, todo). G, R y S hacen lo mismo sin el gizmo, siguiendo
+   al ratón como en Blender (X/Y/Z: solo ese eje; clic o Intro: vale; Esc o clic derecho: cancela). Ctrl = imán.
+   Ctrl+C / Ctrl+V copian y pegan bajo el ratón, Supr borra, Ctrl+Z deshace y Ctrl+Shift+Z rehace.
    El aspecto es «pixel 3D»: los gizmos, las esquinas de la selección y la rejilla son prototipos hechos de vóxeles
    (splats cúbicos que brillan solos) colocados como entidades que no se guardan; se dibujan cada fotograma a un tamaño
-   fijo en pantalla. Solo se editan las entidades del mundo (las de los mobs y las del editor no). */
+   fijo en pantalla. La biblioteca y el panel de propiedades están en editor-paneles.js. */
 const ED = {
   on: false,
   foco: [0, 0, 0],
   yaw: 0,
   pitch: 0.75,
   dist: 9,
-  sel: null, // id de la entidad seleccionada
-  eje: null, // el asa del gizmo bajo el ratón: 'x', 'y', 'z', 'c' (centro) o null
-  arr: null, // arrastrando un asa: { eje, id, pos0, t0 }
+  sel: null, // id de la entidad seleccionada (de un mob: la de su cuerpo)
+  modo: 'mover', // la herramienta: 'mover', 'girar' o 'escalar'
+  eje: null, // el asa del gizmo bajo el ratón: x, y, z, c (mover), anillo (girar), ex, ey, ez, ec (escalar) o null
+  arr: null, // cambiando algo con el ratón (arrastrando un asa o con G/R/S): ver edOpEmpezar
   orb: null, // orbitando o desplazando con el ratón: { x, y, mover }
   raton: [0, 0],
-  cam: null, // la cámara del último fotograma (ojo, ejes, campo de visión) para el rayo y para proyectar
+  cam: null, // la cámara de este fotograma (ojo, ejes, campo de visión) para el rayo y para proyectar
   piezas: null, // las entidades de los gizmos
+  copia: null, // lo copiado con Ctrl+C
   deshacer: [],
   rehacer: []
 };
@@ -74,6 +79,50 @@ proto(
   },
   { crudo: true, choque: false }
 );
+// girar: un anillo plano de vóxeles alrededor del eje vertical (radio 0,9), a rayas
+proto(
+  'ed_anillo',
+  'editor',
+  () => {
+    const L = [],
+      n = Math.round((TAU * 0.9) / ED_VOX);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * TAU;
+      L.push(edVox(Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9, k % 8 < 4 ? 38 : 50));
+    }
+    return L;
+  },
+  { crudo: true, choque: false }
+);
+// escalar: una línea con un cubo de 3×3×3 en la punta, y un cubo solo para el centro
+function edCubo(L, x, y, z, c) {
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++)
+      for (let k = -1; k <= 1; k++) L.push(edVox(x + i * ED_VOX, y + j * ED_VOX, z + k * ED_VOX, c));
+}
+for (const k in ED_EJES)
+  proto(
+    `ed_esc_${k}`,
+    'editor',
+    () => {
+      const [c, d] = ED_EJES[k],
+        L = [];
+      for (let a = ED_VOX * 3; a < 0.9; a += ED_VOX) L.push(edVox(...d(a, 0, 0), c));
+      edCubo(L, ...d(0.95, 0, 0), c);
+      return L;
+    },
+    { crudo: true, choque: false }
+  );
+proto(
+  'ed_esc_c',
+  'editor',
+  () => {
+    const L = [];
+    edCubo(L, 0, 0, 0, 50);
+    return L;
+  },
+  { crudo: true, choque: false }
+);
 // la rejilla del suelo: puntos cada 0,5 que se desvanecen hacia fuera (radio 6)
 proto(
   'ed_rejilla',
@@ -109,6 +158,7 @@ function edAbrir() {
 }
 function edCerrar() {
   if (!ED.on) return;
+  if (ED.arr) edOpCancelar();
   edSeleccionar(null);
   edPiezasQuitar();
   ED.on = false;
@@ -240,13 +290,18 @@ function edSeleccionar(id) {
 }
 
 /* ---------------- las piezas del gizmo (entidades que no se guardan) ---------------- */
+const ED_PIEZAS = { x: 'ed_eje_x', y: 'ed_eje_y', z: 'ed_eje_z', c: 'ed_centro', anillo: 'ed_anillo' };
+for (const k of ['x', 'y', 'z', 'c']) ED_PIEZAS['e' + k] = `ed_esc_${k}`;
+// qué asas tiene cada herramienta (un mob solo se mueve)
+const ED_ASAS = { mover: ['x', 'y', 'z', 'c'], girar: ['anillo'], escalar: ['ex', 'ey', 'ez', 'ec'] };
+const edModo = e => (e && e.mob ? 'mover' : ED.modo);
 function edPiezas() {
   const ok = ED.piezas && Object.values(ED.piezas).every(e => ENTS.has(e.id));
   if (ok) return ED.piezas;
   edPiezasQuitar();
   const crea = proto => entCrear({ proto, pos: [hero.x, -500, hero.z], guardar: false, choca: false, visible: false });
-  ED.piezas = { rejilla: crea('ed_rejilla'), c: crea('ed_centro') };
-  for (const k in ED_EJES) ED.piezas[k] = crea(`ed_eje_${k}`);
+  ED.piezas = { rejilla: crea('ed_rejilla') };
+  for (const k in ED_PIEZAS) ED.piezas[k] = crea(ED_PIEZAS[k]);
   for (let i = 0; i < 8; i++) ED.piezas['q' + i] = crea('ed_esquina');
   return ED.piezas;
 }
@@ -295,21 +350,20 @@ function edDibujarPiezas() {
     return;
   }
   const c = edCentro(e),
-    [cd, td] = edDelante(c, edTamPantalla(c));
-  for (const k in ED_EJES) pon(P[k], true, cd, 0, null, td, ED.eje === k ? 2 : 0);
-  pon(P.c, true, cd, 0, null, td, ED.eje === 'c' ? 2 : 0);
+    [cd, td] = edDelante(c, edTamPantalla(c)),
+    asas = ED_ASAS[edModo(e)],
+    activa = ED.arr ? ED.arr.asa : ED.eje;
+  // las asas de escalar van giradas con la entidad (escalan en sus ejes); las de mover, en los del mundo
+  for (const k in ED_PIEZAS) pon(P[k], asas.includes(k), cd, k[0] === 'e' ? e.giro : 0, null, td, activa === k ? 2 : 0);
   // las 8 esquinas de la caja, con los brazos hacia dentro
   const [lo, hi] = edCaja(e);
   for (let i = 0; i < 8; i++) {
     const s = [i & 1, (i >> 1) & 1, (i >> 2) & 1],
-      [p, tq] = edDelante(
-        ...(q => [q, edTamPantalla(q, 0.05)])(
-          edAlMundo(
-            e,
-            s.map((b, a) => (b ? hi[a] : lo[a]))
-          )
-        )
-      );
+      q = edAlMundo(
+        e,
+        s.map((b, a) => (b ? hi[a] : lo[a]))
+      ),
+      [p, tq] = edDelante(q, edTamPantalla(q, 0.05));
     pon(
       P['q' + i],
       true,
@@ -320,25 +374,46 @@ function edDibujarPiezas() {
     );
   }
 }
+// los ejes de una entidad en el mundo (girados con ella)
+const edEjeLocal = (e, k) =>
+  k === 'y'
+    ? [0, 1, 0]
+    : k === 'x'
+      ? [Math.cos(e.giro), 0, -Math.sin(e.giro)]
+      : [Math.sin(e.giro), 0, Math.cos(e.giro)];
+const edVec = k => (k === 'x' ? [1, 0, 0] : k === 'y' ? [0, 1, 0] : [0, 0, 1]);
+const edMas = (c, a, t) => [c[0] + a[0] * t, c[1] + a[1] * t, c[2] + a[2] * t];
 // el asa del gizmo bajo el ratón (mirando en pantalla), o null
 function edAsa(mx, my) {
   const e = ENTS.get(ED.sel);
   if (!e || !ED.cam) return null;
   const c = edCentro(e),
     t = edTamPantalla(c),
-    pc = edPantalla(c);
+    pc = edPantalla(c),
+    modo = edModo(e);
   if (!pc) return null;
   let mejor = null,
     dMejor = 9;
-  for (const k of ['x', 'y', 'z']) {
-    const a = k === 'x' ? [1, 0, 0] : k === 'y' ? [0, 1, 0] : [0, 0, 1],
-      p1 = edPantalla([c[0] + a[0] * t * 0.25, c[1] + a[1] * t * 0.25, c[2] + a[2] * t * 0.25]),
-      p2 = edPantalla([c[0] + a[0] * t * 1.15, c[1] + a[1] * t * 1.15, c[2] + a[2] * t * 1.15]);
-    if (!p1 || !p2) continue;
+  const tramo = (k, p1, p2) => {
+    if (!p1 || !p2) return;
     const d = edDistSeg(mx, my, p1, p2);
     if (d < dMejor) [mejor, dMejor] = [k, d];
+  };
+  if (modo === 'girar') {
+    let a = null;
+    for (let n = 0; n <= 48; n++) {
+      const w = (n / 48) * TAU,
+        b = edPantalla([c[0] + Math.sin(w) * t * 0.9, c[1], c[2] + Math.cos(w) * t * 0.9]);
+      if (n) tramo('anillo', a, b);
+      a = b;
+    }
+    return mejor;
   }
-  if (Math.hypot(mx - pc[0], my - pc[1]) < 11) return 'c';
+  for (const k of ['x', 'y', 'z']) {
+    const a = modo === 'escalar' ? edEjeLocal(e, k) : edVec(k);
+    tramo(modo === 'escalar' ? 'e' + k : k, edPantalla(edMas(c, a, t * 0.25)), edPantalla(edMas(c, a, t * 1.15)));
+  }
+  if (Math.hypot(mx - pc[0], my - pc[1]) < 11) return modo === 'escalar' ? 'ec' : 'c';
   return mejor;
 }
 function edDistSeg(x, y, a, b) {
@@ -349,7 +424,7 @@ function edDistSeg(x, y, a, b) {
   return Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy);
 }
 
-/* ---------------- arrastrar ---------------- */
+/* ---------------- mover, girar y escalar (con el gizmo o con G/R/S) ---------------- */
 // dónde corta el rayo la recta del eje (devuelve cuánto se ha avanzado por el eje desde p)
 function edEnEje(ray, p, a) {
   const w = [p[0] - ray.o[0], p[1] - ray.o[1], p[2] - ray.o[2]],
@@ -366,51 +441,216 @@ function edEnSuelo(ray, h) {
   const t = (h - ray.o[1]) / ray.d[1];
   return t > 0 ? [ray.o[0] + ray.d[0] * t, h, ray.o[2] + ray.d[2] * t] : null;
 }
-const edVec = k => (k === 'x' ? [1, 0, 0] : k === 'y' ? [0, 1, 0] : [0, 0, 1]);
-function edArrastreEmpezar(eje, ray) {
-  const e = ENTS.get(ED.sel),
-    c = edCentro(e);
-  const t0 = eje === 'c' ? edEnSuelo(ray, c[1]) : edEnEje(ray, c, edVec(eje));
-  if (t0 === null) return false;
-  ED.arr = { eje, id: e.id, pos0: [...e.pos], c0: c, t0 };
-  return true;
+// el suelo bajo el ratón (lo más alto: el terreno o lo que haya encima), o null
+function edSueloRaton(mx, my) {
+  const ray = edRayo(mx, my),
+    gy = groundAt(ED.foco[0], ED.foco[2], ED.foco[1] + 2) ?? ED.foco[1],
+    q = ray && edEnSuelo(ray, gy);
+  if (!q) return null;
+  return [q[0], groundAt(q[0], q[2], q[1] + 3) ?? gy, q[2]];
 }
-function edArrastreMover(ray, iman) {
-  const A = ED.arr,
-    e = ENTS.get(A.id);
-  if (!e) return (ED.arr = null);
-  const p = [...A.pos0];
-  if (A.eje === 'c') {
-    const q = edEnSuelo(ray, A.c0[1]);
-    if (!q) return;
-    p[0] += q[0] - A.t0[0];
-    p[2] += q[2] - A.t0[2];
-    if (iman) [p[0], p[2]] = [edIman(p[0]), edIman(p[2])];
-  } else {
-    const t = edEnEje(ray, A.c0, edVec(A.eje));
-    if (t === null) return;
-    const a = ['x', 'y', 'z'].indexOf(A.eje);
-    p[a] += t - A.t0;
-    if (iman) p[a] = edIman(p[a]);
-  }
-  edPoner(e, p);
-  edHudInfo();
-}
-// poner una entidad (o el mob al que pertenece) en otra posición
-function edPoner(e, p) {
-  if (!e.mob) return entCambiar(e.id, { pos: p });
+// lo que el editor puede cambiar de una entidad (de un mob, solo dónde está)
+const edEstado = e =>
+  e.mob
+    ? { pos: [...e.pos] }
+    : {
+        pos: [...e.pos],
+        giro: e.giro,
+        escala: e.escala,
+        eje: e.eje ? [...e.eje] : null,
+        capa: e.capa,
+        visible: e.visible
+      };
+// ponerle un estado a una entidad (o mover el mob al que pertenece)
+function edPoner(e, est) {
+  if (!e.mob) return entCambiar(e.id, est);
   const m = e.mob,
-    d = [0, 1, 2].map(i => p[i] - e.pos[i]); // (la pieza puede no estar en el centro del mob)
+    d = [0, 1, 2].map(i => est.pos[i] - e.pos[i]); // (la pieza puede no estar en el centro del mob)
   mobMover(m, [m.pos[0] + d[0], m.pos[1] + d[1], m.pos[2] + d[2]]);
-  e.pos = [...p];
+  e.pos = [...est.pos];
 }
 const edIman = v => Math.round(v * 4) / 4;
-function edArrastreAcabar() {
+const edAngulo = (q, c) => Math.atan2(q[0] - c[0], q[2] - c[2]);
+// empezar a cambiar la entidad elegida. tipo: 'mover', 'girar' o 'escalar'; asa: la del gizmo (o null con G/R/S);
+// modal: con G/R/S (sigue al ratón sin botón pulsado hasta clic o Intro)
+function edOpEmpezar(tipo, asa, modal = false) {
+  const e = ENTS.get(ED.sel),
+    ray = edRayo(...ED.raton);
+  if (!e || !ray || ED.arr) return false;
+  if (e.mob && tipo !== 'mover') return (edAviso('Un mob solo se puede mover.'), false);
+  const c = edCentro(e),
+    A = { tipo, asa, eje: null, id: e.id, antes: edEstado(e), c0: c, modal, p0: edPantalla(c) };
+  if (tipo === 'mover') {
+    A.eje = asa && asa !== 'c' ? asa : null;
+    A.t0 = A.eje ? edEnEje(ray, c, edVec(A.eje)) : edEnSuelo(ray, c[1]);
+    if (A.t0 === null) return false;
+  } else if (tipo === 'girar') {
+    const q = edEnSuelo(ray, c[1]);
+    if (!q) return false;
+    A.a0 = edAngulo(q, c);
+  } else {
+    A.eje = asa && asa !== 'ec' ? asa[1] : null;
+    if (A.eje) {
+      A.t0 = edEnEje(ray, c, edEjeLocal(e, A.eje));
+      if (A.t0 === null || Math.abs(A.t0) < 1e-3) return false;
+    } else if (A.p0) A.d0 = Math.max(20, Math.hypot(ED.raton[0] - A.p0[0], ED.raton[1] - A.p0[1]));
+    else return false;
+  }
+  ED.arr = A;
+  return true;
+}
+function edOpMover(iman) {
+  const A = ED.arr,
+    e = ENTS.get(A.id),
+    ray = edRayo(...ED.raton);
+  if (!e) return (ED.arr = null);
+  if (!ray) return;
+  const est = { ...A.antes, pos: [...A.antes.pos] };
+  if (A.tipo === 'mover') {
+    const p = est.pos;
+    if (!A.eje) {
+      const q = edEnSuelo(ray, A.c0[1]);
+      if (!q) return;
+      p[0] += q[0] - A.t0[0];
+      p[2] += q[2] - A.t0[2];
+      if (iman) [p[0], p[2]] = [edIman(p[0]), edIman(p[2])];
+    } else {
+      const t = edEnEje(ray, A.c0, edVec(A.eje));
+      if (t === null) return;
+      const a = ['x', 'y', 'z'].indexOf(A.eje);
+      p[a] += t - A.t0;
+      if (iman) p[a] = edIman(p[a]);
+    }
+  } else if (A.tipo === 'girar') {
+    const q = edEnSuelo(ray, A.c0[1]);
+    if (!q) return;
+    let g = A.antes.giro + edAngulo(q, A.c0) - A.a0;
+    if (iman) g = Math.round(g / (Math.PI / 12)) * (Math.PI / 12); // imán: de 15 en 15 grados
+    est.giro = ((g % TAU) + TAU) % TAU;
+  } else if (A.eje) {
+    const t = edEnEje(ray, A.c0, edEjeLocal(e, A.eje));
+    if (t === null) return;
+    const a = ['x', 'y', 'z'].indexOf(A.eje),
+      q = [...(A.antes.eje || UNO3)];
+    q[a] = clamp(q[a] * (t / A.t0), 0.05, 20);
+    if (iman) q[a] = Math.max(0.1, Math.round(q[a] * 10) / 10);
+    est.eje = q;
+  } else {
+    const d = Math.hypot(ED.raton[0] - A.p0[0], ED.raton[1] - A.p0[1]);
+    let k = clamp(A.antes.escala * (d / A.d0), 0.05, 20);
+    if (iman) k = Math.max(0.1, Math.round(k * 10) / 10);
+    est.escala = k;
+  }
+  edPoner(e, est);
+  edHudInfo();
+}
+// con G: X, Y o Z dejan moverlo solo por ese eje (otra vez la misma tecla: libre), sin saltos
+function edOpEje(k) {
+  const A = ED.arr,
+    e = A && ENTS.get(A.id),
+    ray = edRayo(...ED.raton);
+  if (!e || !ray || A.tipo !== 'mover') return;
+  const d = [0, 1, 2].map(i => e.pos[i] - A.antes.pos[i]);
+  if (A.eje === k) {
+    const q = edEnSuelo(ray, A.c0[1]);
+    if (!q) return;
+    A.eje = null;
+    A.t0 = [q[0] - d[0], q[1], q[2] - d[2]];
+  } else {
+    const t = edEnEje(ray, A.c0, edVec(k));
+    if (t === null) return;
+    A.eje = k;
+    A.t0 = t - d[['x', 'y', 'z'].indexOf(k)];
+  }
+  edOpMover(false);
+  edAviso(A.eje ? 'Solo por ' + A.eje.toUpperCase() : 'Libre');
+}
+function edOpAcabar() {
   const A = ED.arr,
     e = A && ENTS.get(A.id);
   ED.arr = null;
-  if (!e || e.pos.every((v, i) => v === A.pos0[i])) return;
-  edApuntar({ tipo: 'cambiar', id: e.id, antes: { pos: A.pos0 }, despues: { pos: [...e.pos] } });
+  if (!e) return;
+  const despues = edEstado(e);
+  if (JSON.stringify(despues) !== JSON.stringify(A.antes))
+    edApuntar({ tipo: 'cambiar', id: e.id, antes: A.antes, despues });
+}
+function edOpCancelar() {
+  const A = ED.arr,
+    e = A && ENTS.get(A.id);
+  ED.arr = null;
+  if (e) edPoner(e, A.antes);
+  edHudInfo();
+}
+
+/* ---------------- crear, borrar, copiar y pegar ---------------- */
+// lo necesario para volver a crear una entidad (o el mob al que pertenece)
+function edDatos(e) {
+  if (e.mob) {
+    const m = e.mob;
+    return { mob: { tipo: m.tipo, pos: [...m.pos], opc: { color: m.color, tam: m.tam } } };
+  }
+  return {
+    datos: {
+      id: e.id,
+      proto: e.proto,
+      pos: [...e.pos],
+      giro: e.giro,
+      escala: e.escala,
+      eje: e.eje ? [...e.eje] : null,
+      capa: e.capa,
+      visible: e.visible,
+      mapa: e.mapa
+    }
+  };
+}
+// la entidad de un mob que se elige (la primera que no sea la sombra)
+const edCuerpo = m => m.piezas.find(p => !p.noElegir) || m.piezas[0];
+// crear desde edDatos; devuelve la entidad que se elige
+function edPonerDatos(d) {
+  if (d.mob) return edCuerpo(mobCrear(d.mob.tipo, d.mob.pos, d.mob.opc));
+  return entCrear({ ...d.datos, mapa: mapaEn(d.datos.pos[0], d.datos.pos[2]) });
+}
+function edQuitar(e) {
+  if (ED.sel === e.id) edSeleccionar(null);
+  if (e.mob) mobBorrar(e.mob);
+  else entBorrar(e.id);
+}
+// crear algo nuevo (biblioteca, pegar) y apuntarlo para deshacer
+function edCrear(d, avisar = true) {
+  let e;
+  try {
+    e = edPonerDatos(d);
+  } catch (err) {
+    edAviso(err.message);
+    return null;
+  }
+  edApuntar({ tipo: 'crear', id: e.id, ...edDatos(e) });
+  edSeleccionar(e.id);
+  if (avisar) edAviso('Creado ' + (e.mob ? e.mob.id : e.id));
+  return e;
+}
+function edBorrarSel() {
+  const e = ENTS.get(ED.sel);
+  if (!e || ED.arr) return;
+  const n = e.mob ? e.mob.id : e.id;
+  edApuntar({ tipo: 'borrar', id: e.id, ...edDatos(e) });
+  edQuitar(e);
+  edAviso('Borrado ' + n + ' (Ctrl+Z para recuperarlo).');
+}
+function edCopiar() {
+  const e = ENTS.get(ED.sel);
+  if (!e) return edAviso('Nada que copiar.');
+  ED.copia = edDatos(e);
+  edAviso('Copiado ' + (e.mob ? e.mob.id : e.id) + ' (Ctrl+V para pegarlo bajo el ratón).');
+}
+function edPegar() {
+  if (!ED.copia) return edAviso('Nada copiado (Ctrl+C).');
+  const d = JSON.parse(JSON.stringify(ED.copia)),
+    o = d.mob || d.datos,
+    p = edSueloRaton(...ED.raton) || [o.pos[0] + 0.6, o.pos[1], o.pos[2] + 0.6];
+  o.pos = p;
+  if (d.datos) delete d.datos.id;
+  edCrear(d);
 }
 
 /* ---------------- deshacer y rehacer ---------------- */
@@ -422,26 +662,27 @@ function edApuntar(paso) {
 function edAplicar(paso, alReves) {
   if (paso.tipo === 'cambiar') {
     const e = ENTS.get(paso.id);
-    if (e) edPoner(e, (alReves ? paso.antes : paso.despues).pos);
-  } else if (paso.tipo === 'mob-borrar') {
-    if (alReves) {
-      const m = mobCrear(paso.mt, paso.pos, paso.opc);
-      paso.id = m.piezas[m.piezas.length - 1].id;
-    } else {
+    if (e) edPoner(e, alReves ? paso.antes : paso.despues);
+  } else {
+    // crear y borrar son lo mismo al revés
+    const quitar = (paso.tipo === 'borrar') !== alReves;
+    if (quitar) {
       const e = ENTS.get(paso.id);
-      if (ED.sel === paso.id) edSeleccionar(null);
-      if (e && e.mob) mobBorrar(e.mob);
-    }
-  } else if (paso.tipo === 'borrar') {
-    if (alReves) entCrear(paso.datos);
-    else {
-      if (ED.sel === paso.id) edSeleccionar(null);
-      entBorrar(paso.id);
+      if (!e) return;
+      if (paso.mob && e.mob) paso.mob.pos = [...e.mob.pos]; // (al volver, sale donde estaba)
+      edQuitar(e);
+    } else {
+      try {
+        paso.id = edPonerDatos(paso).id; // (un mob vuelve con otro id)
+      } catch (err) {
+        edAviso(err.message);
+      }
     }
   }
   if (ED.sel && ENTS.has(ED.sel)) edSeleccionar(ED.sel);
 }
 function edDeshacer(rehacer) {
+  if (ED.arr) return;
   const de = rehacer ? ED.rehacer : ED.deshacer,
     a = rehacer ? ED.deshacer : ED.rehacer,
     paso = de.pop();
@@ -450,76 +691,70 @@ function edDeshacer(rehacer) {
   a.push(paso);
   edAviso(
     (rehacer ? 'Rehecho: ' : 'Deshecho: ') +
-      ({ borrar: 'borrar ', 'mob-borrar': 'borrar ' }[paso.tipo] || 'mover ') +
+      { cambiar: 'cambiar ', crear: 'crear ', borrar: 'borrar ' }[paso.tipo] +
       paso.id
   );
 }
-function edBorrarSel() {
-  const e = ENTS.get(ED.sel);
-  if (!e) return;
-  if (e.mob) {
-    const m = e.mob;
-    edSeleccionar(null);
-    mobBorrar(m);
-    edApuntar({ tipo: 'mob-borrar', id: e.id, mt: m.tipo, pos: [...m.pos], opc: { color: m.color, tam: m.tam } });
-    return edAviso('Borrado ' + m.id + ' (Ctrl+Z para recuperarlo).');
-  }
-  const datos = {
-    id: e.id,
-    proto: e.proto,
-    pos: [...e.pos],
-    giro: e.giro,
-    escala: e.escala,
-    capa: e.capa,
-    mapa: e.mapa
-  };
-  edSeleccionar(null);
-  entBorrar(e.id);
-  edApuntar({ tipo: 'borrar', id: e.id, datos });
-  edAviso('Borrado ' + e.id + ' (Ctrl+Z para recuperarlo).');
-}
 
 /* ---------------- cada fotograma ---------------- */
-// (bucle.js) mueve el foco con WASD, lee la cámara de este fotograma, coloca los gizmos y devuelve la cámara
+// (bucle.js) mueve el foco (WASD/QE con el clic derecho pulsado), lee la cámara de este fotograma, coloca los gizmos y
+// devuelve la cámara
 function edPaso(dtR, t) {
-  const v = ED.dist * 0.9 * dtR,
-    f = [-Math.sin(ED.yaw), -Math.cos(ED.yaw)],
-    r = [Math.cos(ED.yaw), -Math.sin(ED.yaw)];
-  let mx = 0,
-    mz = 0;
-  if (ED.teclas.has('KeyW')) [mx, mz] = [mx + f[0], mz + f[1]];
-  if (ED.teclas.has('KeyS')) [mx, mz] = [mx - f[0], mz - f[1]];
-  if (ED.teclas.has('KeyD')) [mx, mz] = [mx + r[0], mz + r[1]];
-  if (ED.teclas.has('KeyA')) [mx, mz] = [mx - r[0], mz - r[1]];
-  if (ED.teclas.has('KeyE')) ED.foco[1] += v;
-  if (ED.teclas.has('KeyQ')) ED.foco[1] -= v;
-  ED.foco[0] += mx * v;
-  ED.foco[2] += mz * v;
+  if (ED.orb) {
+    const v = ED.dist * 0.9 * dtR,
+      f = [-Math.sin(ED.yaw), -Math.cos(ED.yaw)],
+      r = [Math.cos(ED.yaw), -Math.sin(ED.yaw)],
+      T = ED.teclas;
+    let mx = 0,
+      mz = 0;
+    if (T.has('KeyW')) [mx, mz] = [mx + f[0], mz + f[1]];
+    if (T.has('KeyS')) [mx, mz] = [mx - f[0], mz - f[1]];
+    if (T.has('KeyD')) [mx, mz] = [mx + r[0], mz + r[1]];
+    if (T.has('KeyA')) [mx, mz] = [mx - r[0], mz - r[1]];
+    if (T.has('KeyE')) ED.foco[1] += v;
+    if (T.has('KeyQ')) ED.foco[1] -= v;
+    ED.foco[0] += mx * v;
+    ED.foco[2] += mz * v;
+  }
   const rc = edCamara();
   edCamaraLeer({ yaw: rc.yaw, pitch: rc.pitch, dist: rc.dist, target: [rc.tx, rc.ty, rc.tz], time: t });
   if (ED.sel && !ENTS.has(ED.sel)) edSeleccionar(null);
   if (!ED.arr && !ED.orb) ED.eje = edAsa(...ED.raton);
-  canvas.style.cursor = ED.arr || ED.orb ? 'grabbing' : ED.eje ? 'grab' : 'default';
+  canvas.style.cursor = ED.arr
+    ? ED.arr.modal
+      ? 'move'
+      : 'grabbing'
+    : ED.orb
+      ? 'grabbing'
+      : ED.eje
+        ? 'grab'
+        : 'default';
   edDibujarPiezas();
   return rc;
 }
 ED.teclas = new Set();
 
 /* ---------------- ratón y teclado (los del juego no hacen nada con el editor abierto) ---------------- */
+const ED_OP_ASA = { x: 'mover', y: 'mover', z: 'mover', c: 'mover', anillo: 'girar' };
 canvas.addEventListener('pointerdown', e => {
   if (!ED.on) return;
   ED.raton = [e.clientX, e.clientY];
+  // con G/R/S: clic izquierdo = vale, derecho = cancelar
+  if (ED.arr && ED.arr.modal) {
+    if (e.button === 0) edOpAcabar();
+    else edOpCancelar();
+    return;
+  }
   try {
     canvas.setPointerCapture(e.pointerId);
   } catch (err) {}
   if (e.button === 1 || (e.button === 2 && e.shiftKey)) ED.orb = { x: e.clientX, y: e.clientY, mover: true };
   else if (e.button === 2) ED.orb = { x: e.clientX, y: e.clientY, mover: false };
   else if (e.button === 0) {
-    const ray = edRayo(e.clientX, e.clientY);
-    if (!ray) return;
     const asa = edAsa(e.clientX, e.clientY);
-    if (asa && edArrastreEmpezar(asa, ray)) return;
-    const ent = edElegir(ray);
+    if (asa && edOpEmpezar(ED_OP_ASA[asa] || 'escalar', asa)) return;
+    const ray = edRayo(e.clientX, e.clientY),
+      ent = ray && edElegir(ray);
     edSeleccionar(ent ? ent.id : null);
   }
 });
@@ -542,14 +777,11 @@ canvas.addEventListener('pointermove', e => {
     }
     return;
   }
-  if (ED.arr) {
-    const ray = edRayo(e.clientX, e.clientY);
-    if (ray) edArrastreMover(ray, e.ctrlKey);
-  }
+  if (ED.arr) edOpMover(e.ctrlKey);
 });
 const edSoltar = () => {
   if (!ED.on) return;
-  if (ED.arr) edArrastreAcabar();
+  if (ED.arr && !ED.arr.modal) edOpAcabar();
   ED.orb = null;
 };
 canvas.addEventListener('pointerup', edSoltar);
@@ -563,6 +795,7 @@ canvas.addEventListener(
   },
   { passive: false }
 );
+const ED_TECLA_OP = { KeyG: 'mover', KeyR: 'girar', KeyS: 'escalar' };
 addEventListener('keydown', e => {
   if (e.code === 'F2') {
     e.preventDefault();
@@ -571,36 +804,62 @@ addEventListener('keydown', e => {
   }
   if (!ED.on || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   ED.teclas.add(e.code);
-  if (e.ctrlKey && e.code === 'KeyZ') {
+  const A = ED.arr;
+  if (e.ctrlKey || e.metaKey) {
+    if (e.code === 'KeyZ') edDeshacer(e.shiftKey);
+    else if (e.code === 'KeyC' && !A) edCopiar();
+    else if (e.code === 'KeyV' && !A) edPegar();
+    else return;
     e.preventDefault();
-    edDeshacer(e.shiftKey);
+    return;
+  }
+  if (e.code === 'Escape') {
+    if (A) edOpCancelar();
+    else if (ED.sel) edSeleccionar(null);
+    else edCerrar();
+    return;
+  }
+  if (ED.orb || e.repeat) return; // (con el clic derecho pulsado, WASD/QE mueven la cámara)
+  if (A) {
+    if (A.modal && /^Key[XYZ]$/.test(e.code)) edOpEje(e.code[3].toLowerCase());
+    else if (A.modal && (e.code === 'Enter' || e.code === 'NumpadEnter')) edOpAcabar();
+    return;
+  }
+  if (ED_TECLA_OP[e.code]) {
+    const op = ED_TECLA_OP[e.code];
+    if (!ENTS.get(ED.sel)?.mob) edHerramienta(op);
+    if (ED.sel && edOpEmpezar(op, null, true))
+      edAviso(
+        { mover: 'Mover', girar: 'Girar', escalar: 'Escalar' }[op] +
+          ': clic o Intro = vale · Esc = cancelar' +
+          (op === 'mover' ? ' · X/Y/Z = eje' : '')
+      );
   } else if (e.code === 'Delete' || e.code === 'Backspace') edBorrarSel();
   else if (e.code === 'KeyF') {
     const s = ENTS.get(ED.sel);
     if (s) ED.foco = edCentro(s);
-  } else if (e.code === 'Escape') {
-    if (ED.arr) {
-      // cancelar el arrastre: vuelve a donde estaba
-      entCambiar(ED.arr.id, { pos: ED.arr.pos0 });
-      ED.arr = null;
-    } else if (ED.sel) edSeleccionar(null);
-    else edCerrar();
-  }
+  } else if (e.code === 'KeyB') edBiblioteca();
 });
 addEventListener('keyup', e => ED.teclas.delete(e.code));
 addEventListener('blur', () => ED.teclas.clear());
+// cambiar de herramienta (barra de arriba o G/R/S)
+function edHerramienta(modo) {
+  ED.modo = modo;
+  edBarra();
+}
 
 /* ---------------- textos en pantalla ---------------- */
 const edHudEl = document.createElement('div');
 edHudEl.id = 'edHud';
 edHudEl.innerHTML =
   '<div class="ed-cab"><b>EDITOR</b> <span id="edInfo"></span></div>' +
-  '<div class="ed-ayuda">clic: elegir · arrastra un eje: mover (Ctrl: imán) · clic der.: orbitar · Shift+clic der.: desplazar · rueda: zoom · WASD/QE: cámara · F: centrar · Supr: borrar · Ctrl+Z / Ctrl+Shift+Z · Esc · F2: salir</div>' +
+  '<div class="ed-ayuda">clic: elegir · G/R/S: mover/girar/escalar (X/Y/Z: eje) · Ctrl: imán · clic der.: orbitar (+WASD/QE: volar) · Shift+clic der.: desplazar · rueda: zoom · F: centrar · Ctrl+C/V · Supr · Ctrl+Z / Ctrl+Shift+Z · B: biblioteca · F2: salir</div>' +
   '<div class="ed-aviso" id="edAviso"></div>';
 document.body.appendChild(edHudEl);
 function edHud(on) {
   edHudEl.style.display = on ? 'block' : 'none';
   document.body.classList.toggle('editando', on);
+  if (on) edPaneles();
   edHudInfo();
 }
 function edHudInfo() {
@@ -614,6 +873,7 @@ function edHudInfo() {
     : e
       ? `${e.id} · ${e.proto} · ${pos(e.pos)}`
       : 'nada seleccionado';
+  edProps();
 }
 let edAvisoT = 0;
 function edAviso(txt) {
@@ -621,7 +881,7 @@ function edAviso(txt) {
   el.textContent = txt;
   el.style.opacity = 1;
   clearTimeout(edAvisoT);
-  edAvisoT = setTimeout(() => (el.style.opacity = 0), 2200);
+  edAvisoT = setTimeout(() => (el.style.opacity = 0), 2600);
 }
 
 cmd(['editor', 'edit'], '/editor', 'abre o cierra el editor (también F2)', () => {
