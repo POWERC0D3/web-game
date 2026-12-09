@@ -215,6 +215,34 @@ const MP = {
     [34, 34]
   ]
 };
+// el tono de cada splat del suelo: el color del cuadro con manchas suaves y algo de grano, fijos al mundo. Sin ellos,
+// un cuadro entero de un solo tono cae entre dos colores de la paleta y el tramado de la imagen final (fijo a la
+// pantalla) se ve continuo y parece moverse con la cámara; con la textura se disimula, como en el suelo de las islas
+const sueloAzar = (x, z) => {
+  const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+function sueloMancha(x, z) {
+  // ruido de valor: el azar en una rejilla de 0,6 m, suavizado entre sus esquinas
+  const gx = x / 0.6,
+    gz = z / 0.6,
+    ix = Math.floor(gx),
+    iz = Math.floor(gz),
+    fx = gx - ix,
+    fz = gz - iz,
+    sx = fx * fx * (3 - 2 * fx),
+    sz = fz * fz * (3 - 2 * fz),
+    a = sueloAzar(ix, iz),
+    b = sueloAzar(ix + 1, iz),
+    c = sueloAzar(ix, iz + 1),
+    d = sueloAzar(ix + 1, iz + 1);
+  return (a + (b - a) * sx) * (1 - sz) + (c + (d - c) * sx) * sz;
+}
+function sueloTono(hex, x, z) {
+  const k = 1 + (sueloMancha(x, z) - 0.5) * 0.06 + (sueloAzar(x * 3.1, z * 2.7) - 0.5) * 0.05,
+    c = s => Math.min(255, Math.round(((hex >> s) & 255) * k));
+  return c(16) + c(8) * 256 + c(0) * 65536;
+}
 function generarPrueba() {
   const t0 = performance.now(),
     { x: X, z: Z, medio: M, y: Y } = PRUEBA;
@@ -233,7 +261,7 @@ function generarPrueba() {
           const u = tx + cx,
             v = tz + cz,
             claro = (u + v) & 1,
-            col = PACK[(claro ? MP.suelo : MP.sueloB)[0]],
+            base = PAL[(claro ? MP.suelo : MP.sueloB)[0]],
             y = Y - 0.012 + (claro ? 0 : 0.003);
           for (let j = 0; j < SUELO_N; j++)
             for (let i = 0; i < SUELO_N; i++)
@@ -244,7 +272,7 @@ function generarPrueba() {
                 i % (SUELO_N - 1) ? SUELO_R : SUELO_BORDE,
                 0.012,
                 j % (SUELO_N - 1) ? SUELO_R : SUELO_BORDE,
-                col
+                sueloTono(base, X + u + i / SUELO_N, Z + v + j / SUELO_N)
               );
         }
       PRUEBA.trozos.push({ tx, tz, i0: a, i1: MAPA_POOL.usados });
