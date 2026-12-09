@@ -8,10 +8,12 @@
 //@include mundo/mapas.js
 //@include mundo/prototipos.js
 //@include mundo/protos-prueba.js
+//@include mundo/catalogo-isla.js
 //@include visual/capas.js
 //@include mundo/entidades.js
 //@include mundo/mobs.js
 //@include mundo/mob-slime.js
+//@include mundo/mob-animal.js
 //@include mundo/pincel.js
 //@include mundo/vidriera.js
 //@include mundo/construir-mundo.js

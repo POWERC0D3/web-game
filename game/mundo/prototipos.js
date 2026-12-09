@@ -9,6 +9,8 @@
    crudo: true (opcional): hacer({ azar }) devuelve la lista de splats a mano, [x, y, z, sx, sy, sz, color, alfa, tipo]
    (color empaquetado, PACK[i]; alfa < 1 = semitransparente; tipo 32 = brilla), sin escultor ni luz: para lo que
    necesita transparencias o se deforma entero (los mobs).
+   copia: true (opcional): hacer() devuelve ya los splats hechos (16 floats cada uno, en su espacio), tal cual: para las
+   piezas copiadas de la isla (mundo/catalogo-isla.js).
    Los datos quedan sin movimiento propio (viento, mecerse): esos tipos dependen de dónde está cada splat. */
 const PROTOS = {};
 const PROTO_CATS = ['árbol', 'roca', 'mob', 'decoración'];
@@ -35,6 +37,7 @@ function protoAzar(nombre) {
 }
 function protoConstruir(p) {
   if (p.opc.crudo) return protoCrudo(p);
+  if (p.opc.copia) return protoCopia(p);
   const t0 = performance.now(),
     B = makeBuilder(17, PAL),
     S = K.sculpt(makeSculpt(B)),
@@ -87,6 +90,24 @@ function protoCrudo(p) {
       max[k] = Math.max(max[k], v[k]);
     }
   });
+  Object.assign(p, { datos: D, n, caja: { min, max }, ms: performance.now() - t0 });
+  p.choque = protoChoque(p);
+}
+function protoCopia(p) {
+  const t0 = performance.now(),
+    D = p.hacer(),
+    n = D.length / 16,
+    min = [Infinity, Infinity, Infinity],
+    max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++)
+    for (let a = 0; a < 3; a++) {
+      min[a] = Math.min(min[a], D[i * 16 + a]);
+      max[a] = Math.max(max[a], D[i * 16 + a]);
+    }
+  if (!n) {
+    min.fill(0);
+    max.fill(0);
+  }
   Object.assign(p, { datos: D, n, caja: { min, max }, ms: performance.now() - t0 });
   p.choque = protoChoque(p);
 }

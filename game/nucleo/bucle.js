@@ -443,6 +443,7 @@ globalThis.__game = {
   GFX,
   ADM,
   G: () => G,
+  mirar: s => eval(s), -- (depuración: leer cualquier cosa del juego desde la consola)
   WX,
   HOL,
   techKey,
