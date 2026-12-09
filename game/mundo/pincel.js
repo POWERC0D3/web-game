@@ -58,7 +58,7 @@ for (let v = 1; v <= PINCEL_MAT.agua.variantes; v++)
         for (let x = -0.42; x <= 0.42; x += 0.045) {
           const jx = x + (azar() - 0.5) * 0.01,
             jz = z + (azar() - 0.5) * 0.01;
-          if (Math.hypot(jx, jz) <= 0.42) L.push([jx, 0.042, jz, 0.05, 0.006, 0.05, PACK[WATER[2]], 2.8, 0]);
+          if (Math.hypot(jx, jz) <= 0.42) L.push([jx, 0.11, jz, 0.05, 0.006, 0.05, PACK[WATER[2]], 2.8, 0]);
         }
       return L;
     },

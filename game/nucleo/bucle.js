@@ -125,6 +125,7 @@ function frame(now) {
     RC.tz += (Math.random() - 0.5) * a;
   }
   mapEl.style.opacity = MAP.e > 0.6 ? 1 : 0;
+  document.body.classList.toggle('enmapa', MAP.e > 0.3); // en el mapa, sin interfaz (ver base.css)
   mapHover();
   {
     const show =

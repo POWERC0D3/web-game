@@ -127,6 +127,10 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 body.sinhud :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl, #perfPanel) {
   display: none !important;
 }
+/* en el mapa (zoom lejano) tampoco: solo el mapa y sus etiquetas */
+body.enmapa :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast) {
+  display: none !important;
+}
 /* panel de rendimiento (game/ui/panel-rendimiento.js) */
 #perfPanel{display:none;position:fixed;left:10px;top:8px;z-index:7;width:360px;max-width:calc(100vw - 20px);padding:8px 10px;background:rgba(8,6,18,.86);border:1px solid rgba(170,150,255,.25);border-radius:7px;color:#e6e0ff;font:11.5px/1.45 system-ui,sans-serif;pointer-events:none}
 #perfPanel>div{padding:4px 0;border-bottom:1px solid rgba(170,150,255,.12)}
