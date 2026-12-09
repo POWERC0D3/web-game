@@ -150,7 +150,7 @@ function frame(now) {
   G.stage.update(dt, t);
   perfMark('escena');
   {
-    const R = radioCarga() >= 99 || MAP.e > 0.02 ? 0 : radioCarga() + 0.4,
+    const R = ED.on || radioCarga() >= 99 || MAP.e > 0.02 ? 0 : radioCarga() + 0.4, // (en el editor, sin radio: se ve todo)
       ty = 0.37;
     G.world.cull = {
       tx: (ty * AW) / AH,
@@ -231,7 +231,7 @@ function frame(now) {
     isle: [
       ED.on ? ED.foco[0] : hero.x,
       ED.on ? ED.foco[2] : hero.z,
-      radioCarga() >= 99 ? 999 : lerp(radioCarga(), 40, MAP.e),
+      ED.on || radioCarga() >= 99 ? 999 : lerp(radioCarga(), 40, MAP.e),
       G.staticEnd
     ],
     f3: HOL.f3,
