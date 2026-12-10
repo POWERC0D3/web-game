@@ -11,12 +11,12 @@ const ATK = {
 };
 function moveKey() {
   const m = EQUIP.Shift;
-  if (!m) return;
+  if (!m || planeoForzado()) return;
   if (ABIL[m]?.kind === 'Esquive') rollQ = true;
   else dashQ = true;
 }
 function attackDown(btn) {
-  if (menuOpen) return;
+  if (menuOpen || planeoForzado()) return; // (con el planeador abierto a la fuerza, solo moverse: mundo/bajada.js)
   if (btn === 0 && EQUIP.LMB) {
     if (EQUIP.LMB === 'slash') {
       ATK.lDown = true;

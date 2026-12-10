@@ -339,11 +339,12 @@ function stepHero(dt, t) {
       hero.gliding = true;
       Snd.glide();
     }
-    if (hero.gliding && !hero.inGeyserNow) {
+    // (planeoAuto: abierto a la fuerza en las nubes y en las corrientes, sin gastar aguante: mundo/bajada.js)
+    if (hero.gliding && !hero.inGeyserNow && !hero.planeoAuto) {
       ST.v -= ST.glide * dt;
       ST.wait = 0.35;
     }
-    if (hero.gliding && (!jumpHeld || below < 0.2 || ST.v <= 0)) hero.gliding = false;
+    if (hero.gliding && (below < 0.2 || (!hero.planeoAuto && (!jumpHeld || ST.v <= 0)))) hero.gliding = false;
     // hoguera: el aire caliente solo te sube si llevas el planeador abierto encima
     hero.inGeyserNow = overFire && hero.gliding;
     for (const [k, [gx, gz, gy]] of GEYSERS.entries()) {
@@ -369,7 +370,16 @@ function stepHero(dt, t) {
         // atrás (S) no da la vuelta: levanta el morro como un ala delta, cambia velocidad por algo de altura y frena;
         // ya lento, cae despacio (casi en pérdida)
         flare = Math.max(0, -pin),
-        tvy = pin > 0 ? -0.7 - 2.6 * pin : flare > 0 ? (gs0 > 1.3 ? Math.min(2.4, 0.62 * gs0) * flare : -0.5) : -0.7,
+        tvy =
+          hero.planeoAuto && hero.planeoVy != null
+            ? hero.planeoVy // (lo que marca la bajada o la corriente)
+            : pin > 0
+              ? -0.7 - 2.6 * pin
+              : flare > 0
+                ? gs0 > 1.3
+                  ? Math.min(2.4, 0.62 * gs0) * flare
+                  : -0.5
+                : -0.7,
         maxG = 3.6 + 2.4 * Math.max(0, pin);
       hero.flare = lerp(hero.flare || 0, flare > 0 && gs0 > 1.3 ? flare : 0, 1 - Math.exp(-6 * dt));
       hero.vy += (tvy - hero.vy) * (1 - Math.exp(-(flare > 0 ? 5 : 3.5) * dt));
@@ -425,13 +435,15 @@ function stepHero(dt, t) {
       hero.y = f2;
       hero.ground = true;
       hero.gliding = false;
+      hero.planeoAuto = false;
+      hero.planeoVy = null;
       hero.airDashed = false;
       hero.wallJumped = false;
       hero.land = Math.min(1, -hero.vy / 5);
       hero.vy = 0;
       if (!jumpHeld) Snd.land();
     }
-    if (hero.y < -14) respawn();
+    if (hero.y < -14 && !bajadaActiva()) respawn();
   } else hero.y = lerp(hero.y, fy, 1 - Math.exp(-20 * dt));
   const sp = Math.hypot(hero.vx, hero.vz);
   if (sp > 0.25) {

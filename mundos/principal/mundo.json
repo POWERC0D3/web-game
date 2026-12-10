@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "nombre": "principal",
+ "titulo": "Las tierras de abajo",
+ "x": 4000,
+ "z": 0,
+ "y": 0.15,
+ "lado": 1280,
+ "gen": {
+  "semilla": 0,
+  "alto": 1,
+  "escala": 1,
+  "valle": 1,
+  "charcas": 0.55,
+  "pinos": 0.9,
+  "rocas": 0.8,
+  "cosas": 1
+ },
+ "regiones": [],
+ "aterrizaje": { "x": 4000, "z": 0, "r": 60 },
+ "corrientes": [[0, -95], [95, 0], [0, 95], [-95, 0]]
+}

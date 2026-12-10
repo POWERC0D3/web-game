@@ -280,3 +280,24 @@ Lo que sale de aquí:
    memoria de JavaScript sube y baja con la recolección (690–880 MB) sin crecer de una vuelta a otra.
 2. **Lo que tarda el viaje es la animación**: cargar lo de alrededor cuesta ~0,2 s; el resto es la entrada (bajar del
    cielo y abrirse el radio), que se puede acortar si se hace pesada.
+
+### Bajada por las nubes
+
+Al mundo principal (1280 m, receta banco) se baja tirándose de la isla; para eso el espacio de los anillos de terreno
+se reserva siempre al arrancar (antes, solo al abrir un mundo por primera vez, recargando el juego). Medido en la isla,
+parado, dos veces con y sin la reserva:
+
+| | Sin reserva | Con reserva |
+|---|---|---|
+| Splats en el búfer | 1,01 M | 2,09 M |
+| Arranque (hasta construida / hasta jugar) | 17,4 / 19,3 s | 18,3 / 20,4 s |
+| Memoria de JavaScript | ~460–495 MB | ~700 MB |
+| Ordenar (mediana, en otros núcleos) | ~15,5 ms | ~20,6 ms |
+| Entre las nubes, bajando (lo de abajo listo) | — | 1,2 s (el mínimo) |
+| Subida por una corriente hasta posarte en la isla | — | ~10 s |
+
+Lo que sale de aquí:
+1. **La carga se esconde entera en las nubes**: lo de abajo está listo antes del mínimo de 1,2 s; no se ve ningún
+   hueco al abrirse.
+2. **La reserva fija se paga siempre**: ~1 s más de arranque, ~220 MB más de memoria y ~5 ms más por orden. Si pesa,
+   se puede pedir el espacio al entrar en las nubes (el búfer crecería ahí, donde no se ve nada).

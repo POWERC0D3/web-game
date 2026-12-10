@@ -3,32 +3,24 @@
    que se guarda por regiones de MUNDO_REGION × MUNDO_REGION celdas (128 m). En la carpeta del proyecto:
      mundos/indice.json                 ["nombre", …]: los mundos que hay
      mundos/<nombre>/mundo.json         { version, nombre, x, z (el centro), y, lado (m), gen (parámetros del
-                                          generador), regiones (las que tienen archivo: "rx,rz") }
+                                          generador), regiones (las que tienen archivo: "rx,rz"); y si se
+                                          quiere: titulo (el nombre que se ve), aterrizaje { x, z, r } (donde se
+                                          cae al bajar de la isla) y corrientes [[dx, dz], …] (las de subida,
+                                          respecto al centro): ver mundo/bajada.js }
      mundos/<nombre>/r<rx>_<rz>.icr     'ICR1', cuántas (uint32) y cada celda editada: largo (uint32) + celda ICE2
                                           (ver celdaABinario en mundo/terreno.js)
    Al jugar, una celda sale de su región si está editada y si no del generador; las regiones se leen al acercarse
    (T.listo: mientras tanto el personaje espera sin caerse). Guardar (mundoGuardar) escribe las regiones cambiadas con
    el servidor de desarrollo (npm run serve: scripts/servir.mjs) o, si no está, en una carpeta que se elige (Chrome).
-   Cada mundo es un mapa más (MAPAS[nombre]: /tp mapa <nombre>). El espacio para sus celdas se reserva al construir
-   (como el del banco: TER_RESERVA), así que la primera vez el juego se recarga solo y te lleva al mundo. */
+   Cada mundo es un mapa más (MAPAS[nombre]: /tp mapa <nombre>). El espacio para sus celdas se reserva siempre al
+   construir (TER_RESERVA). Al mundo «principal» se baja tirándose de la isla (mundo/bajada.js). */
 const MUNDO_VERSION = 1,
   MUNDO_REGION = 8,
   MUNDO_RUTA = 'mundos/',
   MUNDO_LADOS = [160, 320, 640, 1280, 2000];
 const MUNDOS = {};
-// el espacio de los anillos de terreno: el del banco, o el de un mundo si se ha pedido alguna vez (isla-terreno)
-const TER_RESERVA = (() => {
-  let mundos = false;
-  try {
-    mundos = localStorage.getItem('isla-terreno') === '1';
-  } catch (e) {}
-  return { n: Math.max(BANCO.n, mundos ? TER_ANILLO.celdas * BANCO_POR_CELDA : 0) };
-})();
-function terReservar() {
-  try {
-    localStorage.setItem('isla-terreno', '1');
-  } catch (e) {}
-}
+// el espacio de los anillos de terreno: siempre (al mundo principal se baja tirándose de la isla: mundo/bajada.js)
+const TER_RESERVA = { n: Math.max(BANCO.n, TER_ANILLO.celdas * BANCO_POR_CELDA) };
 const mundoRegion = (cx, cz) => [Math.floor(cx / MUNDO_REGION), Math.floor(cz / MUNDO_REGION)];
 const mundoNombreValido = n => /^[a-z0-9][a-z0-9_-]{0,31}$/.test(n) && !['isla', 'prueba', 'banco'].includes(n);
 
@@ -49,7 +41,7 @@ function mundoRegistrar(meta) {
   const L = meta.lado / 2,
     alt = (x, z) => (W.T && terrenoAltura(W.T, x, z)) ?? genAltura(W.gen, x, z);
   MAPAS[meta.nombre] = {
-    nombre: `Mundo «${meta.nombre}»`,
+    nombre: meta.titulo || `Mundo «${meta.nombre}»`,
     mundo: W,
     dentro: (x, z) => Math.abs(x - meta.x) < L + 40 && Math.abs(z - meta.z) < L + 40,
     aparicion: () => [meta.x, alt(meta.x, meta.z + 1), meta.z + 1],
@@ -70,7 +62,8 @@ function mundoRegistrar(meta) {
         [0, 0]
       ].map(([dx, dz]) => [meta.x + dx, meta.z + dz]);
     },
-    // un portal junto a la aparición, mirando hacia ella (para volver a tu isla o ir a otro continente: mundo/zonas.js)
+    // un portal junto a la aparición, mirando hacia ella (para volver a tu isla o ir a otro continente: mundo/zonas.js),
+    // y las corrientes de subida que tenga (mundo/bajada.js)
     entidades: () => [
       {
         id: `${meta.nombre}-portal`,
@@ -78,7 +71,14 @@ function mundoRegistrar(meta) {
         pos: [meta.x, alt(meta.x, meta.z - 3), meta.z - 3],
         giro: 0,
         escala: 1.2
-      }
+      },
+      ...(meta.corrientes || []).map(([dx, dz], k) => ({
+        id: `${meta.nombre}-corriente-${k + 1}`,
+        proto: 'corriente',
+        pos: [meta.x + dx, alt(meta.x + dx, meta.z + dz), meta.z + dz],
+        giro: 0,
+        escala: 1
+      }))
     ],
     generar: () => mundoAbrir(W),
     quitar: () => mundoCerrar(W),
@@ -124,15 +124,6 @@ function mundoGenerador(W, params) {
 
 /* ---------------- abrir: el terreno y sus regiones ---------------- */
 function mundoAbrir(W) {
-  if (TER_RESERVA.n < TER_ANILLO.celdas * BANCO_POR_CELDA) {
-    // (sin espacio: se pide para la próxima vez y se recarga; al volver, se va al mundo: ver mundosLeer)
-    terReservar();
-    try {
-      globalThis.sessionStorage.setItem('isla-mundo-ir', W.meta.nombre);
-    } catch (e) {}
-    setTimeout(() => location.reload(), 800);
-    throw new Error('Reservando espacio para los mundos: el juego se recarga y te lleva allí.');
-  }
   const { meta } = W,
     n = meta.lado / TER_CELDA;
   W.T = terrenoNuevo(meta.nombre, meta.x - meta.lado / 2, meta.z - meta.lado / 2, {
@@ -301,20 +292,6 @@ async function mundosLeer() {
       const meta = await r.json();
       if (meta.version === MUNDO_VERSION && !MUNDOS[nombre]) mundoRegistrar(meta);
     } catch (e) {}
-  // tras recargar para reservar espacio: al acabar la entrada, al mundo que se pidió
-  let ir = null;
-  try {
-    ir = globalThis.sessionStorage.getItem('isla-mundo-ir');
-    globalThis.sessionStorage.removeItem('isla-mundo-ir');
-  } catch (e) {}
-  if (!ir || !MUNDOS[ir]) return;
-  const t = setInterval(() => {
-    if (!G || ENTRADA.fase !== '') return;
-    clearInterval(t);
-    try {
-      zonaIr(ir);
-    } catch (e) {}
-  }, 300);
 }
 mundosLeer();
 // el mundo en el que está un punto (o null)

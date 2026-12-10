@@ -23,10 +23,15 @@ function brumaFrame(t) {
   BRUMA.t = t;
   const q = brumaQuiere();
   BRUMA.k = q > BRUMA.k ? Math.min(q, BRUMA.k + dt / 0.6) : Math.max(q, BRUMA.k - dt / 0.6);
-  if (BRUMA.k < 0.005) return null;
+  // (entre las nubes de la bajada se cierra hasta casi tocarte: mundo/bajada.js)
+  const nb = bajadaBruma();
+  if (BRUMA.k < 0.005 && !nb) return null;
   const E = ESTILO.bruma,
-    R = lerp(radioCarga(), 40, MAP.e);
-  return [smooth01(BRUMA.k), hero.x, hero.z, R * E.desde, R * Math.max(E.hasta, E.desde + 0.02)];
+    R = Math.min(lerp(radioCarga(), 40, MAP.e), 200),
+    d0 = R * E.desde,
+    d1 = R * Math.max(E.hasta, E.desde + 0.02);
+  if (nb) return [Math.max(smooth01(BRUMA.k), nb[0]), hero.x, hero.z, lerp(d0, nb[1], nb[0]), lerp(d1, nb[2], nb[0])];
+  return [smooth01(BRUMA.k), hero.x, hero.z, d0, d1];
 }
 function brumaMenu() {
   const el = document.getElementById('estilo');

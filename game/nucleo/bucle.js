@@ -73,6 +73,7 @@ function frame(now) {
   if (esc > 0) {
     vbPaso(dt);
     entradaPaso(dt);
+    bajadaPaso(dt); // (entre tu isla y el mundo principal, por las nubes: mundo/bajada.js)
     persPaso(dt, sp);
     rinconPaso(t, dt);
   }

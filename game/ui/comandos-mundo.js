@@ -50,20 +50,6 @@ cmd(
       const lado = +otros.find(x => /^\d+$/.test(x)) || 320,
         receta = otros.find(x => GEN_RECETAS[sinTilde(x)]) || 'colinas';
       const W = mundoNuevo(sinTilde(nombre), { lado, receta: sinTilde(receta), ...params });
-      if (TER_RESERVA.n < TER_ANILLO.celdas * BANCO_POR_CELDA) {
-        // (hay que recargar para reservar su espacio: antes se guarda, para que siga ahí)
-        mundoGuardar(W).then(
-          () => {
-            try {
-              irAMapa(W.meta.nombre);
-            } catch (err) {
-              chatLinea(err.message, 'sis');
-            }
-          },
-          err => chatLinea(err.message, 'error')
-        );
-        return `Mundo «${W.meta.nombre}» creado (${W.meta.lado} m, ${receta}). Se guarda y el juego se recarga para reservar su espacio.`;
-      }
       zonaIr(W.meta.nombre);
       return `Mundo «${W.meta.nombre}» creado (${W.meta.lado} m, ${receta}) y abierto. Se guarda con /mundo guardar (o con «guardar mundo» en el editor, T).`;
     }

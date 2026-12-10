@@ -273,6 +273,46 @@ proto(
     luz: { y: 0.8, r: 3.4, color: [0.45, 0.7, 1], k: 1.3, parpadeo: 0.08 }
   }
 );
+// corriente de subida: un corro de piedras planas alrededor de una boca de luz, con el viento subiendo en espiral.
+// Metido dentro, el planeador se abre solo y te sube hasta las nubes y de vuelta a tu isla (mundo/bajada.js). No choca
+proto(
+  'corriente',
+  'decoración',
+  ({ S, B, P, azar }) => {
+    const piedra = { r: [3, 4, 5, 6, 7] },
+      LUZ = [39, 57, 34, 25];
+    // las losas del corro
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * TAU + azar() * 0.2,
+        r = 1.2 + azar() * 0.08;
+      S.box([Math.cos(a) * r, 0.05, Math.sin(a) * r], [0.2, 0.06 + azar() * 0.04, 0.13], piedra, {
+        res: 0.03,
+        bump: [0.01, 6]
+      });
+    }
+    // la boca: un remolino de luz en el suelo, más blanco en el centro
+    for (let k = 0; k < 140; k++) {
+      const t = k / 140,
+        a = t * 6 * Math.PI + azar() * 0.4,
+        r = 0.95 * Math.sqrt(t);
+      B.iso(Math.cos(a) * r, 0.03, Math.sin(a) * r, 0.03, P(LUZ[Math.min(3, Math.floor(t * 4))]), 2.2, { em: true });
+    }
+    // el viento: tres hebras que suben en espiral y se abren, cada vez más sueltas
+    for (let h = 0; h < 3; h++)
+      for (let k = 0; k < 90; k++) {
+        const t = k / 90,
+          y = 0.15 + t * 6,
+          a = (h / 3) * TAU + t * 9 * Math.PI,
+          r = 0.55 + t * 0.5 + (azar() - 0.5) * 0.08;
+        if (azar() < t * 0.6) continue;
+        B.iso(Math.cos(a) * r, y, Math.sin(a) * r, 0.026 - t * 0.01, P(LUZ[(k + h) % 3]), 1.4, { em: true });
+      }
+  },
+  {
+    choque: false,
+    luz: { y: 0.6, r: 4, color: [0.6, 0.85, 1], k: 1.1, parpadeo: 0.12 }
+  }
+);
 // hoguera: un corro de piedras, leña cruzada y la llama (splats que brillan). Da luz que tiembla y chisporrotea
 proto(
   'hoguera',

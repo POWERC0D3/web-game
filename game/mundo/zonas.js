@@ -99,7 +99,7 @@ function zonaViajePaso(dt) {
     try {
       if (m.generar && !m.cargado()) m.generar();
     } catch (e) {
-      // (un mundo sin espacio reservado recarga el juego y te lleva allí: ver mundoAbrir)
+      // (si no se puede abrir, se avisa en la pantalla de carga)
       viajeDibujar(1, 0, e.message || String(e));
       ZONA.viaje = null;
       return;

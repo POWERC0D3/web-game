@@ -15,7 +15,7 @@ const VB = { on: false, t: 0, aire: false, y0: 0, spin: 0, nota: 0, chispa: 0, g
   VB_POS = 'isla-pos';
 
 function vbTecla() {
-  if (VB.fase) return; // ya de viaje: no hay vuelta atrás
+  if (VB.fase || planeoForzado()) return; // ya de viaje: no hay vuelta atrás (ni en las nubes ni en una corriente)
   if (VB.on) vbCancelar();
   else vbEmpezar();
 }

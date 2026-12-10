@@ -16,6 +16,7 @@
 //@include mundo/mundos.js
 //@include mundo/zonas.js
 //@include mundo/isla-propia.js
+//@include mundo/bajada.js
 //@include mundo/prototipos.js
 //@include mundo/protos-prueba.js
 //@include mundo/catalogo-isla.js
