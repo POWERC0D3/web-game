@@ -20,31 +20,51 @@ function mpProto(nombre, cat, hacer, opc = {}) {
 }
 const PRUEBA_LUZ = [59, 31, 60, 49];
 // la farola del centro y el farol pequeño de la zona de objetos: un poste de madera con una bola que brilla
-mpProto('farola', 'decoración', () => {
-  mpCaja(-0.08, 0.08, 0, 1.1, -0.08, 0.08, MP.madera, { paso: 0.08 });
-  mpEsfera(0, 1.22, 0, 0.1, PRUEBA_LUZ, { em: true, paso: 0.04 });
-});
-mpProto('farol', 'decoración', () => {
-  mpCaja(-0.05, 0.05, 0, 0.9, -0.05, 0.05, MP.madera, { paso: 0.06 });
-  mpEsfera(0, 0.98, 0, 0.08, PRUEBA_LUZ, { em: true, paso: 0.03 });
-});
+// (dan luz de verdad: ver opc.luz en mundo/prototipos.js)
+const LUZ_CALIDA = [1, 0.78, 0.5];
+mpProto(
+  'farola',
+  'decoración',
+  () => {
+    mpCaja(-0.08, 0.08, 0, 1.1, -0.08, 0.08, MP.madera, { paso: 0.08 });
+    mpEsfera(0, 1.22, 0, 0.1, PRUEBA_LUZ, { em: true, paso: 0.04 });
+  },
+  { luz: { y: 1.22, r: 3, color: LUZ_CALIDA, k: 1.3, haz: true } }
+);
+mpProto(
+  'farol',
+  'decoración',
+  () => {
+    mpCaja(-0.05, 0.05, 0, 0.9, -0.05, 0.05, MP.madera, { paso: 0.06 });
+    mpEsfera(0, 0.98, 0, 0.08, PRUEBA_LUZ, { em: true, paso: 0.03 });
+  },
+  { luz: { y: 0.98, r: 2.4, color: LUZ_CALIDA, k: 1.1, haz: true } }
+);
 // bombillas de color sobre un palo de piedra
-for (const [n, r] of [
-  ['roja', [26, 27, 30]],
-  ['verde', [11, 13, 33]],
-  ['azul', [42, 56, 34]]
+for (const [n, r, color] of [
+  ['roja', [26, 27, 30], [1, 0.35, 0.3]],
+  ['verde', [11, 13, 33], [0.45, 1, 0.5]],
+  ['azul', [42, 56, 34], [0.4, 0.62, 1]]
 ])
-  mpProto(`bombilla_${n}`, 'decoración', () => {
-    mpCaja(-0.05, 0.05, 0, 0.6, -0.05, 0.05, MP.piedra, { paso: 0.06 });
-    mpEsfera(0, 0.72, 0, 0.12, r, { em: true, paso: 0.04 });
-  });
+  mpProto(
+    `bombilla_${n}`,
+    'decoración',
+    () => {
+      mpCaja(-0.05, 0.05, 0, 0.6, -0.05, 0.05, MP.piedra, { paso: 0.06 });
+      mpEsfera(0, 0.72, 0, 0.12, r, { em: true, paso: 0.04 });
+    },
+    { luz: { y: 0.72, r: 2, color, k: 1.2 } }
+  );
 // esferas de 0,4 de radio de tres materiales (piedra, azul y una que brilla)
 for (const [n, r, em] of [
   ['piedra', MP.piedra, false],
   ['azul', [3, 56, 57, 39], false],
   ['luz', PRUEBA_LUZ, true]
 ])
-  mpProto(`esfera_${n}`, 'forma', () => mpEsfera(0, 0.4, 0, 0.4, r, { em }), { choque: { r: 0.4 } });
+  mpProto(`esfera_${n}`, 'forma', () => mpEsfera(0, 0.4, 0, 0.4, r, { em }), {
+    choque: { r: 0.4 },
+    ...(em ? { luz: { y: 0.4, r: 2.4, color: LUZ_CALIDA, k: 1 } } : {})
+  });
 // cubos de referencia de 0,25, 0,5, 1 y 2
 for (const [n, s, r] of [
   ['025', 0.25, [31, 32]],

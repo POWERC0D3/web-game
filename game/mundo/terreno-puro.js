@@ -10,8 +10,11 @@
      índice, no por posición: cada punto es siempre el mismo, lo genere la celda que lo genere);
    - hierba: separación de las matas; hx0, hz0: su primer índice;
    - mats: los materiales (TER_MATS), pal: color empaquetado de cada índice de la paleta, sol: dirección del sol;
-   - piezas: [{ d: datos del prototipo (16 por splat), n, A: matriz 3×3, pos }].
-   Devuelve { datos: Float32Array (16 por splat, como G.D), n, suelo, hierba, piezas }. */
+   - piezas: [{ d: datos del prototipo (16 por splat), n, A: matriz 3×3, pos }];
+   - agua: la altura del agua en los (N+1)² puntos (NaN donde no hay) o null; aguaCol: los 7 tonos del agua (de hondo
+     a espuma, empaquetados).
+   Devuelve { datos: Float32Array (16 por splat, como G.D), n, suelo, agua, hierba, piezas }: los splats van en ese
+   orden (primero los suelo del suelo, luego agua…). */
 
 // azar fijo de tres enteros, en [0, 1)
 function tpAzar(i, j, k) {
@@ -84,7 +87,7 @@ function splatsCopiar(S, n, D, q0, A, pos, vis, capa) {
 function tpMaximo(e) {
   const k = Math.round((e.N * e.paso) / e.lat),
     h = Math.round((e.N * e.paso) / e.hierba);
-  let n = k * k + h * h * 4;
+  let n = k * k * (e.agua ? 2 : 1) + h * h * 4;
   for (const p of e.piezas) n += p.n;
   return n;
 }
@@ -132,8 +135,29 @@ function tpCelda(e) {
     return mats[mat[Math.min(N + 2, Math.max(-2, a)) + 2 + (Math.min(N + 2, Math.max(-2, b)) + 2) * M]] || mats[0];
   };
   const luz = (nx, ny, nz) => Math.max(0, nx * sol[0] + ny * sol[1] + nz * sol[2]);
+  // la altura del agua en (u, v): bilineal entre las esquinas de su cuadro que tienen agua (NaN si ninguna)
+  const AG = e.agua,
+    P = N + 1,
+    aguaEn = (u, v) => {
+      if (!AG) return NaN;
+      const iu = Math.min(N - 1, Math.max(0, Math.floor(u))),
+        iv = Math.min(N - 1, Math.max(0, Math.floor(v))),
+        fu = Math.min(1, Math.max(0, u - iu)),
+        fv = Math.min(1, Math.max(0, v - iv)),
+        k = iu + iv * P,
+        a = [AG[k], AG[k + 1], AG[k + P], AG[k + P + 1]],
+        w = [(1 - fu) * (1 - fv), fu * (1 - fv), (1 - fu) * fv, fu * fv];
+      let s = 0,
+        sw = 0;
+      for (let q = 0; q < 4; q++)
+        if (a[q] === a[q]) {
+          s += a[q] * w[q];
+          sw += w[q];
+        }
+      return sw > 1e-6 ? s / sw : NaN;
+    };
   let n = 0;
-  const splat = (x, y, z, xx, xy, xz, yy, yz, zz, color, alfa, w14) => {
+  const splat = (x, y, z, xx, xy, xz, yy, yz, zz, color, alfa, w14, w15) => {
     const o = n++ * 16;
     D[o] = x;
     D[o + 1] = y;
@@ -150,7 +174,7 @@ function tpCelda(e) {
     D[o + 12] = -71; // fondo (ver visual/estilo.js)
     D[o + 13] = 0;
     D[o + 14] = w14;
-    D[o + 15] = 0;
+    D[o + 15] = w15 || 0;
   };
 
   /* suelo: un disco por punto de la rejilla (lat), un poco fuera de sitio. Tumbado según la normal y estirado cuesta
@@ -215,8 +239,32 @@ function tpCelda(e) {
     }
   const suelo = n;
 
+  /* agua: discos planos en la superficie, en la misma rejilla que el suelo, donde el agua queda por encima de él. Con
+     la marca -72 (reflejos y cáusticas, como el río) y, en el campo 15, su tono de partida según lo hondo (0 hondo, 2
+     orilla): el juego lo anima cada fotograma cerca del personaje (terAguaPaso) */
+  if (AG)
+    for (let j = 0; j < K; j++)
+      for (let i = 0; i < K; i++) {
+        const gi = e.ix0 + i,
+          gj = e.iz0 + j,
+          x = x0 + (i + 0.5 + (tpAzar(gi, gj, 51) - 0.5) * 0.4) * lat,
+          z = z0 + (j + 0.5 + (tpAzar(gi, gj, 52) - 0.5) * 0.4) * lat,
+          u = (x - x0) / paso,
+          v = (z - z0) / paso,
+          L = aguaEn(u, v);
+        if (!(L === L)) continue;
+        const d = L - sitio(u, v)[0];
+        if (d < 0.005) continue;
+        const lv = d > 0.22 ? 0 : d > 0.09 ? 1 : 2,
+          ra = lat * 0.6;
+        splat(x, L, z, ra * ra, 0, 0, 0.006 * 0.006, 0, ra * ra, e.aguaCol[lv], 2.8, 0, lv);
+        D[(n - 1) * 16 + 12] = -72;
+      }
+  const agua = n - suelo;
+
   /* hierba: una mata por casilla de la rejilla de hierba (si el material la tiene), de 3 o 4 splats en columna que
-     se aclaran hacia arriba; alguna con flor. En el campo 14, cuánto la mueve el viento (f², como la de la isla) */
+     se aclaran hacia arriba; alguna con flor. En el campo 14, cuánto la mueve el viento (f², como la de la isla); en el
+     15, la altura de su pie menos 0,15 (el shader solo la aparta si el personaje no va por encima) */
   const KH = Math.round(lado / e.hierba);
   for (let j = 0; j < KH; j++)
     for (let i = 0; i < KH; i++) {
@@ -229,6 +277,7 @@ function tpCelda(e) {
         m = materialEn(u, v, gi, gj);
       if (!m.hierba) continue;
       const [h, , ny] = sitio(u, v);
+      if (aguaEn(u, v) > h - 0.02) continue; // (no bajo el agua)
       if (tpAzar(gi, gj, 23) > m.hierba * Math.min(1, Math.max(0, (ny - 0.6) * 4))) continue;
       const a = tpAzar(gi, gj, 24),
         alto = (m.alto || 1) * (0.1 + a * 0.2 + (tpAzar(gi, gj, 25) < 0.08 ? 0.12 : 0)),
@@ -254,16 +303,17 @@ function tpCelda(e) {
           rr,
           color,
           2.6,
-          f * f
+          f * f,
+          h - 0.15
         );
       }
     }
-  const hierba = n - suelo;
+  const hierba = n - suelo - agua;
 
   // piezas: copias de prototipos (pinos, rocas…), tal cual las entidades
   for (const p of e.piezas) {
     splatsCopiar(p.d, p.n, D, n, p.A, p.pos, 1, 0);
     n += p.n;
   }
-  return { datos: D.slice(0, n * 16), n, suelo, hierba, piezas: n - suelo - hierba };
+  return { datos: D.slice(0, n * 16), n, suelo, agua, hierba, piezas: n - suelo - agua - hierba };
 }

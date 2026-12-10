@@ -94,8 +94,8 @@ function estiloTramosHeroe() {
     estiloHero[k * 2 + 1] = b + 1;
   });
 }
-// luces de verdad para la iluminación nueva: farolillos, hogueras, velas del altar y la luz del personaje (hasta 12, las más
-// cercanas a la cámara), y los haces bajo los farolillos (hasta 8, en píxeles de la imagen)
+// luces de verdad para la iluminación nueva: farolillos, hogueras, velas del altar, la luz del personaje y las del mundo
+// (celdas y entidades: VIVOS.luces) (hasta 12, las más cercanas a la cámara), y los haces bajo los farolillos (hasta 8, en píxeles de la imagen)
 let estiloFuentes = [];
 const estiloL = new Float32Array(48),
   estiloLc = new Float32Array(48),
@@ -118,6 +118,8 @@ function estiloLuces(t, nw) {
   const hp = calmaLuzHeroe(handPos(0.34)),
     hc = (CH.glow || [255, 190, 140]).map(v => v / 255);
   src.push([hp[0], hp[1], hp[2], 2.2, hc, L.personaje, false]);
+  // las de las celdas del terreno y las entidades que dan luz (mundo/vivos.js), las que estén cerca
+  if (VIVOS.luces.size) src.push(...vivosLuces(RC.tx, RC.tz, t));
   src.sort((a, b) => Math.hypot(a[0] - RC.tx, a[2] - RC.tz) - Math.hypot(b[0] - RC.tx, b[2] - RC.tz));
   estiloFuentes = src;
   estiloL.fill(0);

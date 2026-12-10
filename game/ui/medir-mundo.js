@@ -227,7 +227,27 @@ function terrenoInfo(T) {
         (T.msListo ? `; al llegar, todo a la vista en ${T.msListo.toFixed(0)} ms.` : '.')
       : T.ms
         ? `; todo dentro en ${T.ms.toFixed(0)} ms.`
-        : '.')
+        : '.') +
+    `\n${vivosInfo(listas)}`
+  );
+}
+// lo vivo de las celdas con splats: entidades, luces, sonidos, focos y sus mobs, y el agua
+function vivosInfo(listas) {
+  let ents = 0,
+    agua = 0,
+    fallos = 0;
+  for (const c of listas) {
+    for (const v of c.vivos || []) if (v.proto) ents++;
+    agua += c.aguaN || 0;
+    fallos += c.fallos || 0;
+  }
+  let mobs = 0;
+  for (const f of VIVOS.focos) mobs += f.mobs.size;
+  return (
+    `Vivo: ${ents} entidades de celdas (${ENTS.size} en total), ${VIVOS.luces.size} luces, ${VIVOS.sonidos.size} sonidos, ` +
+    `${VIVOS.focos.size} focos con ${mobs} mobs (${MOBS.size} en total), ${agua.toLocaleString('es-ES')} splats de agua` +
+    (fallos ? `; ${fallos} cosas no se pudieron poner` : '') +
+    '.'
   );
 }
 function streamCarga() {

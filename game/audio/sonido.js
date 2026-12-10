@@ -761,12 +761,30 @@ const Snd = {
     );
     hero.inGeyser = 0;
     const rv = river(hero.x, hero.z),
-      dfall = Math.hypot(hero.x - LIP[0], hero.z - LIP[1]);
+      dfall = Math.hypot(hero.x - LIP[0], hero.z - LIP[1]),
+      // los sonidos del mundo (celdas del terreno, entidades que suenan: ver mundo/vivos.js)
+      vv = VIVOS.sonidos.size ? vivosSonidos(hero.x, hero.y, hero.z) : null;
     this.gRiver.gain.setTargetAtTime(
-      0.07 * smooth(3.5, 0.3, Math.max(0, rv.d - rv.hw)) + 0.045 * smooth(5, 1, dfall),
+      0.07 * smooth(3.5, 0.3, Math.max(0, rv.d - rv.hw)) + 0.045 * smooth(5, 1, dfall) + (vv ? 0.05 * vv.agua : 0),
       c,
       0.3
     );
+    // fuego: chasquidos sueltos, más seguidos y fuertes cuanto más cerca
+    if (vv && vv.fuego > 0.02) {
+      this.crk = (this.crk ?? 0) - 1 / 60;
+      if (this.crk <= 0) {
+        this.crk = 0.04 + (Math.random() * 0.22) / (0.4 + vv.fuego);
+        this.burst(
+          1200 + Math.random() * 3000,
+          0.015 + Math.random() * 0.03,
+          (0.02 + Math.random() * 0.04) * vv.fuego,
+          'bandpass',
+          false,
+          'amb'
+        );
+        if (Math.random() < 0.08) this.tone(180, 90, 0.08, 0.03 * vv.fuego, 'triangle', false, 'amb');
+      }
+    }
     this.gRain.gain.setTargetAtTime((0.014 + 0.006 * Math.sin(t * 0.2)) * WX.rain, c, 0.5);
   }
 };

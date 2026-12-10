@@ -10,11 +10,13 @@
 //@include mundo/mapas.js
 //@include mundo/terreno.js
 //@include mundo/terreno-anillos.js
+//@include mundo/terreno-vivo.js
 //@include mundo/banco-terreno.js
 //@include mundo/prototipos.js
 //@include mundo/protos-prueba.js
 //@include mundo/catalogo-isla.js
 //@include visual/capas.js
+//@include mundo/vivos.js
 //@include mundo/entidades.js
 //@include mundo/mobs.js
 //@include mundo/mob-slime.js

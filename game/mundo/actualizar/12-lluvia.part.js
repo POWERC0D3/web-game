@@ -48,7 +48,7 @@
         r.y = GY + 0.01;
         r.sp = 0.24;
         if (Math.random() < 0.45) dropRing(r.x, r.z);
-        if (Math.random() < 0.1 && inWater(r.x, r.z)) ring(r.x, r.z, 0.6, 0.45, 0.6);
+        if (Math.random() < 0.1 && (inWater(r.x, r.z) || terrenoMojado(r.x, r.z))) ring(r.x, r.z, 0.6, 0.45, 0.6);
         if (Math.random() < 0.04) Snd.drop();
       }
       for (let s = 0; s < 3; s++) {

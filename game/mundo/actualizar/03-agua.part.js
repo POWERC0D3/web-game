@@ -53,3 +53,5 @@
         rows[w.i >> 9] = 1;
       }
     }
+  // el agua de las celdas de terreno, igual (ver mundo/terreno-vivo.js)
+  if (G.fr % 2 === 0 && TERRENOS.length) terAguaPaso(tw, rings, t);

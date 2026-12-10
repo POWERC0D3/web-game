@@ -358,14 +358,15 @@ void main(){
   else if (kind == 14) { float hg = max(0.0, pos.y - ex); pos.x += rg * hg * sin(foliageTime * sp + ph); pos.z += rg * 0.6 * hg * sin(foliageTime * sp * 0.73 + ph * 1.7); }   // sways as a whole from its foot (a placed copy: ex is where its foot is)
   // isla: la hierba de la isla principal (los splats [u_grass.z, u_grass.w)), que antes movía la CPU cerca del personaje:
   // vaivén con ráfagas en la dirección del viento y se aparta a su paso. rg = cuánto se mueve (más arriba, más). Mismas
-  // cuentas que tenía la CPU; a más de ~15 u del personaje se queda quieta (fuera de la pantalla)
-  if (u_grass.x > 0.0 && float(a_index) >= u_grass.z && float(a_index) < u_grass.w && rg > 0.0) {
+  // cuentas que tenía la CPU; a más de ~15 u del personaje se queda quieta (fuera de la pantalla). También la hierba de las
+  // celdas de terreno: marca de fondo (-71), tipo 0 y rg > 0; ex = altura de su pie menos 0,15 (en la isla, 0)
+  if (u_grass.x > 0.0 && rg > 0.0 && (float(a_index) >= u_grass.z && float(a_index) < u_grass.w || ph == -71.0 && kind == 0)) {
     vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = islaPaso(u_time);
     float gon = u_grass.x * (1.0 - smoothstep(15.0, 16.0, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
     float gsw = rg * (0.05 * sin(gt * 2.7 + gb.x * 1.7 + gb.y * 1.3) + 0.04 * sin(gt * 4.3 + gb.x * 3.1 - gb.y * 2.2) + 0.1 * gust * (0.6 + 0.4 * sin(gt * 1.1 + gb.x * 0.4)) * u_grass.y);
     pos.xz += gon * gsw * vec2(0.92, 0.38);
     float gr = u_islaHS.z > 0.0 ? u_islaHS.z : 0.55, gk = u_islaHS.z > 0.0 ? u_islaHS.w : 0.22;
-    if (gq < gr && u_actor.w < 0.45) { float gp = gon * ((gr - gq) / gr) * rg * gk; pos.xz += gd / (gq + 1e-3) * gp; pos.y -= gp * 0.45; } }
+    if (gq < gr && u_actor.w - ex < 0.45) { float gp = gon * ((gr - gq) / gr) * rg * gk; pos.xz += gd / (gq + 1e-3) * gp; pos.y -= gp * 0.45; } }
   if ((flags & 2) != 0 && (kind == 1 || (kind == 7 && ex != -7.0))) alpha *= 1.0 - u_emissiveWind;
   if ((flags & 32) != 0) { float gt = (u_time - u_born.x) * u_born.y; if (u_born.w > 0.0) gt = mod(gt, u_born.w); float gs = clamp((gt - ex) / u_born.z, 0.0, 1.0);   // born: not there till its time, then it grows to its size
                            if (gs <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } sc *= gs * (2.0 - gs); }

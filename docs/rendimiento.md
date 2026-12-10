@@ -200,3 +200,25 @@ Lo que sale de aquí:
    splats tarden ~0,1 s en salir.
 4. **Con un radio de vista grande (40 m)** no caben todas las celdas: el anillo se queda en ~26 m y lo de más allá se
    ve vacío, sin tirones. Eso lo tapará la bruma del borde (fase 6).
+
+### Fase 4: lo vivo de cada celda
+
+Cada celda trae, además del suelo, su agua y sus cosas (entidades, luces, sonidos, focos de mobs), que se ponen al
+cargarla y se quitan al soltarla. El banco tiene charcas, faroles, hogueras y slimes. Medido con el banco:
+
+| | Fase 3 | Ahora |
+|---|---|---|
+| Ruta del banco 2 km (rápido): peor fotograma | 12 ms | 12 ms |
+| Ordenar | 12 ms | 11 ms |
+| Fotogramas con huecos a la vista | 0 % | 0 % |
+| Saltar 300–1.200 m: todo a la vista en | 70–95 ms | 80–110 ms |
+| Poner / quitar una hoguera (entidad con luz y sonido) | — | 0,07 / 0,01 ms |
+| Color del agua cerca (cada 2 fotogramas, ~5.000 splats de una charca) | — | 0,5 ms |
+| Choques con 3.000 entidades en el mapa, por fotograma | ~97 µs (mirarlas todas) | 0,3 µs (casillas de 8 m) |
+| Hierba del terreno con viento: píxeles que cambian en 0,4 s | quieta | 15 % (0,2 % sin viento) |
+
+Lo que sale de aquí:
+1. **Lo vivo no cuesta al moverse**: poner las cosas de una celda es mucho menos que copiar sus splats (0,4 ms).
+2. **Los choques ya no dependen de cuántas entidades haya**: solo se miran las de la casilla del personaje.
+3. **El agua es lo más caro de lo nuevo** (~0,25 ms por fotograma junto a una charca): se anima en la CPU como la del
+   río. Si hubiera mucha agua (lagos, ríos largos) convendría pasarla al shader.

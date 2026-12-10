@@ -1,7 +1,8 @@
 /* ---- terreno por celdas: altura + materiales + piezas, guardado como datos ----
    Un terreno (TERRENOS) es una rejilla de celdas de TER_CELDA m con su esquina (0, 0) en (T.x, T.z). Cada celda guarda
    solo datos: TER_N × TER_N cuadros de TER_PASO m (alturas y materiales en sus (N+1)² puntos; el borde se repite en
-   la celda vecina) y sus piezas (copias de prototipos: pinos, rocas…). Los splats no se guardan: los hacen los hilos
+   la celda vecina), el agua (su altura en esos puntos, o nada), sus piezas (copias de prototipos que forman parte del
+   suelo: pinos, rocas…) y sus cosas vivas (entidades, luces, sonidos, focos de mobs: ver mundo/terreno-vivo.js). Los splats no se guardan: los hacen los hilos
    generadores con tpCelda (mundo/terreno-puro.js) al cargar la celda, y se copian a un tramo de ESPACIO.
    - El suelo y los choques salen de los datos, no de los splats: terrenoAltura (bilineal entre los puntos), cuestas
      más empinadas que TER_PENDIENTE no se suben andando, y las piezas chocan con la forma de su prototipo.
@@ -9,7 +10,8 @@
    - Formato de archivo de una celda: celdaABinario / celdaDeBinario (alturas en cm).
    - Con fuente (terrenoNuevo(…, { fuente, limites })), los datos de cada celda se piden al hacer falta y el gestor de
      anillos (mundo/terreno-anillos.js) decide cada fotograma qué celdas tienen splats: las cercanas sí, las lejanas no.
-   Uso: T = terrenoNuevo('nombre', x, z, { fuente(T, c) → rellena c.alt, c.mat y c.piezas, limites: [cx0, cz0, cx1, cz1] });
+   Uso: T = terrenoNuevo('nombre', x, z, { fuente(T, c) → rellena c.alt, c.mat, c.piezas (y si quiere c.agua y c.cosas),
+   limites: [cx0, cz0, cx1, cz1] });
    sin fuente: c = terrenoCelda(T, cx, cz, true), rellenarla y terrenoCargar(T, c). terrenoDescargar(T, c) quita sus
    splats; terrenoQuitar(T) quita el terreno. */
 const TER_CELDA = 16,
@@ -84,7 +86,9 @@ function terrenoCelda(T, cx, cz, crear = false) {
       cz,
       alt: new Float32Array(P),
       mat: new Uint8Array(P),
+      agua: null, // Float32Array(P) con la altura del agua (NaN donde no hay), o null si no hay nada
       piezas: [],
+      cosas: [],
       formas: null,
       i0: -1,
       n: 0,
@@ -280,6 +284,8 @@ function terrenoEntrada(T, c) {
     hierba: TER_HIERBA,
     hx0: c.cx * KH,
     hz0: c.cz * KH,
+    agua: c.agua ? c.agua.slice() : null,
+    aguaCol: terAguaColores(),
     piezas: c.piezas.map(p => {
       const g = p.giro || 0,
         s = p.escala || 1,
@@ -333,7 +339,7 @@ function terRepartir() {
     const id = TER_HILOS.sig++;
     TER_HILOS.enCurso.set(id, tarea);
     h.libre = false;
-    h.w.postMessage({ id, e }, [e.alt.buffer, e.mat.buffer]);
+    h.w.postMessage({ id, e }, [e.alt.buffer, e.mat.buffer, ...(e.agua ? [e.agua.buffer] : [])]);
   }
 }
 // la tarea de la cola cuya celda queda más cerca de donde mira su terreno (al moverse o teletransportarse, lo nuevo va antes)
@@ -384,6 +390,7 @@ function terMasLejana(T0, d) {
 // de TER_PRESUPUESTO splats
 function terrenoPaso() {
   for (const T of TERRENOS) if (T.fuente) terAnillo(T);
+  if (VIVOS.focos.size) terFocosPaso(G.now);
   for (const T of TERRENOS) {
     let hechos = 0;
     while (T.listas.length && (hechos === 0 || hechos + T.listas[0].r.n <= TER_PRESUPUESTO)) {
@@ -405,11 +412,19 @@ function terrenoPaso() {
       const tc = performance.now();
       G.D.set(r.datos, i0 * 16);
       espacioMarcar(i0, r.n);
-      Object.assign(c, { i0, n: r.n, estado: 'lista', cuenta: { suelo: r.suelo, hierba: r.hierba, piezas: r.piezas } });
+      Object.assign(c, {
+        i0,
+        n: r.n,
+        estado: 'lista',
+        aguaI: i0 + r.suelo,
+        aguaN: r.agua,
+        aguaVista: false,
+        cuenta: { suelo: r.suelo, agua: r.agua, hierba: r.hierba, piezas: r.piezas }
+      });
       T.splats += r.n;
+      hechos += r.n + terVivosPoner(T, c);
       T.msCopia += performance.now() - tc;
       T.copiadas++;
-      hechos += r.n;
       G.marks = null;
     }
     if (T.t0 && !T.pendientes) {
@@ -420,6 +435,7 @@ function terrenoPaso() {
 }
 function terrenoDescargar(T, c) {
   if (c.estado === 'lista') {
+    terVivosQuitar(T, c);
     espacioSoltar(c.i0, c.n);
     T.splats -= c.n;
     G.marks = null;
@@ -431,7 +447,7 @@ function terrenoDescargar(T, c) {
     T.pendientes--;
   }
   c.vez++;
-  Object.assign(c, { i0: -1, n: 0, estado: 'datos' });
+  Object.assign(c, { i0: -1, n: 0, aguaN: 0, estado: 'datos' });
 }
 function terrenoQuitar(T) {
   for (const c of T.celdas.values()) terrenoDescargar(T, c);
@@ -440,43 +456,72 @@ function terrenoQuitar(T) {
 }
 
 /* ---------------- formato de archivo de una celda ----------------
-   'ICE1', cx, cz (int32), N (uint16), largo del JSON de piezas (uint32), altura base en cm (int32),
-   alturas en cm desde la base ((N+1)² int16), materiales ((N+1)² uint8), piezas en JSON (utf-8) */
+   'ICE2', cx, cz (int32), N (uint16), largo del JSON (uint32), altura base en cm (int32),
+   alturas en cm desde la base ((N+1)² int16), materiales ((N+1)² uint8), ¿agua? (uint8: 0 o 1),
+   [agua en cm desde la base ((N+1)² int16; -32768 = sin agua)], JSON (utf-8) con { piezas, cosas }.
+   (Lee también 'ICE1': sin agua y el JSON es solo la lista de piezas) */
+const TER_SIN_AGUA = -32768;
 function celdaABinario(c) {
   const P = c.alt.length;
   let base = Infinity;
   for (let k = 0; k < P; k++) base = Math.min(base, Math.round(c.alt[k] * 100));
-  const piezas = new TextEncoder().encode(JSON.stringify(c.piezas)),
-    largo = 22 + P * 2 + P + piezas.length,
+  const json = new TextEncoder().encode(JSON.stringify({ piezas: c.piezas, cosas: c.cosas || [] })),
+    ag = c.agua ? P * 2 : 0,
+    largo = 23 + P * 3 + ag + json.length,
     buf = new ArrayBuffer(largo),
     dv = new DataView(buf);
-  [73, 67, 69, 49].forEach((b, k) => dv.setUint8(k, b));
+  [73, 67, 69, 50].forEach((b, k) => dv.setUint8(k, b));
   dv.setInt32(4, c.cx, true);
   dv.setInt32(8, c.cz, true);
   dv.setUint16(12, Math.round(Math.sqrt(P)) - 1, true);
-  dv.setUint32(14, piezas.length, true);
+  dv.setUint32(14, json.length, true);
   dv.setInt32(18, base, true);
   for (let k = 0; k < P; k++) dv.setInt16(22 + k * 2, Math.round(c.alt[k] * 100) - base, true);
   new Uint8Array(buf, 22 + P * 2, P).set(c.mat);
-  new Uint8Array(buf, 22 + P * 3).set(piezas);
+  dv.setUint8(22 + P * 3, c.agua ? 1 : 0);
+  if (c.agua)
+    for (let k = 0; k < P; k++) {
+      const a = c.agua[k];
+      dv.setInt16(23 + P * 3 + k * 2, a === a ? Math.round(a * 100) - base : TER_SIN_AGUA, true);
+    }
+  new Uint8Array(buf, 23 + P * 3 + ag).set(json);
   return buf;
 }
 function celdaDeBinario(buf) {
-  const dv = new DataView(buf);
-  if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'ICE1')
-    throw new Error('No es una celda de terreno (ICE1).');
+  const dv = new DataView(buf),
+    firma = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+  if (firma !== 'ICE1' && firma !== 'ICE2') throw new Error('No es una celda de terreno (ICE2).');
   const N = dv.getUint16(12, true),
     P = (N + 1) * (N + 1),
-    lp = dv.getUint32(14, true),
+    lj = dv.getUint32(14, true),
     base = dv.getInt32(18, true),
     alt = new Float32Array(P);
   for (let k = 0; k < P; k++) alt[k] = (base + dv.getInt16(22 + k * 2, true)) / 100;
-  return {
+  const c = {
     cx: dv.getInt32(4, true),
     cz: dv.getInt32(8, true),
     N,
     alt,
     mat: new Uint8Array(buf.slice(22 + P * 2, 22 + P * 3)),
-    piezas: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 22 + P * 3, lp)))
+    agua: null,
+    piezas: [],
+    cosas: []
   };
+  if (firma === 'ICE1') {
+    c.piezas = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 22 + P * 3, lj)));
+    return c;
+  }
+  let o = 23 + P * 3;
+  if (dv.getUint8(22 + P * 3)) {
+    c.agua = new Float32Array(P);
+    for (let k = 0; k < P; k++) {
+      const a = dv.getInt16(o + k * 2, true);
+      c.agua[k] = a === TER_SIN_AGUA ? NaN : (base + a) / 100;
+    }
+    o += P * 2;
+  }
+  const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o, lj)));
+  c.piezas = j.piezas || [];
+  c.cosas = j.cosas || [];
+  return c;
 }

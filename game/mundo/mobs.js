@@ -67,6 +67,11 @@ function mobActualizar(t, dt) {
       mobBorrar(m);
       continue;
     }
+    // y si se mete en una celda de terreno sin cargar (o se descargó la suya), también se va
+    if (TERRENOS.length && terMobFuera(m)) {
+      mobBorrar(m);
+      continue;
+    }
     if (Math.hypot(m.pos[0] - hero.x, m.pos[2] - hero.z) > MOB_LEJOS) continue;
     m.inmune = Math.max(0, m.inmune - dt);
     MOB_TIPOS[m.tipo].paso(m, m.congelado ? 0 : dt, t); // congelado: seleccionado en el editor (se dibuja, no se mueve)

@@ -11,6 +11,8 @@
    necesita transparencias o se deforma entero (los mobs).
    copia: true (opcional): hacer() devuelve ya los splats hechos (16 floats cada uno, en su espacio), tal cual: para las
    piezas copiadas de la isla (mundo/catalogo-isla.js).
+   luz, sonido (opcionales): la entidad da luz o suena donde esté (ver entVivos en entidades.js y mundo/vivos.js):
+   luz: { y, r, color: [r, g, b], k, haz, parpadeo }, sonido: { clase: 'agua' | 'fuego', y, r, vol }.
    Los datos quedan sin movimiento propio (viento, mecerse): esos tipos dependen de dónde está cada splat. */
 const PROTOS = {};
 const PROTO_CATS = ['árbol', 'roca', 'mob', 'decoración'];
@@ -211,3 +213,35 @@ ROCA_TIPOS.forEach(([r, musgo], v) =>
 proto('caja_1', 'decoración', ({ S }) => {
   S.box([0, 0.25, 0], [0.25, 0.25, 0.25], { r: [20, 21, 19] }, { res: 0.05 });
 });
+// hoguera: un corro de piedras, leña cruzada y la llama (splats que brillan). Da luz que tiembla y chisporrotea
+proto(
+  'hoguera',
+  'decoración',
+  ({ azar }) => {
+    const L = [],
+      s = (x, y, z, r, c, a = 3, tipo = 0) => L.push([x, y, z, r, r * 0.8, r, PACK[c], a, tipo]);
+    for (let k = 0; k < 11; k++) {
+      const a = (k / 11) * TAU + azar() * 0.2,
+        r = 0.36 + azar() * 0.04;
+      s(Math.cos(a) * r, 0.05, Math.sin(a) * r, 0.065 + azar() * 0.02, [3, 4, 5, 6][(azar() * 4) | 0]);
+    }
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI + 0.3;
+      for (let t = -0.26; t <= 0.26; t += 0.045)
+        s(Math.cos(a) * t, 0.06 + (0.26 - Math.abs(t)) * 0.35, Math.sin(a) * t, 0.035, [16, 17, 20, 21][k]);
+    }
+    for (let k = 0; k < 110; k++) {
+      const h = Math.pow(azar(), 1.3),
+        r = (1 - h) * 0.2 * Math.sqrt(azar()),
+        a = azar() * TAU;
+      s(Math.cos(a) * r, 0.1 + h * 0.6, Math.sin(a) * r, 0.045 - h * 0.02, h < 0.3 ? 60 : h < 0.65 ? 31 : 49, 2.6, 32);
+    }
+    return L;
+  },
+  {
+    crudo: true,
+    choque: { r: 0.3, alto: 0.2 },
+    luz: { y: 0.45, r: 3.2, color: [1, 0.62, 0.32], k: 1.5, parpadeo: 0.25 },
+    sonido: { clase: 'fuego', y: 0.2, r: 6 }
+  }
+);

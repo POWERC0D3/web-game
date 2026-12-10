@@ -5,9 +5,14 @@
    Uso: entCrear({ proto: 'pino_2', pos: [x, y, z], giro, escala }) → entidad; entCambiar(id, { pos, giro… });
    entBorrar(id). Las entidades nunca escriben fuera de su tramo.
    Cada una choca con la forma de su prototipo (girada, escalada y movida con ella) y se puede estar de pie encima
-   (entSuelo, entChocar, desde suelo-y-colisiones.js). Las de cada mapa se guardan solas en el navegador. */
+   (entSuelo, entChocar, desde suelo-y-colisiones.js): para no mirarlas todas, cada forma se apunta en las casillas
+   de ENT_REJA que toca. Si su prototipo trae luz o sonido (opc.luz, opc.sonido), la entidad los pone en el mundo
+   (mundo/vivos.js) mientras está visible. Las de cada mapa se guardan solas en el navegador. */
 const ENTS = new Map();
 let entSig = 1;
+const ENT_REJA = new Map(),
+  ENT_REJA_LADO = 8, // m
+  entRejaClave = (i, j) => i * 65536 + j;
 // el número de splats que ocupan ahora las entidades
 const entSplats = () => {
   let n = 0;
@@ -122,6 +127,7 @@ function entCrear({
   ENTS.set(e.id, e);
   entEstampar(e);
   entFormar(e);
+  entVivos(e);
   G.marks = null;
   if (guardar) entGuardarLuego(e.mapa);
   return e;
@@ -162,6 +168,7 @@ function entCambiar(id, cambio) {
   for (const k of ENT_CAMPOS) if (cambio[k] !== undefined) e[k] = Array.isArray(cambio[k]) ? [...cambio[k]] : cambio[k];
   entEstampar(e);
   entFormar(e);
+  entVivos(e);
   G.marks = null;
   if (e.guardar) entGuardarLuego(e.mapa);
   return e;
@@ -171,6 +178,8 @@ function entBorrar(id, guardar = true) {
   if (!e) return false;
   entApagar(e);
   espacioDevolver(e.i, e.n);
+  entRejaQuitar(e);
+  entVivosQuitar(e);
   ENTS.delete(id);
   G.marks = null;
   if (guardar && e.guardar) entGuardarLuego(e.mapa);
@@ -196,7 +205,38 @@ function entCerca(x, z, max = 99) {
 // y0 (pie) y top (arriba); también un radio para descartar rápido
 function entFormar(e) {
   e.forma = e.choca ? formaDe(protoDatos(e.proto).choque, e.pos, e.giro, e.escala, e.eje) : null;
+  entRejaPoner(e);
 }
+// apuntarla en las casillas que toca su forma (con medio metro de más: el radio del personaje y algo)
+function entRejaPoner(e) {
+  entRejaQuitar(e);
+  const f = e.forma;
+  if (!f) return;
+  const m = f.rad + 0.5,
+    i0 = Math.floor((f.px - m) / ENT_REJA_LADO),
+    i1 = Math.floor((f.px + m) / ENT_REJA_LADO),
+    j0 = Math.floor((f.pz - m) / ENT_REJA_LADO),
+    j1 = Math.floor((f.pz + m) / ENT_REJA_LADO);
+  e.reja = [];
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const k = entRejaClave(i, j);
+      let s = ENT_REJA.get(k);
+      if (!s) ENT_REJA.set(k, (s = new Set()));
+      s.add(e);
+      e.reja.push(k);
+    }
+}
+function entRejaQuitar(e) {
+  if (!e.reja) return;
+  for (const k of e.reja) {
+    const s = ENT_REJA.get(k);
+    if (s && s.delete(e) && !s.size) ENT_REJA.delete(k);
+  }
+  e.reja = null;
+}
+// las entidades que pueden chocar en (x, z)
+const entRejaEn = (x, z) => ENT_REJA.get(entRejaClave(Math.floor(x / ENT_REJA_LADO), Math.floor(z / ENT_REJA_LADO)));
 // la forma de choque de una copia de un prototipo (choque: la del prototipo) puesta en pos, girada y escalada. También
 // la usan las piezas del terreno (mundo/terreno.js)
 function formaDe(f, pos, giro, escala, eje) {
@@ -234,7 +274,9 @@ const entDentro = (f, x, z) => {
 // lo más alto sobre lo que se puede estar de pie en (x, z), o null
 function entSuelo(x, z, y) {
   let top = null;
-  for (const e of ENTS.values()) {
+  const s = entRejaEn(x, z);
+  if (!s) return null;
+  for (const e of s) {
     const t = e.visible ? formaSobre(e.forma, x, z, y) : null;
     if (t !== null && (top === null || t > top)) top = t;
   }
@@ -242,8 +284,27 @@ function entSuelo(x, z, y) {
 }
 // empuja fuera de las entidades (r: el radio del personaje). Por encima (o por debajo) de una, no choca
 function entChocar(nx, nz, y, r = 0.14) {
-  for (const e of ENTS.values()) if (e.visible) [nx, nz] = formaEmpujar(e.forma, nx, nz, y, r);
+  const s = entRejaEn(nx, nz);
+  if (s) for (const e of s) if (e.visible) [nx, nz] = formaEmpujar(e.forma, nx, nz, y, r);
   return [nx, nz];
+}
+
+/* ---------------- luz y sonido del prototipo ---------------- */
+// opc.luz: { y, r, color: [r, g, b] (0–1), k, haz, parpadeo }; opc.sonido: { clase, y, r, vol } (ver mundo/vivos.js).
+// Van en el origen del prototipo, a la altura y (escalada), mientras la entidad está visible
+function entVivos(e) {
+  entVivosQuitar(e);
+  const o = protoDatos(e.proto).opc;
+  if (!e.visible || (!o.luz && !o.sonido)) return;
+  const k = e.escala * (e.eje ? e.eje[1] : 1),
+    en = d => [e.pos[0], e.pos[1] + (d.y || 0) * k, e.pos[2]];
+  e.vivos = [];
+  if (o.luz) e.vivos.push(vivoLuz(en(o.luz), { ...o.luz, r: (o.luz.r || 2) * e.escala }));
+  if (o.sonido) e.vivos.push(vivoSonido(en(o.sonido), o.sonido));
+}
+function entVivosQuitar(e) {
+  if (e.vivos) for (const v of e.vivos) vivoQuitar(v);
+  e.vivos = null;
 }
 // lo alto de una forma si (x, z) está encima y se puede subir desde y; si no, null
 function formaSobre(f, x, z, y) {

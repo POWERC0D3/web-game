@@ -143,12 +143,14 @@ function stepHero(dt, t) {
     wz = -ix * sy - iz * cy;
   const pvx = hero.vx,
     pvz = hero.vz,
-    wet = hero.ground && (inWater(hero.x, hero.z) || inLagoon(hero.x, hero.z) || inMud(hero.x, hero.z));
+    wet =
+      hero.ground &&
+      (inWater(hero.x, hero.z) || inLagoon(hero.x, hero.z) || inMud(hero.x, hero.z) || terrenoMojado(hero.x, hero.z));
   if (wet !== hero.inW) {
     hero.inW = wet;
     if (wet) {
       Snd.splash(1);
-      if (inWater(hero.x, hero.z)) {
+      if (inWater(hero.x, hero.z) || terrenoMojado(hero.x, hero.z)) {
         ring(hero.x, hero.z, 2, 0.9, 1.4);
         ring(hero.x, hero.z, 1.2, 0.55, 1.0);
       }
