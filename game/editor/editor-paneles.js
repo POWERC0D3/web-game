@@ -1,5 +1,6 @@
 /* ---- editor: barra de herramientas, biblioteca y panel de propiedades ----
-   Barra (arriba a la izquierda): mover, girar, escalar y abrir la biblioteca.
+   Barra (arriba a la izquierda): mover, girar, escalar, pincel, terreno y los paneles de la izquierda (biblioteca,
+   lista y capas: uno cada vez; la lista y las capas están en editor-mundo.js).
    Biblioteca (B): los prototipos por categoría y los mobs, una entrada por familia (pino_1…pino_5 = «pino»: la
    variante, el color o el tamaño se eligen luego en el panel). Arrastrar uno al mundo lo pone bajo el ratón (se ve mientras
    lo arrastras; soltarlo fuera del mundo lo cancela); un clic sin arrastrar lo pone en el centro de la cámara.
@@ -23,7 +24,10 @@ function edPaneles() {
     ['girar', 'R', 'girar'],
     ['escalar', 'S', 'escalar'],
     ['pincel', 'P', 'pincel'],
-    ['lib', 'B', 'biblioteca']
+    ['terreno', 'T', 'terreno'],
+    ['lib', 'B', 'biblioteca'],
+    ['lista', 'L', 'lista'],
+    ['capas', 'K', 'capas']
   ]
     .map(([k, t, n]) => `<button data-h="${k}" title="${n} (${t})"><i>${t}</i>${n}</button>`)
     .join('');
@@ -31,7 +35,7 @@ function edPaneles() {
     const b = ev.target.closest('button');
     if (!b) return;
     b.blur();
-    if (b.dataset.h === 'lib') edBiblioteca();
+    if (ED_IZQ[b.dataset.h]) edPanelIzq(b.dataset.h);
     else edHerramienta(b.dataset.h);
   });
   const lib = document.createElement('div');
@@ -40,22 +44,43 @@ function edPaneles() {
   const props = document.createElement('div');
   props.className = 'ed-props ed-panel';
   props.id = 'edProps';
-  edHudEl.append(barra, lib, props);
+  const lista = document.createElement('div');
+  lista.className = 'ed-lista ed-panel';
+  lista.id = 'edLista';
+  lista.hidden = true;
+  const capas = document.createElement('div');
+  capas.className = 'ed-lista ed-panel';
+  capas.id = 'edCapas';
+  capas.hidden = true;
+  edHudEl.append(barra, lib, lista, capas, props);
   edLibHacer(lib);
+  edListaHacer(lista);
   edBarra();
+  edMiniaturas();
 }
+// los paneles de la izquierda (uno cada vez)
+const ED_IZQ = { lib: 'edLib', lista: 'edLista', capas: 'edCapas' };
 function edBarra() {
-  const lib = document.getElementById('edLib');
   document.querySelectorAll('#edHud .ed-barra button').forEach(b => {
-    b.classList.toggle('on', b.dataset.h === 'lib' ? !!lib && !lib.hidden : b.dataset.h === ED.modo);
+    const p = ED_IZQ[b.dataset.h] && document.getElementById(ED_IZQ[b.dataset.h]);
+    b.classList.toggle('on', ED_IZQ[b.dataset.h] ? !!p && !p.hidden : b.dataset.h === ED.modo);
   });
 }
-function edBiblioteca() {
-  const lib = document.getElementById('edLib');
-  if (!lib) return;
-  lib.hidden = !lib.hidden;
+function edPanelIzq(k) {
+  const el = document.getElementById(ED_IZQ[k]);
+  if (!el) return;
+  const abrir = el.hidden;
+  for (const j in ED_IZQ) {
+    const o = document.getElementById(ED_IZQ[j]);
+    if (o) o.hidden = true;
+  }
+  el.hidden = !abrir;
+  if (abrir && k === 'lista') edListaPintar(true);
+  if (abrir && k === 'capas') edCapasPintar();
+  if (abrir && k === 'lib') edMiniaturas();
   edBarra();
 }
+const edBiblioteca = () => edPanelIzq('lib');
 
 /* ---------------- biblioteca ---------------- */
 const ED_LIB_FUERA = ['editor', 'mob', 'pincel']; // (las piezas de los mobs salen como mobs enteros, abajo)
@@ -70,11 +95,15 @@ function edLibHacer(el) {
     h += `<div class="ed-lib-cat">${cat}</div>`;
     for (const [f, n] of fams) {
       const k = edVariantes(n).length;
-      h += `<div class="ed-lib-it" data-proto="${n}">${f.replace(/_/g, ' ')}${k > 1 ? ` <small>×${k}</small>` : ''}</div>`;
+      h += `<div class="ed-lib-it" data-proto="${n}"><canvas data-mini="${n}" width="28" height="28"></canvas>${f.replace(/_/g, ' ')}${k > 1 ? ` <small>×${k}</small>` : ''}</div>`;
     }
   }
   h += '<div class="ed-lib-cat">mobs</div>';
   for (const tipo in MOB_TIPOS) h += `<div class="ed-lib-it" data-mob="${tipo}">${tipo}</div>`;
+  // lo que no se ve (solo en los terrenos por celdas: el banco y los mundos)
+  h += '<div class="ed-lib-cat">terreno</div>';
+  for (const t in ED_COSAS)
+    h += `<div class="ed-lib-it" data-cosa="${t}"><canvas data-mini="ed_marca_${t}" width="28" height="28"></canvas>${ED_COSAS[t].nombre}</div>`;
   el.innerHTML = h;
   el.addEventListener('pointerdown', ev => {
     const it = ev.target.closest('.ed-lib-it');
@@ -87,14 +116,16 @@ function edLibHacer(el) {
     document.body.appendChild(fant);
     ED.lib = {
       // un mob sale con la primera opción de cada característica (luego se cambia en el panel)
-      cosa: d.mob
-        ? {
-            mob: {
-              tipo: d.mob,
-              opc: Object.fromEntries((MOB_TIPOS[d.mob].props || []).map(p => [p.k, p.opciones[0][0]]))
+      cosa: d.cosa
+        ? { cosa: ED_COSAS[d.cosa].datos(), alto: ED_COSAS[d.cosa].alto }
+        : d.mob
+          ? {
+              mob: {
+                tipo: d.mob,
+                opc: Object.fromEntries((MOB_TIPOS[d.mob].props || []).map(p => [p.k, p.opciones[0][0]]))
+              }
             }
-          }
-        : { proto: d.proto },
+          : { proto: d.proto },
       x0: ev.clientX,
       y0: ev.clientY,
       movido: false,
@@ -140,7 +171,13 @@ function edLibAcabar(cancelar) {
   }
   if (L.id) entBorrar(L.id, false); // (lo de arrastrar era una vista; se crea de verdad abajo, para poder deshacerlo)
   if (cancelar || !pos) return;
-  edCrear(L.cosa.mob ? { mob: { ...L.cosa.mob, pos } } : { datos: { proto: L.cosa.proto, pos, giro: 0, escala: 1 } });
+  edCrear(
+    L.cosa.cosa
+      ? { cosa: L.cosa.cosa, datos: { pos: [pos[0], pos[1] + L.cosa.alto, pos[2]] } }
+      : L.cosa.mob
+        ? { mob: { ...L.cosa.mob, pos } }
+        : { datos: { proto: L.cosa.proto, pos, giro: 0, escala: 1 } }
+  );
 }
 addEventListener('pointermove', edLibMover);
 addEventListener('pointerup', () => edLibAcabar(false));
@@ -154,17 +191,19 @@ const ED_GRADOS = 180 / Math.PI;
 function edProps() {
   const el = document.getElementById('edProps');
   if (!el) return;
-  // con el pincel, sus opciones
-  if (ED.modo === 'pincel') {
+  // con el pincel o el terreno, sus opciones
+  if (ED.modo === 'pincel' || ED.modo === 'terreno') {
     el.hidden = false;
-    if (edPropsDe !== 'pincel') el.innerHTML = pincelPanelHtml();
-    edPropsDe = 'pincel';
+    if (edPropsDe !== ED.modo) el.innerHTML = ED.modo === 'pincel' ? pincelPanelHtml() : terPanelHtml();
+    edPropsDe = ED.modo;
+    if (ED.modo === 'terreno') terEdInfo(true);
     return;
   }
   const e = ENTS.get(ED.sel);
   el.hidden = !e;
   if (!e) return (edPropsDe = null);
-  const de = e.id + '·' + e.proto;
+  // (una marca: sus datos van escritos en el panel; cambian con deshacer)
+  const de = e.id + '·' + e.proto + (e.marca ? JSON.stringify(edCosaDatos(e)) : '') + '·' + ED.multi.size;
   if (edPropsDe !== de) {
     edPropsDe = de;
     el.innerHTML = edPropsHtml(e);
@@ -178,6 +217,7 @@ function edProps() {
       else i.value = v;
     };
   est.pos.forEach((v, a) => pon('p' + a, v.toFixed(2)));
+  if (e.marca) return;
   if (e.mob) {
     const m = e.mob;
     for (const p of edMobProps(m)) pon('m-' + p.k, m[p.k]);
@@ -192,7 +232,16 @@ function edProps() {
   pon('capa', est.capa);
   pon('visible', est.visible);
 }
+function edPropsRehacer() {
+  edPropsDe = null;
+  edProps();
+}
 function edPropsHtml(e) {
+  const varias = ED.multi.size ? `<div class="ed-props-s">y ${ED.multi.size} más elegidas (Shift+clic)</div>` : '';
+  return edPropsHtmlDe(e) + varias;
+}
+function edPropsHtmlDe(e) {
+  if (e.marca) return edCosaPanelHtml(e);
   const num = (k, paso) => `<input type="number" step="${paso}" data-k="${k}">`,
     fila = (n, campos) => `<label><span>${n}</span>${campos}</label>`,
     xyz = (pre, paso) => [0, 1, 2].map(a => num(pre + a, paso)).join(''),
@@ -270,7 +319,7 @@ function edPropsCambio() {
   }
   const antes = edEstado(e),
     est = { ...antes, pos: [0, 1, 2].map(a => v('p' + a)) };
-  if (!e.mob) {
+  if (!e.mob && !e.marca) {
     est.proto = texto('proto') || e.proto;
     const ang = a => (((v('g' + a) / ED_GRADOS) % TAU) + TAU) % TAU;
     [est.giroX, est.giro, est.giroZ] = [ang(0), ang(1), ang(2)];

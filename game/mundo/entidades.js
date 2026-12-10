@@ -163,6 +163,7 @@ function entCambiar(id, cambio) {
     for (let j = 0; j < e.n; j++) D[(e.i + j) * 16 + 11] = S[j * 16 + 11] + e.capa * 65536;
     espacioMarcar(e.i, e.n);
     if (e.guardar) entGuardarLuego(e.mapa);
+    if (e.cosa && !e.sinSync) terCosaSync(e);
     return e;
   }
   for (const k of ENT_CAMPOS) if (cambio[k] !== undefined) e[k] = Array.isArray(cambio[k]) ? [...cambio[k]] : cambio[k];
@@ -171,6 +172,7 @@ function entCambiar(id, cambio) {
   entVivos(e);
   G.marks = null;
   if (e.guardar) entGuardarLuego(e.mapa);
+  if (e.cosa && !e.sinSync) terCosaSync(e); // (una cosa de una celda del terreno: sus datos, al día)
   return e;
 }
 function entBorrar(id, guardar = true) {
@@ -180,6 +182,7 @@ function entBorrar(id, guardar = true) {
   espacioDevolver(e.i, e.n);
   entRejaQuitar(e);
   entVivosQuitar(e);
+  if (e.cosa && guardar) terCosaQuitar(e); // (borrada a mano: también de su celda)
   ENTS.delete(id);
   G.marks = null;
   if (guardar && e.guardar) entGuardarLuego(e.mapa);

@@ -25,6 +25,7 @@ const ED = {
   raton: [0, 0],
   cam: null, // la cámara de este fotograma (ojo, ejes, campo de visión) para el rayo y para proyectar
   piezas: null, // las entidades de los gizmos
+  multi: new Set(), // las demás elegidas con Shift+clic (sel es la principal: la del gizmo y el panel)
   copia: null, // lo copiado con Ctrl+C
   deshacer: [],
   rehacer: []
@@ -157,13 +158,17 @@ function edAbrir() {
   ED.yaw = cam.yaw;
   ED.pitch = clamp(cam.pitch, 0.2, 1.3);
   ED.dist = clamp(cam.dist, 3, 30);
+  terMarcas(true); // (las luces, los sonidos y los focos de las celdas cargadas: una marca que se puede elegir)
   edHud(true);
 }
 function edCerrar() {
   if (!ED.on) return;
   if (ED.arr) edOpCancelar();
+  if (ED.ter.trazo) terEdRaton('soltar');
   edSeleccionar(null);
   edPiezasQuitar();
+  terMarcas(false);
+  edCapasVer(false);
   ED.on = false;
   ED.arr = ED.orb = null;
   ED.eje = null;
@@ -213,7 +218,13 @@ function edPantalla(p) {
 
 /* ---------------- elegir con el rayo ---------------- */
 // se pueden elegir las entidades del mundo y las piezas de los mobs (no la sombra ni los gizmos)
-const edEditable = e => e && e.visible && !e.noElegir && (e.guardar || e.mob) && PROTOS[e.proto].cat !== 'pincel'; // (lo pintado, con el pincel)
+const edEditable = e =>
+  e &&
+  (e.visible || e.cosa) &&
+  !e.noElegir &&
+  (e.guardar || e.mob || e.cosa) &&
+  !(e.mob && e.mob.foco) && // (los de un foco vienen y van: se edita el foco)
+  PROTOS[e.proto].cat !== 'pincel'; // (lo pintado, con el pincel)
 // la caja de una entidad en su espacio (la del prototipo), algo holgada
 function edCaja(e) {
   const { min, max } = protoDatos(e.proto).caja,
@@ -289,22 +300,50 @@ function edInversa(M) {
     (a * e - b * d) * k
   ];
 }
-function edSeleccionar(id) {
-  const antes = ENTS.get(ED.sel);
-  if (antes) {
-    delete antes.capaVer;
-    entEstampar(antes);
-    if (antes.mob) antes.mob.congelado = false;
-  }
+// resaltar (o no) una elegida: con la capa «seleccionada» (no se guarda: es solo lo que se ve); un mob, quieto
+function edResaltar(e, on) {
+  if (!e) return;
+  if (on) e.capaVer = 1;
+  else delete e.capaVer;
+  entEstampar(e);
+  if (e.mob) e.mob.congelado = on;
+}
+// elegir una (o ninguna); sin mantener, las demás elegidas se sueltan
+function edSeleccionar(id, mantener = false) {
+  if (!mantener) edMultiLimpiar();
+  if (ED.sel !== id) edResaltar(ENTS.get(ED.sel), ED.multi.has(ED.sel));
   ED.sel = id;
-  const e = ENTS.get(id);
-  if (e) {
-    e.capaVer = 1; // resaltada con la capa «seleccionada» (no se guarda: es solo lo que se ve)
-    entEstampar(e);
-    if (e.mob) e.mob.congelado = true; // quieto mientras está elegido
-  }
+  ED.multi.delete(id);
+  edResaltar(ENTS.get(id), true);
   edHudInfo();
 }
+function edMultiLimpiar() {
+  for (const id of ED.multi) edResaltar(ENTS.get(id), false);
+  ED.multi.clear();
+}
+// Shift+clic: añadir o quitar de lo elegido (la que se añade pasa a ser la principal)
+function edMultiCambiar(id) {
+  if (!id) return;
+  if (id === ED.sel) {
+    edResaltar(ENTS.get(id), false);
+    const otra = ED.multi.values().next().value ?? null;
+    ED.sel = null;
+    if (otra) ED.multi.delete(otra);
+    ED.sel = otra;
+    return edHudInfo();
+  }
+  if (ED.multi.has(id)) {
+    ED.multi.delete(id);
+    edResaltar(ENTS.get(id), false);
+    return edHudInfo();
+  }
+  if (ED.sel) ED.multi.add(ED.sel);
+  ED.sel = id;
+  edResaltar(ENTS.get(id), true);
+  edHudInfo();
+}
+// todas las elegidas (la principal la primera)
+const edElegidas = () => [ED.sel, ...ED.multi].map(id => ENTS.get(id)).filter(Boolean);
 
 /* ---------------- las piezas del gizmo (entidades que no se guardan) ---------------- */
 const ED_PIEZAS = { x: 'ed_eje_x', y: 'ed_eje_y', z: 'ed_eje_z', c: 'ed_centro' };
@@ -322,6 +361,7 @@ function edPiezas() {
   for (const k in ED_PIEZAS) ED.piezas[k] = crea(ED_PIEZAS[k]);
   for (let i = 0; i < 8; i++) ED.piezas['q' + i] = crea('ed_esquina');
   ED.piezas.pincel = crea('ed_pincel');
+  for (let i = 0; i < TER_ED_ANILLO; i++) ED.piezas['t' + i] = crea('ed_punto');
   return ED.piezas;
 }
 function edPiezasQuitar() {
@@ -368,9 +408,11 @@ function edDibujarPiezas() {
   // el círculo del pincel, en el suelo bajo el ratón
   const pp = ED.modo === 'pincel' && !ED.orb && ED.pincel.pos;
   pon(P.pincel, !!pp, pp || ED.foco, 0, null, ED.pincel.r, ED.pincel.borrar || ED.pincel.trazo?.borrar ? 2 : 0);
+  terEdDibujar(P, pon);
   const e = ENTS.get(ED.sel);
   if (!e) {
-    for (const k in P) if (k !== 'rejilla' && k !== 'pincel') pon(P[k], false);
+    for (const k in ED_PIEZAS) pon(P[k], false);
+    for (let i = 0; i < 8; i++) pon(P['q' + i], false);
     return;
   }
   const c = edCentro(e),
@@ -540,6 +582,8 @@ function edOpEmpezar(tipo, asa, modal = false) {
   if (e.mob && tipo !== 'mover') return (edAviso('Un mob solo se puede mover.'), false);
   const c = edCentro(e),
     A = { tipo, asa, eje: null, id: e.id, antes: edEstado(e), c0: c, modal, p0: edPantalla(c) };
+  // las demás elegidas se mueven con ella (y giran alrededor de ella; escalan cada una en su sitio)
+  A.otros = [...ED.multi].filter(id => ENTS.has(id)).map(id => ({ id, antes: edEstado(ENTS.get(id)) }));
   if (tipo === 'mover') {
     A.eje = asa && asa !== 'c' ? asa : null;
     A.t0 = A.eje ? edEnEje(ray, c, edVec(A.eje)) : edEnSuelo(ray, c[1]);
@@ -599,7 +643,37 @@ function edOpMover(iman) {
     est.escala = k;
   }
   edPoner(e, est);
+  if (A.otros.length) edOpOtros(A, est);
   edHudInfo();
+}
+// lo mismo para las demás elegidas
+function edOpOtros(A, est) {
+  const dp = [0, 1, 2].map(a => est.pos[a] - A.antes.pos[a]),
+    campo = A.tipo === 'girar' && ED_GIRO[A.eje],
+    R = campo === 'giro' ? entRot({ giro: est.giro - A.antes.giro }) : null,
+    f = A.tipo === 'escalar' && !A.eje ? est.escala / A.antes.escala : 1;
+  for (const o of A.otros) {
+    const e = ENTS.get(o.id);
+    if (!e) continue;
+    const b = o.antes,
+      n = { ...b, pos: b.pos.map((v, a) => v + dp[a]) };
+    if (R) {
+      // girar en y: también su sitio, alrededor de la principal
+      const v = [b.pos[0] - A.c0[0], b.pos[1] - A.c0[1], b.pos[2] - A.c0[2]];
+      n.pos = [0, 1, 2].map(a => A.c0[a] + R[a * 3] * v[0] + R[a * 3 + 1] * v[1] + R[a * 3 + 2] * v[2]);
+    }
+    if (!e.mob) {
+      if (campo) n[campo] = (((b[campo] + est[campo] - A.antes[campo]) % TAU) + TAU) % TAU;
+      if (f !== 1) n.escala = clamp(b.escala * f, 0.05, 20);
+      if (A.tipo === 'escalar' && A.eje) {
+        const a = ['x', 'y', 'z'].indexOf(A.eje),
+          q = [...(b.eje || UNO3)];
+        q[a] = clamp(q[a] * ((est.eje || UNO3)[a] / (A.antes.eje || UNO3)[a]), 0.05, 20);
+        n.eje = q;
+      }
+    }
+    edPoner(e, n);
+  }
 }
 // con G: X, Y o Z dejan moverlo solo por ese eje (otra vez la misma tecla: libre), sin saltos
 function edOpEje(k) {
@@ -634,21 +708,28 @@ function edOpAcabar() {
     e = A && ENTS.get(A.id);
   ED.arr = null;
   if (!e) return;
-  const despues = edEstado(e);
-  if (JSON.stringify(despues) !== JSON.stringify(A.antes))
-    edApuntar({ tipo: 'cambiar', id: e.id, antes: A.antes, despues });
+  const pasos = [{ id: e.id, antes: A.antes }, ...A.otros]
+    .filter(o => ENTS.has(o.id))
+    .map(o => ({ tipo: 'cambiar', id: o.id, antes: o.antes, despues: edEstado(ENTS.get(o.id)) }))
+    .filter(p => JSON.stringify(p.despues) !== JSON.stringify(p.antes));
+  if (pasos.length === 1) edApuntar(pasos[0]);
+  else if (pasos.length) edApuntar({ tipo: 'grupo', id: pasos.length + ' cosas', pasos });
 }
 function edOpCancelar() {
   const A = ED.arr,
     e = A && ENTS.get(A.id);
   ED.arr = null;
   if (e) edPoner(e, A.antes);
+  if (A) for (const o of A.otros) if (ENTS.has(o.id)) edPoner(ENTS.get(o.id), o.antes);
   edHudInfo();
 }
 
 /* ---------------- crear, borrar, copiar y pegar ---------------- */
 // lo necesario para volver a crear una entidad (o el mob al que pertenece)
 function edDatos(e) {
+  // una cosa de una celda del terreno: sus datos (con su id, para volver a ponerla igual al deshacer) y su sitio
+  if (e.cosa)
+    return { cosa: JSON.parse(JSON.stringify(e.cosa.it.d)), datos: { id: e.id, proto: e.proto, pos: [...e.pos] } };
   if (e.mob) {
     const m = e.mob;
     return {
@@ -707,6 +788,28 @@ function edMobPoner(e, est) {
 const edCuerpo = m => m.piezas.find(p => !p.noElegir) || m.piezas[0];
 // crear desde edDatos; devuelve la entidad que se elige
 function edPonerDatos(d) {
+  if (d.cosa) return terCosaCrear(d.cosa, d.datos.pos);
+  // en un terreno por celdas, lo nuevo es una cosa de su celda: una entidad, o un mob como foco (uno que vuelve)
+  const pos = (d.mob || d.datos).pos,
+    T = TERRENOS.length && terrenoEn(pos[0], pos[2]);
+  if (T) {
+    const o = d.datos;
+    return terCosaCrear(
+      d.mob
+        ? { tipo: 'mobs', mob: d.mob.tipo, opc: { ...d.mob.opc }, max: 1, r: 2, cada: 30 }
+        : {
+            tipo: 'ent',
+            proto: o.proto,
+            giro: o.giro || 0,
+            ...(o.giroX ? { giroX: o.giroX } : {}),
+            ...(o.giroZ ? { giroZ: o.giroZ } : {}),
+            escala: o.escala || 1,
+            ...(o.eje ? { eje: o.eje } : {}),
+            ...(o.capa ? { capa: o.capa } : {})
+          },
+      pos
+    );
+  }
   if (d.mob) {
     const m = mobCrear(d.mob.tipo, d.mob.pos, d.mob.opc),
       e = edCuerpo(m);
@@ -728,6 +831,7 @@ function edPonerDatos(d) {
 }
 function edQuitar(e) {
   if (ED.sel === e.id) edSeleccionar(null);
+  ED.multi.delete(e.id);
   if (e.mob) mobBorrar(e.mob);
   else entBorrar(e.id);
 }
@@ -746,28 +850,63 @@ function edCrear(d, avisar = true) {
   return e;
 }
 function edBorrarSel() {
-  const e = ENTS.get(ED.sel);
-  if (!e || ED.arr) return;
-  const n = e.mob ? e.mob.id : e.id;
-  edApuntar({ tipo: 'borrar', id: e.id, ...edDatos(e) });
-  edQuitar(e);
-  edAviso('Borrado ' + n + ' (Ctrl+Z para recuperarlo).');
+  const L = edElegidas();
+  if (!L.length || ED.arr) return;
+  if (L.length === 1) {
+    const e = L[0],
+      n = e.mob ? e.mob.id : e.id;
+    edApuntar({ tipo: 'borrar', id: e.id, ...edDatos(e) });
+    edQuitar(e);
+    return edAviso('Borrado ' + n + ' (Ctrl+Z para recuperarlo).');
+  }
+  const pasos = L.map(e => ({ tipo: 'borrar', id: e.id, ...edDatos(e) }));
+  edSeleccionar(null);
+  for (const e of L) if (ENTS.has(e.id)) edQuitar(e);
+  edApuntar({ tipo: 'grupo', id: pasos.length + ' cosas', pasos });
+  edAviso(`Borradas ${pasos.length} cosas (Ctrl+Z para recuperarlas).`);
 }
 function edCopiar() {
-  const e = ENTS.get(ED.sel);
-  if (!e) return edAviso('Nada que copiar.');
-  ED.copia = edDatos(e);
-  edAviso('Copiado ' + (e.mob ? e.mob.id : e.id) + ' (Ctrl+V para pegarlo bajo el ratón).');
+  const L = edElegidas();
+  if (!L.length) return edAviso('Nada que copiar.');
+  ED.copia = L.map(edDatos);
+  edAviso(
+    (L.length > 1 ? `Copiadas ${L.length} cosas` : 'Copiado ' + (L[0].mob ? L[0].mob.id : L[0].id)) +
+      ' (Ctrl+V para pegar bajo el ratón).'
+  );
 }
+// pegar lo copiado bajo el ratón (varias: como estaban entre ellas, con la principal bajo el ratón)
 function edPegar() {
   if (!ED.copia) return edAviso('Nada copiado (Ctrl+C).');
-  const d = JSON.parse(JSON.stringify(ED.copia)),
-    o = d.mob || d.datos,
-    p = edSueloRaton(...ED.raton) || [o.pos[0] + 0.6, o.pos[1], o.pos[2] + 0.6];
-  o.pos = p;
-  delete o.id; // (uno nuevo: ids nuevos)
-  delete o.mid;
-  edCrear(d);
+  const L = JSON.parse(JSON.stringify(ED.copia)),
+    o0 = L[0].mob || L[0].datos,
+    p = edSueloRaton(...ED.raton) || [o0.pos[0] + 0.6, o0.pos[1], o0.pos[2] + 0.6],
+    dp = [0, 1, 2].map(a => p[a] - o0.pos[a]);
+  if (L.length === 1) {
+    o0.pos = p;
+    delete o0.id; // (uno nuevo: ids nuevos)
+    delete o0.mid;
+    if (L[0].cosa) delete L[0].cosa.id;
+    return edCrear(L[0]);
+  }
+  const pasos = [];
+  edSeleccionar(null);
+  for (const d of L) {
+    const o = d.mob || d.datos;
+    o.pos = o.pos.map((v, a) => v + dp[a]);
+    if (!d.mob) o.pos[1] = groundAt(o.pos[0], o.pos[2], o.pos[1] + 2) ?? o.pos[1];
+    delete o.id;
+    delete o.mid;
+    if (d.cosa) delete d.cosa.id;
+    try {
+      const e = edPonerDatos(d);
+      pasos.push({ tipo: 'crear', id: e.id, ...edDatos(e) });
+      if (pasos.length === 1) edSeleccionar(e.id);
+      else edMultiCambiar(e.id);
+    } catch (err) {
+      edAviso(err.message);
+    }
+  }
+  if (pasos.length) edApuntar({ tipo: 'grupo', id: pasos.length + ' cosas', pasos });
 }
 
 /* ---------------- deshacer y rehacer ---------------- */
@@ -782,6 +921,13 @@ function edAplicar(paso, alReves) {
     if (e) edPoner(e, alReves ? paso.antes : paso.despues);
   } else if (paso.tipo === 'trazo') {
     pincelAplicar(paso, alReves);
+  } else if (paso.tipo === 'terreno') {
+    terEdAplicar(paso, alReves);
+  } else if (paso.tipo === 'cosa') {
+    const e = ENTS.get(paso.id);
+    if (e && e.cosa) terCosaCambiar(e, alReves ? paso.antes : paso.despues);
+  } else if (paso.tipo === 'grupo') {
+    for (const p of alReves ? [...paso.pasos].reverse() : paso.pasos) edAplicar(p, alReves);
   } else if (paso.tipo === 'mob') {
     const e = ENTS.get(paso.id);
     if (e && e.mob) edMobPoner(e, alReves ? paso.antes : paso.despues);
@@ -801,7 +947,7 @@ function edAplicar(paso, alReves) {
       }
     }
   }
-  if (ED.sel && ENTS.has(ED.sel)) edSeleccionar(ED.sel);
+  if (ED.sel && ENTS.has(ED.sel)) edSeleccionar(ED.sel, true);
 }
 function edDeshacer(rehacer) {
   if (ED.arr) return;
@@ -813,7 +959,16 @@ function edDeshacer(rehacer) {
   a.push(paso);
   edAviso(
     (rehacer ? 'Rehecho: ' : 'Deshecho: ') +
-      { cambiar: 'cambiar ', mob: 'cambiar ', crear: 'crear ', borrar: 'borrar ', trazo: 'pincel ' }[paso.tipo] +
+      {
+        cambiar: 'cambiar ',
+        mob: 'cambiar ',
+        crear: 'crear ',
+        borrar: 'borrar ',
+        trazo: 'pincel ',
+        terreno: 'terreno ',
+        cosa: 'cambiar ',
+        grupo: ''
+      }[paso.tipo] +
       paso.id
   );
 }
@@ -840,10 +995,13 @@ function edPaso(dtR, t) {
   }
   const rc = edCamara();
   edCamaraLeer({ yaw: rc.yaw, pitch: rc.pitch, dist: rc.dist, target: [rc.tx, rc.ty, rc.tz], time: t });
-  if (ED.sel && !ENTS.has(ED.sel)) edSeleccionar(null);
+  if (ED.sel && !ENTS.has(ED.sel)) edSeleccionar(null, true);
+  for (const id of ED.multi) if (!ENTS.has(id)) ED.multi.delete(id); // (se fue con su celda)
+  terEdPaso(dtR);
+  edListaPaso();
   if (!ED.arr && !ED.orb) ED.eje = edAsa(...ED.raton);
   canvas.style.cursor =
-    ED.modo === 'pincel' && !ED.orb
+    (ED.modo === 'pincel' || ED.modo === 'terreno') && !ED.orb
       ? 'crosshair'
       : ED.arr
         ? ED.arr.modal
@@ -877,11 +1035,13 @@ canvas.addEventListener('pointerdown', e => {
   else if (e.button === 2) ED.orb = { x: e.clientX, y: e.clientY, mover: false };
   else if (e.button === 0) {
     if (ED.modo === 'pincel') return void pincelRaton('bajar', e);
-    const asa = edAsa(e.clientX, e.clientY);
+    if (ED.modo === 'terreno') return void terEdRaton('bajar', e);
+    const asa = !e.shiftKey && edAsa(e.clientX, e.clientY);
     if (asa && edOpEmpezar(ED_OP_ASA[asa] || 'escalar', asa)) return;
     const ray = edRayo(e.clientX, e.clientY),
       ent = ray && edElegir(ray);
-    edSeleccionar(ent ? ent.id : null);
+    if (e.shiftKey) edMultiCambiar(ent ? ent.id : null);
+    else edSeleccionar(ent ? ent.id : null);
   }
 });
 canvas.addEventListener('pointermove', e => {
@@ -904,12 +1064,14 @@ canvas.addEventListener('pointermove', e => {
     return;
   }
   if (ED.modo === 'pincel') return void pincelRaton('mover', e);
+  if (ED.modo === 'terreno') return void terEdRaton('mover', e);
   if (ED.arr) edOpMover(e.ctrlKey);
 });
 const edSoltar = () => {
   if (!ED.on) return;
   if (ED.arr && !ED.arr.modal) edOpAcabar();
   if (ED.pincel.trazo) pincelRaton('soltar');
+  if (ED.ter.trazo) terEdRaton('soltar');
   ED.orb = null;
 };
 canvas.addEventListener('pointerup', edSoltar);
@@ -953,7 +1115,8 @@ addEventListener('keydown', e => {
     else if (A.modal && (e.code === 'Enter' || e.code === 'NumpadEnter')) edOpAcabar();
     return;
   }
-  if (ED_TECLA_OP[e.code]) {
+  if (ED.modo === 'terreno' && terEdTecla(e.code)) return;
+  if (ED_TECLA_OP[e.code] && !(e.code === 'KeyS' && ED.modo === 'terreno')) {
     const op = ED_TECLA_OP[e.code];
     if (!ENTS.get(ED.sel)?.mob) edHerramienta(op);
     if (ED.sel && edOpEmpezar(op, null, true))
@@ -968,13 +1131,17 @@ addEventListener('keydown', e => {
     if (s) ED.foco = edCentro(s);
   } else if (e.code === 'KeyB') edBiblioteca();
   else if (e.code === 'KeyP') edHerramienta('pincel');
+  else if (e.code === 'KeyT') edHerramienta('terreno');
+  else if (e.code === 'KeyL') edPanelIzq('lista');
+  else if (e.code === 'KeyK') edPanelIzq('capas');
 });
 addEventListener('keyup', e => ED.teclas.delete(e.code));
 addEventListener('blur', () => ED.teclas.clear());
 // cambiar de herramienta (barra de arriba o G/R/S)
 function edHerramienta(modo) {
   ED.modo = modo;
-  if (modo === 'pincel') edSeleccionar(null); // (con el pincel no se elige: se pinta)
+  if (modo === 'pincel' || modo === 'terreno') edSeleccionar(null); // (con el pincel no se elige: se pinta)
+  if (ED.ter.trazo && modo !== 'terreno') terEdRaton('soltar');
   edBarra();
   edProps();
 }
@@ -984,7 +1151,7 @@ const edHudEl = document.createElement('div');
 edHudEl.id = 'edHud';
 edHudEl.innerHTML =
   '<div class="ed-cab"><b>EDITOR</b> <span id="edInfo"></span></div>' +
-  '<div class="ed-ayuda">clic: elegir · G/R/S: mover/girar/escalar (X/Y/Z: eje) · Ctrl: imán · clic der.: orbitar (+WASD/QE: volar) · Shift+clic der.: desplazar · rueda: zoom · F: centrar · Ctrl+C/V · Supr · Ctrl+Z / Ctrl+Shift+Z · P: pincel · B: biblioteca · F2: salir</div>' +
+  '<div class="ed-ayuda">clic: elegir · G/R/S: mover/girar/escalar (X/Y/Z: eje) · Ctrl: imán · clic der.: orbitar (+WASD/QE: volar) · Shift+clic der.: desplazar · rueda: zoom · F: centrar · Ctrl+C/V · Supr · Ctrl+Z / Ctrl+Shift+Z · Shift+clic: elegir varias · P: pincel · T: terreno · B: biblioteca · L: lista · K: capas · F2: salir</div>' +
   '<div class="ed-aviso" id="edAviso"></div>';
 document.body.appendChild(edHudEl);
 function edHud(on) {

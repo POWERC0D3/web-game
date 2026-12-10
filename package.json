@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
-    "serve": "python3 -m http.server 8000",
+    "serve": "node scripts/servir.mjs",
     "check": "node scripts/build.mjs && eslint game-app.mjs && prettier --check \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs",
     "test": "python3 tests/humo.py",
     "publicar": "node scripts/publicar.mjs",

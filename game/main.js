@@ -11,7 +11,9 @@
 //@include mundo/terreno.js
 //@include mundo/terreno-anillos.js
 //@include mundo/terreno-vivo.js
+//@include mundo/generador.js
 //@include mundo/banco-terreno.js
+//@include mundo/mundos.js
 //@include mundo/prototipos.js
 //@include mundo/protos-prueba.js
 //@include mundo/catalogo-isla.js
@@ -60,9 +62,12 @@
 //@include ui/panel-rendimiento.js
 //@include ui/comandos.js
 //@include ui/medir-mundo.js
+//@include ui/comandos-mundo.js
 //@include editor/editor.js
 //@include editor/editor-paneles.js
 //@include editor/editor-pincel.js
+//@include editor/editor-terreno.js
+//@include editor/editor-mundo.js
 //@include nucleo/depurar.js
 //@include visual/estilo.js
 //@include visual/personaje-legible.js

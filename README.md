@@ -9,10 +9,11 @@ Demo pública: https://claude.ai/artifact/K2acXTaS6D35DTAsQdee8s
 
 ```
 node scripts/build.mjs        # junta game/ en game-app.mjs
-python3 -m http.server 8000   # y abre http://localhost:8000/
+node scripts/servir.mjs       # y abre http://localhost:8000/
 ```
 
-(o `npm run build` y `npm run serve`). Los módulos no cargan desde `file://`, hace falta servirlo.
+(o `npm run build` y `npm run serve`). Los módulos no cargan desde `file://`, hace falta servirlo. Con
+`scripts/servir.mjs` el editor también puede guardar los mundos en `mundos/`.
 
 Antes de subir cambios: `npm run check` (build + ESLint + Prettier) y `npm test` (prueba de humo).
 

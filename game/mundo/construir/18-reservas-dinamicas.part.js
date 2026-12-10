@@ -177,7 +177,7 @@
   /* --- espacio vacío que se reparte mientras juegas: mapas generados, entidades y el banco de terreno (ver
      mundo/espacio.js). Va dentro del tramo dinámico (dyn0…star0) para que también aparezca poco a poco a tu alrededor --- */
   ESPACIO.i0 = B.count();
-  ESPACIO.n = ESPACIO.base + BANCO.n;
+  ESPACIO.n = ESPACIO.base + TER_RESERVA.n;
   for (let k = 0; k < ESPACIO.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {}); // con alpha 1: los de alpha casi 0 se descartan al construir
   const star0 = B.count();
   for (let n = 0; n < 700; n++) {

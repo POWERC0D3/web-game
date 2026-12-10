@@ -222,3 +222,24 @@ Lo que sale de aquí:
 2. **Los choques ya no dependen de cuántas entidades haya**: solo se miran las de la casilla del personaje.
 3. **El agua es lo más caro de lo nuevo** (~0,25 ms por fotograma junto a una charca): se anima en la CPU como la del
    río. Si hubiera mucha agua (lagos, ríos largos) convendría pasarla al shader.
+
+### Fase 5: editor del mundo
+
+Mundos guardados en archivos (generador base + lo editado por regiones) y el editor de terreno y de lo vivo. Medido
+en un mundo de 320 m (receta colinas), con el editor abierto:
+
+| | Ahora |
+|---|---|
+| Una pincelada de radio 6 m (~450 puntos de la rejilla) | 0,3 ms |
+| Esculpir sin parar (subir, bajar, suavizar, pintar): fotograma mediano / p95 / peor | 5,9 / 6,1 / 24 ms |
+| Primer trazo de la sesión (una vez) | 106 ms |
+| Quieto, para comparar | 5,9 / 6,0 ms |
+| Guardar, recargar y volver: alturas, agua y cosas | iguales |
+
+Lo que sale de aquí:
+1. **Esculpir no se nota**: los puntos se cambian en la CPU al momento y los splats de las celdas tocadas se rehacen
+   en los hilos; mientras llegan se ve la celda de antes (nunca hay hueco). Cada celda se rehace como mucho una vez a
+   la vez (si se vuelve a tocar, se repite al acabar).
+2. **El pico de ~24 ms al soltar** es copiar las celdas rehechas al búfer de golpe; el del primer trazo, preparar
+   las piezas por primera vez. Si molestara, se pueden repartir entre fotogramas como al cargar.
+

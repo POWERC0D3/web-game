@@ -10,6 +10,11 @@
    - Formato de archivo de una celda: celdaABinario / celdaDeBinario (alturas en cm).
    - Con fuente (terrenoNuevo(…, { fuente, limites })), los datos de cada celda se piden al hacer falta y el gestor de
      anillos (mundo/terreno-anillos.js) decide cada fotograma qué celdas tienen splats: las cercanas sí, las lejanas no.
+     Si la fuente tarda (lee archivos), T.listo(T, cx, cz) dice si ya puede dar esa celda (si no, empieza a leerla y
+     la celda espera: terrenoEsperando).
+   - Editar: terPunto / terPuntoPoner leen y cambian un punto de la rejilla en todas las celdas que lo comparten (y las
+     marcan como cambiadas: T.alEditar); terrenoRehacer vuelve a generar los splats de una celda sin dejar hueco (los
+     de antes siguen hasta que llegan los nuevos).
    Uso: T = terrenoNuevo('nombre', x, z, { fuente(T, c) → rellena c.alt, c.mat, c.piezas (y si quiere c.agua y c.cosas),
    limites: [cx0, cz0, cx1, cz1] });
    sin fuente: c = terrenoCelda(T, cx, cz, true), rellenarla y terrenoCargar(T, c). terrenoDescargar(T, c) quita sus
@@ -49,13 +54,15 @@ const TERRENOS = [];
 const terClave = (cx, cz) => cx + ',' + cz;
 const terCuantizar = h => Math.round(h * 100) / 100; // las alturas van en cm (así el archivo las guarda exactas)
 
-function terrenoNuevo(nombre, x, z, { fuente = null, limites = null } = {}) {
+function terrenoNuevo(nombre, x, z, { fuente = null, limites = null, listo = null, alEditar = null } = {}) {
   const T = {
     nombre,
     x,
     z,
     fuente,
     limites,
+    listo,
+    alEditar,
     centro: [x, z], // (dónde mira el gestor de anillos)
     huecos: 0,
     tLlegada: 0,
@@ -105,6 +112,7 @@ const terDentro = (T, cx, cz) =>
 function terrenoDatos(T, cx, cz) {
   let c = T.celdas.get(terClave(cx, cz));
   if (c || !T.fuente || !terDentro(T, cx, cz)) return c || null;
+  if (T.listo && !T.listo(T, cx, cz)) return null; // (aún leyéndola)
   const t0 = performance.now();
   c = terrenoCelda(T, cx, cz, true);
   T.fuente(T, c);
@@ -118,6 +126,16 @@ const terCeldaEn = (T, x, z) => terrenoDatos(T, Math.floor((x - T.x) / TER_CELDA
 function terrenoEn(x, z) {
   for (const T of TERRENOS) if (terCeldaEn(T, x, z)) return T;
   return null;
+}
+// ¿hay en (x, z) un terreno cuyos datos aún se están leyendo? (el personaje espera ahí sin caerse)
+function terrenoEsperando(x, z) {
+  for (const T of TERRENOS) {
+    if (!T.listo) continue;
+    const cx = Math.floor((x - T.x) / TER_CELDA),
+      cz = Math.floor((z - T.z) / TER_CELDA);
+    if (terDentro(T, cx, cz) && !T.celdas.has(terClave(cx, cz)) && !T.listo(T, cx, cz)) return true;
+  }
+  return false;
 }
 // la altura del suelo en (x, z): bilineal entre los cuatro puntos de su cuadro (null fuera de las celdas con datos)
 function terrenoAltura(T, x, z) {
@@ -369,9 +387,10 @@ function terHiloAcabo(h, { id, r, ms }) {
   terRepartir();
 }
 function terCeldaHecha(tarea, r, ms) {
-  const { T, c, vez } = tarea;
+  const { T, c, vez, rehacer } = tarea;
   T.msHilo += ms;
   T.generadas++;
+  if (rehacer) return T.listas.push({ c, vez, r, rehacer });
   if (c.vez !== vez || c.estado !== 'generando') return T.pendientes--; // la descargaron mientras tanto
   T.listas.push({ c, vez, r });
 }
@@ -394,7 +413,11 @@ function terrenoPaso() {
   for (const T of TERRENOS) {
     let hechos = 0;
     while (T.listas.length && (hechos === 0 || hechos + T.listas[0].r.n <= TER_PRESUPUESTO)) {
-      const { c, vez, r } = T.listas.shift();
+      const { c, vez, r, rehacer } = T.listas.shift();
+      if (rehacer) {
+        hechos += terRehecha(T, c, vez, r);
+        continue;
+      }
       T.pendientes--;
       if (c.vez !== vez || c.estado !== 'generando') continue;
       let i0 = espacioPedir(r.n, { fila: true });
@@ -425,6 +448,7 @@ function terrenoPaso() {
       hechos += r.n + terVivosPoner(T, c);
       T.msCopia += performance.now() - tc;
       T.copiadas++;
+      if (c.otraVez) terrenoRehacer(T, c); // (la editaron mientras se generaba)
       G.marks = null;
     }
     if (T.t0 && !T.pendientes) {
@@ -441,13 +465,102 @@ function terrenoDescargar(T, c) {
     G.marks = null;
   }
   // si aún esperaba en la cola, fuera de ella (si ya la tiene un hilo, al volver se tira: ver terCeldaHecha)
-  const k = TER_HILOS.cola.findIndex(t => t.c === c);
-  if (k >= 0) {
-    TER_HILOS.cola.splice(k, 1);
-    T.pendientes--;
-  }
+  for (let k = TER_HILOS.cola.length - 1; k >= 0; k--)
+    if (TER_HILOS.cola[k].c === c) {
+      if (!TER_HILOS.cola[k].rehacer) T.pendientes--;
+      TER_HILOS.cola.splice(k, 1);
+    }
   c.vez++;
-  Object.assign(c, { i0: -1, n: 0, aguaN: 0, estado: 'datos' });
+  Object.assign(c, { i0: -1, n: 0, aguaN: 0, estado: 'datos', rehaciendo: false, otraVez: false });
+}
+// volver a generar los splats de una celda con splats (tras editarla). Los de antes se quedan hasta que llegan los
+// nuevos; si ya se estaba rehaciendo, se rehace otra vez al acabar
+function terrenoRehacer(T, c) {
+  if (c.estado === 'generando' || c.rehaciendo) {
+    c.otraVez = true;
+    return;
+  }
+  c.otraVez = false;
+  if (c.estado !== 'lista') return;
+  c.rehaciendo = true;
+  TER_HILOS.cola.push({ T, c, vez: c.vez, rehacer: true });
+  terRepartir();
+}
+// llegan los splats rehechos: a un tramo nuevo y fuera el de antes (sin sitio, se queda lo de antes). Devuelve los
+// splats copiados
+function terRehecha(T, c, vez, r) {
+  c.rehaciendo = false;
+  if (c.vez !== vez || c.estado !== 'lista') return 0;
+  const i0 = espacioPedir(r.n, { fila: true });
+  if (i0 < 0) {
+    if (c.otraVez) terrenoRehacer(T, c);
+    return 0;
+  }
+  G.D.set(r.datos, i0 * 16);
+  espacioMarcar(i0, r.n);
+  espacioSoltar(c.i0, c.n);
+  T.splats += r.n - c.n;
+  Object.assign(c, {
+    i0,
+    n: r.n,
+    aguaI: i0 + r.suelo,
+    aguaN: r.agua,
+    aguaVista: false,
+    cuenta: { suelo: r.suelo, agua: r.agua, hierba: r.hierba, piezas: r.piezas }
+  });
+  G.marks = null;
+  if (c.otraVez) terrenoRehacer(T, c);
+  return r.n;
+}
+
+/* ---------------- editar puntos de la rejilla ---------------- */
+// un punto de la rejilla del terreno (gu, gv: índices globales, desde la esquina T.x, T.z) está en hasta 4 celdas (las
+// que lo tienen en su borde). Leerlo de la suya; null si no hay datos
+function terPunto(T, gu, gv, campo = 'alt') {
+  const N = TER_N,
+    c = terrenoDatos(T, Math.floor(gu / N), Math.floor(gv / N));
+  if (!c) return null;
+  const k = gu - c.cx * N + (gv - c.cz * N) * (N + 1);
+  return campo === 'agua' ? (c.agua ? c.agua[k] : NaN) : c[campo][k];
+}
+// cambiarlo en todas sus celdas (las que tengan datos); devuelve las celdas tocadas (en ok, un Set)
+function terPuntoPoner(T, gu, gv, campo, v, ok) {
+  const N = TER_N,
+    P = N + 1,
+    cxs = gu % N === 0 ? [gu / N - 1, gu / N] : [Math.floor(gu / N)],
+    czs = gv % N === 0 ? [gv / N - 1, gv / N] : [Math.floor(gv / N)];
+  for (const cx of cxs)
+    for (const cz of czs) {
+      const c = terrenoDatos(T, cx, cz);
+      if (!c) continue;
+      const k = gu - cx * N + (gv - cz * N) * P;
+      if (campo === 'agua') {
+        if (!c.agua) {
+          if (!(v === v)) continue;
+          c.agua = new Float32Array(P * P).fill(NaN);
+        }
+        c.agua[k] = v;
+      } else c[campo][k] = v;
+      c.formas = null; // (las piezas se ponen a la altura del suelo)
+      c.editada = true; // (no se olvida al alejarse: ver terAnillo)
+      if (ok) ok.add(c);
+    }
+}
+// tras editar unas celdas: avisar a quien guarda (el mundo) y rehacer sus splats y los de las vecinas que comparten
+// el margen (2 puntos: ver terrenoEntrada). Quien sabe qué puntos ha tocado puede dar ya las celdas que rehacer
+function terrenoEditado(T, celdas, rehacer = null) {
+  const todas = !rehacer;
+  rehacer ||= new Set();
+  for (const c of celdas) {
+    if (T.alEditar) T.alEditar(T, c);
+    if (todas)
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const v = T.celdas.get(terClave(c.cx + dx, c.cz + dz));
+          if (v) rehacer.add(v);
+        }
+  }
+  for (const c of rehacer) terrenoRehacer(T, c);
 }
 function terrenoQuitar(T) {
   for (const c of T.celdas.values()) terrenoDescargar(T, c);

@@ -237,7 +237,7 @@ function vivosInfo(listas) {
     agua = 0,
     fallos = 0;
   for (const c of listas) {
-    for (const v of c.vivos || []) if (v.proto) ents++;
+    for (const it of c.vivos || []) if (it.d.tipo === 'ent') ents++;
     agua += c.aguaN || 0;
     fallos += c.fallos || 0;
   }

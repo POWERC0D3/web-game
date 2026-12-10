@@ -10,51 +10,206 @@
      foco). Los mobs de una celda que se va, se van con ella (y los que se meten en una celda sin cargar, también).
    El agua de las celdas (c.agua: su altura en cada punto) la generan los hilos con el suelo; aquí se anima su color
    cerca del personaje (terAguaPaso, como el de los charcos) y se mira si el personaje está dentro (terrenoMojado). */
+// (c.vivos: lo puesto de cada cosa, { d: sus datos, e: su entidad (la de una cosa 'ent', o en el editor la marca de
+// las demás), v: la luz, el sonido o el foco })
 function terVivosPoner(T, c) {
   let n = 0;
   c.vivos = [];
   c.fallos = 0;
-  for (const d of c.cosas || []) {
-    const p = [d.x, (terrenoAltura(T, d.x, d.z) ?? 0) + (d.dy || 0), d.z];
+  for (const d of c.cosas || [])
     try {
-      if (d.tipo === 'ent') {
-        const e = entCrear({
-          proto: d.proto,
-          pos: p,
-          giro: d.giro || 0,
-          escala: d.escala || 1,
-          id: d.id ? `${T.nombre}/${d.id}` : undefined,
-          guardar: false
-        });
-        c.vivos.push(e);
-        n += e.n;
-      } else if (d.tipo === 'luz') c.vivos.push(vivoLuz(p, d));
-      else if (d.tipo === 'sonido') c.vivos.push(vivoSonido(p, d));
-      else if (d.tipo === 'mobs') {
-        if (!MOB_TIPOS[d.mob]) throw new Error(`No hay ningún mob «${d.mob}».`);
-        const f = { T, c, d, p, mobs: new Set(), espera: 0, lleno: false, de: 'focos' };
-        VIVOS.focos.add(f);
-        c.vivos.push(f);
-      } else throw new Error(`Cosa de tipo desconocido «${d.tipo}».`);
+      n += terCosaPoner(T, c, d);
     } catch (err) {
       c.fallos++;
     }
-  }
   return n;
 }
-function terVivosQuitar(T, c) {
-  for (const v of c.vivos || []) {
-    if (v.proto) entBorrar(v.id, false);
-    else {
-      vivoQuitar(v);
-      if (v.mobs)
-        for (const id of v.mobs) {
-          const m = MOBS.get(id);
-          if (m) mobBorrar(m);
-        }
+// poner una cosa de una celda con splats; devuelve los splats que ocupa
+const terCosaY = (T, d) => (terrenoAltura(T, d.x, d.z) ?? 0) + (d.dy || 0);
+function terCosaPoner(T, c, d) {
+  const p = [d.x, terCosaY(T, d), d.z],
+    it = { d, e: null, v: null };
+  if (d.tipo === 'ent')
+    it.e = entCrear({
+      proto: d.proto,
+      pos: p,
+      giro: d.giro || 0,
+      giroX: d.giroX || 0,
+      giroZ: d.giroZ || 0,
+      escala: d.escala || 1,
+      eje: d.eje || null,
+      capa: d.capa || 0,
+      visible: d.visible ?? true,
+      id: `${T.nombre}/${d.id}`,
+      guardar: false
+    });
+  else it.v = terVivoDe(T, c, d, p);
+  c.vivos.push(it);
+  if (it.e) it.e.cosa = { T, c, it };
+  else if (ED.on) terMarca(T, c, it);
+  return it.e ? it.e.n : 0;
+}
+// la luz, el sonido o el foco de una cosa
+function terVivoDe(T, c, d, p) {
+  if (d.tipo === 'luz') return vivoLuz(p, d);
+  if (d.tipo === 'sonido') return vivoSonido(p, d);
+  if (d.tipo === 'mobs') {
+    if (!MOB_TIPOS[d.mob]) throw new Error(`No hay ningún mob «${d.mob}».`);
+    const f = { T, c, d, p, mobs: new Set(), espera: 0, lleno: false, de: 'focos' };
+    VIVOS.focos.add(f);
+    return f;
+  }
+  throw new Error(`Cosa de tipo desconocido «${d.tipo}».`);
+}
+function terVivoQuitar(v) {
+  if (!v) return;
+  vivoQuitar(v);
+  if (v.mobs)
+    for (const id of v.mobs) {
+      const m = MOBS.get(id);
+      if (m) mobBorrar(m);
     }
+}
+function terVivosQuitar(T, c) {
+  for (const it of c.vivos || []) {
+    if (it.e) entBorrar(it.e.id, false);
+    terVivoQuitar(it.v);
   }
   c.vivos = null;
+}
+
+/* ---------------- editar las cosas (desde el editor) ----------------
+   Las entidades de las cosas llevan e.cosa = { T, c, it }: al cambiarlas (entCambiar) sus datos se ponen al día
+   (terCosaSync) y al borrarlas se quitan de su celda (terCosaQuitar). Las luces, los sonidos y los focos no se ven:
+   con el editor abierto cada uno tiene una marca (una entidad del editor, ed_marca_<tipo>) que se elige y se mueve
+   como una entidad más. Cada cambio avisa al terreno (T.alEditar: el mundo lo apunta para guardarlo). */
+function terMarca(T, c, it) {
+  try {
+    it.e = entCrear({
+      proto: 'ed_marca_' + it.d.tipo,
+      pos: [it.d.x, terCosaY(T, it.d), it.d.z],
+      guardar: false,
+      choca: false,
+      id: `${T.nombre}/${it.d.id}`
+    });
+    it.e.cosa = { T, c, it };
+    it.e.marca = true;
+  } catch (err) {}
+}
+// poner o quitar las marcas de todas las cosas cargadas (al abrir y cerrar el editor)
+function terMarcas(on) {
+  for (const T of TERRENOS)
+    for (const c of T.celdas.values())
+      for (const it of c.vivos || []) {
+        if (it.d.tipo === 'ent') continue;
+        if (on && !it.e) terMarca(T, c, it);
+        else if (!on && it.e) {
+          const e = it.e;
+          it.e = null;
+          entBorrar(e.id, false);
+        }
+      }
+}
+// una cosa nueva desde el editor (la entidad o la marca), en la celda de pos (que tiene que tener splats). cosa: sus
+// datos sin sitio (con id, si es para volver a ponerla al deshacer)
+function terCosaCrear(cosa, pos) {
+  const T = terrenoEn(pos[0], pos[2]),
+    c = T && terCeldaEn(T, pos[0], pos[2]);
+  if (!c || c.estado !== 'lista') throw new Error('Ahí no hay terreno cargado.');
+  const d = JSON.parse(JSON.stringify(cosa));
+  d.x = r3(pos[0]);
+  d.z = r3(pos[2]);
+  d.dy = r3(pos[1] - (terrenoAltura(T, pos[0], pos[2]) ?? pos[1]));
+  if (!d.id || terCosaId(T, d.id)) d.id = terCosaIdNuevo(T, d);
+  c.cosas.push(d);
+  terCosaPoner(T, c, d);
+  terCosaEditada(T, c);
+  return c.vivos.at(-1).e;
+}
+// ¿hay ya una cosa con ese id en las celdas cargadas?
+const terCosaId = (T, id) => ENTS.has(`${T.nombre}/${id}`);
+function terCosaIdNuevo(T, d) {
+  const base = d.tipo === 'ent' ? d.proto : d.tipo;
+  let id;
+  do id = `${base}-${Math.random().toString(36).slice(2, 8)}`;
+  while (terCosaId(T, id));
+  return id;
+}
+// los datos de una cosa al día con su entidad (tras moverla, girarla…); si pasa a otra celda, se va a ella
+function terCosaSync(e) {
+  const { T, it } = e.cosa,
+    d = it.d;
+  let c = e.cosa.c;
+  d.x = r3(e.pos[0]);
+  d.z = r3(e.pos[2]);
+  d.dy = r3(e.pos[1] - (terrenoAltura(T, e.pos[0], e.pos[2]) ?? e.pos[1]));
+  if (d.tipo === 'ent') {
+    d.proto = e.proto;
+    d.giro = r3(e.giro);
+    for (const k of ['giroX', 'giroZ', 'capa']) {
+      if (e[k]) d[k] = k === 'capa' ? e[k] : r3(e[k]);
+      else delete d[k];
+    }
+    d.escala = r3(e.escala);
+    if (e.eje) d.eje = e.eje.map(r3);
+    else delete d.eje;
+    if (e.visible === false) d.visible = false;
+    else delete d.visible;
+  } else if (it.v) {
+    it.v.p[0] = e.pos[0];
+    it.v.p[1] = e.pos[1];
+    it.v.p[2] = e.pos[2];
+  }
+  const c2 = terCeldaEn(T, d.x, d.z);
+  if (c2 && c2 !== c && c2.vivos) {
+    c.cosas.splice(c.cosas.indexOf(d), 1);
+    c.vivos.splice(c.vivos.indexOf(it), 1);
+    terCosaEditada(T, c);
+    c2.cosas.push(d);
+    c2.vivos.push(it);
+    if (it.v && it.v.c) it.v.c = c2;
+    e.cosa.c = c = c2;
+  }
+  terCosaEditada(T, c);
+}
+// cambiar los datos de una cosa que no es entidad (luz, sonido, foco): se vuelve a poner con los nuevos
+function terCosaCambiar(e, nuevos) {
+  const { T, c, it } = e.cosa,
+    d = it.d;
+  for (const k of Object.keys(d)) if (!['tipo', 'id', 'x', 'z', 'dy'].includes(k)) delete d[k];
+  for (const k in nuevos) if (!['tipo', 'id', 'x', 'z', 'dy'].includes(k)) d[k] = nuevos[k];
+  terVivoQuitar(it.v);
+  it.v = terVivoDe(T, c, d, [d.x, terCosaY(T, d), d.z]);
+  terCosaEditada(T, c);
+}
+// borrada desde el editor: fuera de su celda
+function terCosaQuitar(e) {
+  const { T, c, it } = e.cosa;
+  const k = c.cosas.indexOf(it.d);
+  if (k >= 0) c.cosas.splice(k, 1);
+  if (c.vivos) {
+    const j = c.vivos.indexOf(it);
+    if (j >= 0) c.vivos.splice(j, 1);
+  }
+  terVivoQuitar(it.v);
+  terCosaEditada(T, c);
+}
+const terCosaEditada = (T, c) => {
+  c.editada = true;
+  if (T.alEditar) T.alEditar(T, c);
+};
+// tras esculpir: las cosas de unas celdas vuelven a quedar a su altura sobre el suelo nuevo
+function terCosasAlSuelo(T, celdas) {
+  for (const c of celdas)
+    for (const it of c.vivos || []) {
+      if (!it.e) continue;
+      const y = terCosaY(T, it.d);
+      if (Math.abs(y - it.e.pos[1]) < 1e-3) continue;
+      it.e.sinSync = true;
+      entCambiar(it.e.id, { pos: [it.e.pos[0], y, it.e.pos[2]] });
+      it.e.sinSync = false;
+      if (it.v) it.v.p[1] = y;
+    }
 }
 
 /* ---------------- focos de mobs ---------------- */

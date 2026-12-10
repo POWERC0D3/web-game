@@ -72,7 +72,7 @@ function terAnillo(T) {
   for (const c of T.celdas.values()) {
     const d = terDistancia(T, c);
     if (d > rd && (c.estado === 'lista' || c.estado === 'generando')) terrenoDescargar(T, c);
-    else if (d > rd + A.olvido && c.estado !== 'generando') T.celdas.delete(terClave(c.cx, c.cz));
+    else if (d > rd + A.olvido && c.estado !== 'generando' && !c.editada) T.celdas.delete(terClave(c.cx, c.cz));
   }
   // pedir, de la más cercana a la más lejana: primero los datos (suyos y de sus vecinas), luego sus splats
   quiere.sort((a, b) => a.d - b.d);
@@ -81,8 +81,7 @@ function terAnillo(T) {
     if (T.celdas.has(terClave(cx, cz)) || !terDentro(T, cx, cz)) return true;
     if (datos <= 0) return false;
     datos--;
-    terrenoDatos(T, cx, cz);
-    return true;
+    return !!terrenoDatos(T, cx, cz); // (si la fuente aún lee sus archivos, todavía no)
   };
   for (const q of quiere) {
     let listas = true;

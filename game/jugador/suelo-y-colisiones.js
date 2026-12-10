@@ -19,6 +19,7 @@ function sueloSitio(x, z, y) {
   if (enPrueba(x, z)) return sueloPrueba(x, z, y);
   const T = TERRENOS.length ? terrenoEn(x, z) : null;
   if (T) return terrenoSuelo(T, x, z, y);
+  if (TERRENOS.length && terrenoEsperando(x, z)) return y; // (sus datos aún se leen: se espera ahí, sin caer)
   let top = null;
   for (const c of COLL) {
     if (c.top > 8 || y < c.top - 0.35) continue;

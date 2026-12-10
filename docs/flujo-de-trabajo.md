@@ -4,12 +4,18 @@
 
 ```
 npm run dev      # regenera game-app.mjs cada vez que guardas algo en game/
-npm run serve    # sirve el juego en http://localhost:8000
+npm run serve    # sirve el juego en http://localhost:8000 (y guarda los mundos del editor en mundos/)
 npm test         # prueba de humo: carga sin errores + capturas en tests/capturas/
 npm run format   # formatea game/ con Prettier (los .part.js no, porque no son código suelto)
 ```
 
 `npm test` necesita Python y Playwright (`pip install playwright && playwright install chromium`).
+
+## Editar un mundo
+
+Con `npm run serve` abierto: `/mundo nuevo <nombre> [lado] [receta]` (o `/mundo ir <nombre>`), F2 para el editor,
+T para el terreno y la biblioteca (B) para poner cosas; «guardar mundo» (o `/mundo guardar`) escribe lo cambiado en
+`mundos/<nombre>/`. Esos archivos se suben con el resto: son el mundo.
 
 ## Commits y notas de parche
 
@@ -51,8 +57,7 @@ git worktree list                                             # ver todas
 git worktree remove ../isla-parapente                         # quitar la carpeta (la rama se queda)
 ```
 
-Cada carpeta se construye y se sirve por separado (`npm run build` y `npm run serve` con otro puerto:
-`python3 -m http.server 8001`).
+Cada carpeta se construye y se sirve por separado (`npm run build` y `npm run serve -- 8001`, con otro puerto).
 
 Para quedarte con una variación: `git switch main && git merge variacion/parapente`.
 
