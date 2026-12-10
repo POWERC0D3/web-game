@@ -128,6 +128,8 @@ function frame(now) {
   document.body.classList.toggle('enmapa', MAP.e > 0.3); // en el mapa, sin interfaz (ver base.css)
   mapHover();
   mapaMundoPaso(); // (en un mundo, el mapa es una imagen 2D: ui/mapa-mundo.js)
+  zonaPaso(dtR); // (cambiar de zona: mundo/zonas.js)
+  viajePaso();
   {
     const show =
       started &&
@@ -401,6 +403,7 @@ function frame(now) {
   try {
     await setup();
     vbCargar(); // vuelve a donde lo dejaste
+    zonasArrancar(); // (tus entidades sobre la isla)
     started = true;
     requestAnimationFrame(frame);
     globalThis.__ok = 'ok';

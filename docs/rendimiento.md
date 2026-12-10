@@ -261,3 +261,22 @@ Lo que sale de aquí:
 1. **La bruma es gratis**: un cálculo por píxel en la pasada final, solo donde hay algo dibujado.
 2. **El mapa cuesta lo que el generador**: en un mundo de 2 km (15 625 celdas) tardaría ~35 s en completarse, pero
    siempre empieza por lo cercano y se guarda para la próxima vez que se abra.
+
+### Fase 7: zonas
+
+Tu isla y los continentes son zonas separadas: al viajar (portal, /tp mapa, /mundo ir, B) se quita la de antes entera.
+Medido yendo y volviendo tres veces entre la isla y un mundo de 640 m (receta banco):
+
+| | Isla | Mundo |
+|---|---|---|
+| Espacio libre del búfer (splats) | 1 306 858 | 741 176 |
+| Entidades / terrenos | 1 / 0 | 2 / 1 |
+| Igual en cada vuelta | sí | sí |
+| Hasta estar listo, ya tapada la pantalla | ~170 ms | ~180–210 ms |
+| Viaje entero (tapar, cargar, bajar del cielo y abrirse el radio) | ~5 s | ~5 s |
+
+Lo que sale de aquí:
+1. **No queda nada de la zona que dejas**: el espacio, las entidades y los terrenos vuelven siempre a lo mismo; la
+   memoria de JavaScript sube y baja con la recolección (690–880 MB) sin crecer de una vuelta a otra.
+2. **Lo que tarda el viaje es la animación**: cargar lo de alrededor cuesta ~0,2 s; el resto es la entrada (bajar del
+   cielo y abrirse el radio), que se puede acortar si se hace pesada.

@@ -64,13 +64,13 @@ cmd(
         );
         return `Mundo «${W.meta.nombre}» creado (${W.meta.lado} m, ${receta}). Se guarda y el juego se recarga para reservar su espacio.`;
       }
-      irAMapa(W.meta.nombre);
+      zonaIr(W.meta.nombre);
       return `Mundo «${W.meta.nombre}» creado (${W.meta.lado} m, ${receta}) y abierto. Se guarda con /mundo guardar (o con «guardar mundo» en el editor, T).`;
     }
     if (op === 'ir') {
       const W = MUNDOS[sinTilde(rest[0] || '')];
       if (!W) throw new Error(`¿Qué mundo? Hay: ${Object.keys(MUNDOS).join(', ') || 'ninguno'}.`);
-      irAMapa(W.meta.nombre);
+      zonaIr(W.meta.nombre);
       return `Vas al mundo «${W.meta.nombre}».`;
     }
     if (op === 'guardar') {

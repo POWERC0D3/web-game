@@ -115,11 +115,12 @@ function zoneAt() {
   if (DORM.on) return null;
   if (Math.hypot(hero.x - DC[0], hero.z - DC[2]) < 2.3 && hero.y < GY + 2) return 'abil';
   if (Math.hypot(hero.x - C[0], hero.z - (C[2] - 0.55)) < 1.35 && hero.y < GY + 1.5) return 'char';
-  return rinZona();
+  return rinZona() || viajeZona();
 }
 // usar la zona en la que se está (F o tocar el aviso)
 function usarZona(z) {
   if (z === 'abil' || z === 'char') openInv(z);
+  else if (z === 'portal') viajeMenu();
   else if (z) rinUsar(z);
 }
 const zoneEl = document.getElementById('zonep'),
@@ -134,7 +135,9 @@ function updateZone() {
           ? '<kbd>F</kbd> Abrir el grimorio'
           : z === 'char'
             ? '<kbd>F</kbd> Cambiar de personaje'
-            : rinTexto(z);
+            : z === 'portal'
+              ? '<kbd>F</kbd> Viajar'
+              : rinTexto(z);
       zoneEl.classList.add('on');
       if (z === 'musica') rinCampanita();
       else Snd.tone(500, 800, 0.15, 0.025, 'triangle');
@@ -198,8 +201,8 @@ invEl.querySelectorAll('[data-tab]').forEach(
 addEventListener(
   'keydown',
   e => {
-    // F con el menú de música abierto (desde la cajita) lo cierra
-    if (e.code === 'KeyF' && !e.repeat && panelEl === musicEl) {
+    // F con el menú de música (desde la cajita) o el del portal abiertos lo cierra
+    if (e.code === 'KeyF' && !e.repeat && (panelEl === musicEl || panelEl === viajeMenuEl)) {
       e.preventDefault();
       closeMenu(true);
     } else if (e.code === 'KeyF' && !e.repeat && !(menuOpen && !invOpen)) {

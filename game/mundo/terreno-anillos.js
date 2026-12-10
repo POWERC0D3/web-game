@@ -18,7 +18,7 @@ const TER_ANILLO = {
   salto: 24 // m: un salto mayor del centro cuenta como llegar de nuevo
 };
 // lo que se ve: el radio de carga (con el mapa alejado o sin radio, hasta 40)
-const terRadioVisto = () => (ED.on || radioCarga() >= 99 ? 40 : lerp(radioCarga(), 40, MAP.e));
+const terRadioVisto = () => (ED.on || radioCarga(true) >= 99 ? 40 : lerp(radioCarga(true), 40, MAP.e));
 function terAnillo(T) {
   const A = TER_ANILLO,
     px = ED.on ? ED.foco[0] : hero.x,

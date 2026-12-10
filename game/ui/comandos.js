@@ -358,11 +358,7 @@ cmd(
         );
       const k = buscar(Object.keys(MAPAS), args[1]);
       if (!k) throw new Error(`No hay ningún mapa «${args[1]}». Mapas: ${Object.keys(MAPAS).join(', ')}.`);
-      const nuevo = MAPAS[k].generar && !MAPAS[k].cargado();
-      irAMapa(k);
-      return (
-        `Ahora en ${MAPAS[k].nombre}` + (nuevo && MAPAS[k].ms ? ` (generado en ${MAPAS[k].ms().toFixed(0)} ms).` : '.')
-      );
+      return zonaIr(k) ? `Viajando a ${MAPAS[k].nombre}…` : `Ahora en ${MAPAS[k].nombre}.`;
     }
     if (args.length >= 2 && !isNaN(+args[0]) && !isNaN(+args[1])) {
       const x = +args[0],
@@ -384,10 +380,10 @@ cmd(
     for (const m of [aqui, ...Object.keys(MAPAS).filter(k => k !== aqui)]) {
       const k = buscar(Object.keys(sitiosDe(m)), q);
       if (!k) continue;
-      if (MAPAS[m].generar && !MAPAS[m].cargado()) MAPAS[m].generar();
       const [x, y, z] = sitiosDe(m)[k];
+      if (m !== aqui) return (zonaIr(m, [x + 0.3, y, z + 0.3]), `Viajando a ${k} (${MAPAS[m].nombre})…`);
       irA(x + 0.3, y, z + 0.3);
-      return 'Ahora en ' + k + (m !== aqui ? ` (${MAPAS[m].nombre})` : '') + '.';
+      return 'Ahora en ' + k + '.';
     }
     throw new Error(`No conozco «${q}». Sitios aquí: ${Object.keys(sitiosDe(aqui)).join(', ')}.`);
   },

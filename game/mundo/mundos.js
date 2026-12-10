@@ -70,6 +70,16 @@ function mundoRegistrar(meta) {
         [0, 0]
       ].map(([dx, dz]) => [meta.x + dx, meta.z + dz]);
     },
+    // un portal junto a la aparición, mirando hacia ella (para volver a tu isla o ir a otro continente: mundo/zonas.js)
+    entidades: () => [
+      {
+        id: `${meta.nombre}-portal`,
+        proto: 'portal',
+        pos: [meta.x, alt(meta.x, meta.z - 3), meta.z - 3],
+        giro: 0,
+        escala: 1.2
+      }
+    ],
     generar: () => mundoAbrir(W),
     quitar: () => mundoCerrar(W),
     cargado: () => !!W.T
@@ -132,8 +142,10 @@ function mundoAbrir(W) {
     alEditar: (T, c) => mundoEditada(W, c)
   });
   W.T.mundo = W;
+  entCargarMapa(meta.nombre, MAPAS[meta.nombre].entidades());
 }
 function mundoCerrar(W) {
+  entBorrarMapa(W.meta.nombre);
   if (W.T) terrenoQuitar(W.T);
   W.T = null;
 }
@@ -300,7 +312,7 @@ async function mundosLeer() {
     if (!G || ENTRADA.fase !== '') return;
     clearInterval(t);
     try {
-      irAMapa(ir);
+      zonaIr(ir);
     } catch (e) {}
   }, 300);
 }

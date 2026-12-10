@@ -213,6 +213,66 @@ ROCA_TIPOS.forEach(([r, musgo], v) =>
 proto('caja_1', 'decoración', ({ S }) => {
   S.box([0, 0.25, 0], [0.25, 0.25, 0.25], { r: [20, 21, 19] }, { res: 0.05 });
 });
+// portal de viaje: un arco de piedra sobre un estrado, con runas y un remolino de luz dentro. Junto a él, F: viajar a
+// otra zona (mundo/zonas.js). Se pasa por delante (+z) o por detrás; el arco choca
+proto(
+  'portal',
+  'decoración',
+  ({ S, B, P, azar }) => {
+    const piedra = { r: [3, 4, 5, 6, 7] },
+      R = 0.55, // radio del arco (por el centro de la piedra)
+      Y = 0.78, // alto de los pilares
+      LUZ = [39, 57, 34, 25]; // de blanco a cian y a azul, como el haz de volver a base
+    S.lathe([0, 0, 0], 0.08, [0.82, 0.76], piedra, { res: 0.035, bump: [0.008, 6] });
+    for (const x of [-R, R])
+      S.tube(
+        [
+          [x, 0.05, 0],
+          [x, Y, 0]
+        ],
+        0.1,
+        0.09,
+        piedra,
+        { res: 0.03, bump: [0.012, 5] }
+      );
+    const arco = a => [R * Math.cos(a), Y + R * Math.sin(a), 0];
+    for (let k = 0; k < 10; k++)
+      S.tube([arco((k / 10) * Math.PI), arco(((k + 1) / 10) * Math.PI)], 0.09, 0.09, piedra, {
+        res: 0.03,
+        bump: [0.01, 5]
+      });
+    S.box([0, Y + R + 0.03, 0], [0.07, 0.08, 0.1], piedra, { res: 0.025 });
+    // runas que brillan en las dos caras del arco y de los pilares
+    for (let k = 0; k <= 12; k++) {
+      const a = (k / 12) * Math.PI,
+        [x, y] = arco(a);
+      for (const z of [-0.095, 0.095]) B.iso(x, y, z, 0.017, P(k % 3 ? 57 : 39), 2.6, { em: true });
+    }
+    for (const x of [-R, R])
+      for (let y = 0.2; y < Y; y += 0.16)
+        for (const z of [-0.1, 0.1]) B.iso(x, y, z, 0.015, P(y > 0.5 ? 57 : 34), 2.6, { em: true });
+    // el remolino: una espiral de luz que llena el hueco del arco (más blanca en el centro)
+    const hueco = (x, y) => (y < Y ? Math.abs(x) < R - 0.1 && y > 0.1 : Math.hypot(x, y - Y) < R - 0.1);
+    for (let k = 0; k < 520; k++) {
+      const t = k / 520,
+        a = t * 7 * Math.PI + azar() * 0.5,
+        r = 0.52 * Math.sqrt(t) * (0.9 + azar() * 0.2),
+        x = Math.cos(a) * r,
+        y = Y - 0.06 + Math.sin(a) * r * 1.15;
+      if (!hueco(x, y)) continue;
+      B.iso(x, y, (azar() - 0.5) * 0.05, 0.03 - t * 0.012, P(LUZ[Math.min(3, Math.floor(t * 4))]), 1.6, { em: true });
+    }
+    // un corro de puntos de luz en el estrado
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * TAU;
+      B.iso(Math.cos(a) * 0.7, 0.085, Math.sin(a) * 0.7, 0.016, P(k % 2 ? 57 : 34), 2.6, { em: true });
+    }
+  },
+  {
+    choque: { caja: [-0.68, 0.68, -0.13, 0.13], alto: 1.4 },
+    luz: { y: 0.8, r: 3.4, color: [0.45, 0.7, 1], k: 1.3, parpadeo: 0.08 }
+  }
+);
 // hoguera: un corro de piedras, leña cruzada y la llama (splats que brillan). Da luz que tiembla y chisporrotea
 proto(
   'hoguera',

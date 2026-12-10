@@ -14,6 +14,7 @@
 //@include mundo/generador.js
 //@include mundo/banco-terreno.js
 //@include mundo/mundos.js
+//@include mundo/zonas.js
 //@include mundo/prototipos.js
 //@include mundo/protos-prueba.js
 //@include mundo/catalogo-isla.js
@@ -64,6 +65,7 @@
 //@include ui/medir-mundo.js
 //@include ui/comandos-mundo.js
 //@include ui/mapa-mundo.js
+//@include ui/viaje.js
 //@include editor/editor.js
 //@include editor/editor-paneles.js
 //@include editor/editor-pincel.js
