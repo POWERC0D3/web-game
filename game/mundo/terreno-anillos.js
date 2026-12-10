@@ -21,10 +21,11 @@ const TER_ANILLO = {
 const terRadioVisto = () => (ED.on || radioCarga(true) >= 99 ? 40 : lerp(radioCarga(true), 40, MAP.e));
 function terAnillo(T) {
   const A = TER_ANILLO,
-    px = ED.on ? ED.foco[0] : hero.x,
-    pz = ED.on ? ED.foco[2] : hero.z,
-    vx = ED.on ? 0 : hero.vx || 0,
-    vz = ED.on ? 0 : hero.vz || 0,
+    // (T.foco: cargar alrededor de otro sitio, como donde vas a aterrizar mientras aún caes de tu isla: mundo/bajada.js)
+    px = ED.on ? ED.foco[0] : T.foco ? T.foco[0] : hero.x,
+    pz = ED.on ? ED.foco[2] : T.foco ? T.foco[1] : hero.z,
+    vx = ED.on || T.foco ? 0 : hero.vx || 0,
+    vz = ED.on || T.foco ? 0 : hero.vz || 0,
     x = px + vx * A.prevision,
     z = pz + vz * A.prevision;
   if (Math.hypot(x - T.centro[0], z - T.centro[1]) > A.salto || !T.anillado) {

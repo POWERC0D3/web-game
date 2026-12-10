@@ -300,5 +300,13 @@ parado, dos veces con y sin la reserva:
 Lo que sale de aquí:
 1. **La carga se esconde entera en las nubes**: lo de abajo está listo antes del mínimo de 1,2 s desde el cambio; con
    la cámara de siempre, desde dentro de la capa el suelo queda fuera de la imagen, así que el cambio no se ve.
-2. **La reserva fija se paga siempre**: ~1 s más de arranque, ~220 MB más de memoria y ~5 ms más por orden. Si pesa,
+2. **La primera bajada ya no tira**: antes horneaba ~0,25 s de prototipos (pinos, rocas, la corriente…) y arrancaba
+   los hilos justo en el fotograma del cambio. Ahora eso se hace al arrancar (~0,2 s más bajo la pantalla de carga) y
+   el mundo se empieza a generar al saltar, alrededor de donde caerás. Medido, tres bajadas seguidas:
+
+   | | Antes 1.ª / 2.ª / 3.ª | Ahora 1.ª / 2.ª / 3.ª |
+   |---|---|---|
+   | Peor fotograma | 289 / 26 / 31 ms | 38 / 17 / 19 ms |
+   | Del cambio a lo de abajo listo | 143 / 56 / 49 ms | 1 / 0 / 0 ms |
+3. **La reserva fija se paga siempre**: ~1 s más de arranque, ~220 MB más de memoria y ~5 ms más por orden. Si pesa,
    se puede pedir el espacio al entrar en las nubes (el búfer crecería ahí, donde no se ve nada).

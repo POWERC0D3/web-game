@@ -57,6 +57,24 @@ const planeoForzado = () => !!hero.planeoAuto;
 const bajadaEspesor = d => smooth01(d / 4.5) * smooth01((BAJ.grosor - d) / 4.5);
 const capaIsla = modo => ({ y0: BAJ.capaIsla - BAJ.grosor, y1: BAJ.capaIsla, modo, eje: null });
 
+// lo que el mundo de abajo prepara solo la primera vez (hornear sus prototipos, arrancar los hilos que generan el
+// terreno y pasarles los suyos): se hace al arrancar, bajo la pantalla de carga, para que la primera bajada no dé un
+// tirón. Medido: ~0,25 s de prototipos, que si no caían de golpe en el fotograma del cambio
+const BAJADA_PROTOS = [
+  ...GEN_PIEZAS.flatMap(p => p.protos),
+  'farol',
+  'hoguera',
+  'portal',
+  'corriente',
+  ...[1, 2, 3].flatMap(v => [`nube_clara_${v}`, `nube_tormenta_${v}`])
+];
+function bajadaPrecalentar() {
+  const t0 = performance.now();
+  for (const n of BAJADA_PROTOS) if (PROTOS[n]) protoDatos(n);
+  const H = terHilos();
+  if (H) for (const h of H) for (const n of GEN_PIEZAS.flatMap(p => p.protos)) terHiloProto(h, n);
+  BAJADA.msPrecalentar = Math.round(performance.now() - t0);
+}
 // la zona de aterrizaje de un mundo (si no dice nada: su centro, 30 m como mucho)
 function bajadaAterrizaje(W) {
   const m = W.meta;
@@ -70,6 +88,8 @@ function bajadaPlaneo(vy) {
   hero.planeoVy = vy;
 }
 function bajadaFin() {
+  // (si aún caías de tu isla, fuera el mundo de abajo que ya se empezaba a generar)
+  if ((BAJADA.fase === 'cae' || BAJADA.fase === 'nubes') && !ZONA.viaje) bajadaSinDestino(ZONA.actual === 'isla');
   Object.assign(BAJADA, { fase: null, corriente: null, capa: null });
   hero.planeoVy = null;
 }
@@ -103,18 +123,34 @@ function bajadaTraspaso(desde, hacia, x, y, z) {
 }
 
 /* ---------------- bajar ---------------- */
-function bajadaCambiar() {
-  const m = MAPAS[MUNDO_PRINCIPAL],
-    W = m.mundo,
-    a = bajadaAterrizaje(W),
+// dónde caerás en el mundo de abajo: en su zona de aterrizaje, más hacia el lado por el que saltaste
+function bajadaDestino() {
+  const a = bajadaAterrizaje(MAPAS[MUNDO_PRINCIPAL].mundo),
     dx = hero.x - MAIN_REGION[0],
     dz = hero.z - MAIN_REGION[1],
     d = Math.hypot(dx, dz) || 1,
-    f = clamp(d / 30, 0, 1) * a.r,
-    x = a.x + (dx / d) * f,
-    z = a.z + (dz / d) * f,
+    f = clamp(d / 30, 0, 1) * a.r;
+  return [a.x + (dx / d) * f, a.z + (dz / d) * f];
+}
+// mientras caes, el mundo de abajo ya se va generando alrededor de donde caerás (T.foco: mundo/terreno-anillos.js):
+// al cambiar de zona casi todo está hecho
+function bajadaPreparar() {
+  const m = MAPAS[MUNDO_PRINCIPAL];
+  if (!m.cargado()) m.generar();
+  if (m.mundo.T) m.mundo.T.foco = bajadaDestino();
+}
+function bajadaSinDestino(quitar) {
+  const m = MAPAS[MUNDO_PRINCIPAL];
+  if (m.mundo.T) delete m.mundo.T.foco;
+  if (quitar && m.cargado()) zonaQuitar(MUNDO_PRINCIPAL);
+}
+function bajadaCambiar() {
+  const m = MAPAS[MUNDO_PRINCIPAL],
+    W = m.mundo,
+    [x, z] = bajadaDestino(),
     hondo = BAJADA.capa.y1 - hero.y; // (lo dentro que estás de la capa: igual en la otra)
   if (!m.cargado()) m.generar();
+  bajadaSinDestino(false);
   const suelo = (W.T && terrenoAltura(W.T, x, z)) ?? genAltura(W.gen, x, z),
     y0 = suelo + BAJ.alto;
   BAJADA.capa = { y0, y1: y0 + BAJ.grosor, modo: 'clara', eje: null };
@@ -220,6 +256,7 @@ function bajadaPaso(dt) {
   switch (B.fase) {
     case 'cae': {
       // aún sin planeador: cayendo, la isla se aleja por encima
+      bajadaPreparar();
       if (hero.y > BAJ.empieza + 1)
         bajadaFin(); // (ha vuelto a subir: una hoguera, por ejemplo)
       else if (hondo >= 0) bajadaFase('nubes');
@@ -228,6 +265,7 @@ function bajadaPaso(dt) {
     case 'nubes': {
       // en las nubes de debajo de la isla: el planeador se abre solo
       bajadaPlaneo(BAJ.vNubes);
+      bajadaPreparar();
       if (hondo >= BAJ.cambio) bajadaCambiar();
       break;
     }

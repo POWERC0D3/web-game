@@ -35,6 +35,7 @@ function zonasArrancar() {
     console.warn('Entidades de la isla:', e);
   }
   ZONA.actual = mapaEn(hero.x, hero.z);
+  bajadaPrecalentar(); // (aún bajo la pantalla de carga: lo que el mundo de abajo hace solo la primera vez)
 }
 
 // quitar una zona entera (la isla no: es la plantilla, siempre está)

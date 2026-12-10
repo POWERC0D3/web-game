@@ -230,6 +230,13 @@ function terHiloBucle() {
     self.postMessage({ id: m.id, r, ms: performance.now() - t0 }, [r.datos.buffer]);
   };
 }
+// que un hilo tenga ya un prototipo (se le manda una vez)
+function terHiloProto(h, nombre) {
+  if (h.protos.has(nombre)) return;
+  const pd = protoDatos(nombre);
+  h.w.postMessage({ tipo: 'proto', nombre, d: pd.datos, n: pd.n });
+  h.protos.add(nombre);
+}
 function terHilos() {
   if (TER_HILOS.lista || TER_HILOS.fallo) return TER_HILOS.lista;
   try {
@@ -348,12 +355,7 @@ function terRepartir() {
       terCeldaHecha(tarea, r, performance.now() - t0);
       continue;
     }
-    for (const p of e.piezas)
-      if (!h.protos.has(p.proto)) {
-        const pd = protoDatos(p.proto);
-        h.w.postMessage({ tipo: 'proto', nombre: p.proto, d: pd.datos, n: pd.n });
-        h.protos.add(p.proto);
-      }
+    for (const p of e.piezas) terHiloProto(h, p.proto);
     const id = TER_HILOS.sig++;
     TER_HILOS.enCurso.set(id, tarea);
     h.libre = false;
