@@ -263,7 +263,7 @@
 +        u_sty0: frame.style?.s0 || [0, 1, 1, 1], u_sty1: frame.style?.s1 || [1, 1, 0, 1], u_sty2: frame.style?.s2 || [0, 0, 0, 0],
 +        u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16),
 +        u_styL: frame.style?.L || new Float32Array(48), u_styLc: frame.style?.Lc || new Float32Array(48),
-+        u_styAmb: frame.style?.amb || [1, 1, 1, 0], u_styFx: frame.style?.fx || [0, 0, 0, 0], u_styEye: frame.style?.eye || [0, 0, 0, 0], u_t3a: frame.style?.t3a || [0, 0, 0, 1], u_t3b: frame.style?.t3b || [0, 0, 0, 0], u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_capas: frame.capas || CAPAS_NINGUNA, u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
++        u_styAmb: frame.style?.amb || [1, 1, 1, 0], u_styFx: frame.style?.fx || [0, 0, 0, 0], u_styEye: frame.style?.eye || [0, 0, 0, 0], u_t3a: frame.style?.t3a || [0, 0, 0, 1], u_t3b: frame.style?.t3b || [0, 0, 0, 0], u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_isleFar: frame.isleFar || ISLE_FAR_NONE, u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_capas: frame.capas || CAPAS_NINGUNA, u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
 +        u_motionCadence: hasCadence, u_islaPaso: frame.style?.paso || 0,
 +        u_islaHL: frame.style?.hl || [0, 1, 0, 0], u_islaHLc: frame.style?.hlc || [1, 1, 1, 0], u_islaHS: frame.style?.hs || [0, 0, 0, 0], u_islaHG: frame.style?.hg || [0, 0, 0, 0], u_rainWind:rainWind,
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
@@ -303,7 +303,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2357,33 @@
+@@ -2303,6 +2357,34 @@
    }
  }
  
@@ -320,6 +320,7 @@
 +    u_islaBl2: [bl ? bl[3] ?? 1 : 0, 0, 0, 0]
 +  };
 +}
++const ISLE_FAR_NONE = new Float32Array(8); // isla: sin tramos que se vean desde lejos
 +// isla: bruma en el borde de lo que se ve (última pasada): el color del cielo, la fuerza, el círculo y la cámara para saber
 +// dónde está cada píxel
 +function islaBruma(frame, world, camera, ok) {
@@ -355,7 +356,7 @@
  flat out vec3 v_scatterTint, v_reflectTint;
  flat out float v_opticalFog;` : ''}
 -uniform vec4 u_actor; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
-+uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye, u_t3a, u_t3b; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
++uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye, u_t3a, u_t3b; uniform vec4 u_isleFar[2]; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
  uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
  uniform vec4 u_sh[16]; uniform int u_shn;
  uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -376,12 +377,15 @@
      v_ownerDepth = 0.0;
      v_fm = v_ft = vec4(0.0);
      v_fk = -1.0;
-@@ -219,6 +224,38 @@
+@@ -219,6 +224,41 @@
    v_footprintStyle=vec2(footprintId,footprintSettings.x);
    ` : ''}
    vec3 pos = t0.xyz; float alpha = t0.w;
 +  // isla: el mundo sube desde abajo cerca del personaje y se hunde al alejarse (en la GPU, sin reenviar datos)
-+  float iI = float(a_index); if (u_isle.w > 0.0 && (iI < u_isle.w || (iI >= u_isle2.x && iI < u_isle2.y) || (iI >= u_isle2.z && iI < u_isle2.w))) {
++  // (u_isleFar: hasta cuatro tramos [a, b) que se ven desde lejos: no aparecen ni se hunden con el radio)
++  float iI = float(a_index); bool iFar = false;
++  for (int k = 0; k < 2; k++) { vec4 F = u_isleFar[k]; if ((iI >= F.x && iI < F.y) || (iI >= F.z && iI < F.w)) iFar = true; }
++  if (u_isle.w > 0.0 && !iFar && (iI < u_isle.w || (iI >= u_isle2.x && iI < u_isle2.y) || (iI >= u_isle2.z && iI < u_isle2.w))) {
 +    // la roca de debajo de las islas (u_base) no se desmorona: se funde con un degradado de transparencia más ancho y apenas baja
 +    bool iB = iI >= u_base.x && iI < u_base.y; float iD = distance(pos.xz, u_isle.xy), iBand = iB ? 3.6 : 2.2;
 +    // cada isla tiene un estado (lo anima la CPU con su propio reloj): -1 = la isla en la que estás (aparece a tu alrededor),
@@ -415,7 +419,7 @@
    if (alpha <= 0.0 || (!u_preserveSceneY && pos.y < -30.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (what is put away is put far below: it is not drawn from there)
    mat3 cov = mat3(t1.x, t1.y, t1.z,  t1.y, t2.x, t2.y,  t1.z, t2.y, t2.z);
    ${instances ? `if (a_instance != 0) {
-@@ -264,8 +301,12 @@
+@@ -264,8 +304,12 @@
      v_pbrPigment.rgb=vec3(albedo>>16,(albedo>>8)&255,albedo&255)/255.0;
    }
    ` : ''}
@@ -429,7 +433,7 @@
    ${sampleCoverage ? 'if (!sampleCoverageVisible(kraw, u_sampleWithdrawal)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }' : ''}
    float ph = t3.x, sp = t3.y, rg = t3.z, ex = t3.w, sc = u_scale;
    bool snap = false, stat = a_index < u_dyn.x || a_index >= u_dyn.y, pv = (flags & 8) != 0, green = (flags & 2) == 0 && color.g - max(color.r, color.b) > 0.06, veg = green || (flags & 6) == 0 && color.b - color.g > 0.15 && color.r - color.g > 0.08, fire = false;   // what grows: green things, and the purple grass
-@@ -283,7 +324,7 @@
+@@ -283,7 +327,7 @@
      else if (veg && eco.b > hb * 0.8 + 0.1 && up < 1.2) { float lm = dot(color, vec3(0.3, 0.59, 0.11)); veg = false; green = false; color = lm < 0.45 ? vec3(0.54, 0.52, 0.58) : lm < 0.62 ? vec3(0.56, 0.77, 0.96) : vec3(0.96, 0.95, 0.92); }   // rime on the grass
    }
    bool fabric = (kraw & 6144) == 4096;
@@ -438,7 +442,7 @@
    float bendTime = fabric && u_motionCadence ? u_effectTimes.y : foliageTime;
    float fallTime = u_motionCadence ? ((kraw & 8192) != 0 ? u_waterAndRainTime.y : u_effectTimes.z) : u_time;
    float flickerTime = u_motionCadence ? u_effectTimes.w : u_time;
-@@ -315,6 +356,17 @@
+@@ -315,6 +359,17 @@
    else if (kind == 15) { float pr = fract(foliageTime * sp / rg + ph); pos.y -= pr * rg; pos.x += sin(pr * 11.0 + ph * 40.0) * ex; pos.z += cos(pr * 7.0 + ph * 23.0) * ex * 0.6;   // flutter down: a leaf or a flake, swinging as it falls
                           alpha *= smoothstep(0.0, 0.05, pr) * (1.0 - smoothstep(0.92, 1.0, pr)); }
    else if (kind == 14) { float hg = max(0.0, pos.y - ex); pos.x += rg * hg * sin(foliageTime * sp + ph); pos.z += rg * 0.6 * hg * sin(foliageTime * sp * 0.73 + ph * 1.7); }   // sways as a whole from its foot (a placed copy: ex is where its foot is)
@@ -456,7 +460,7 @@
    if ((flags & 2) != 0 && (kind == 1 || (kind == 7 && ex != -7.0))) alpha *= 1.0 - u_emissiveWind;
    if ((flags & 32) != 0) { float gt = (u_time - u_born.x) * u_born.y; if (u_born.w > 0.0) gt = mod(gt, u_born.w); float gs = clamp((gt - ex) / u_born.z, 0.0, 1.0);   // born: not there till its time, then it grows to its size
                             if (gs <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } sc *= gs * (2.0 - gs); }
-@@ -467,6 +519,11 @@
+@@ -467,6 +522,11 @@
      if (mod(u_gaussianFilter.y,2.0)>0.5 || u_gaussianFilter.y==4.0)
        v_gaussianGain=gaussianOpacity(vec3(c2[0][0],c2[0][1],c2[1][1]),variance);
    }` : ''}
@@ -468,7 +472,7 @@
    float A = c2[0][0] + variance, B = c2[0][1], C = c2[1][1] + variance;
    ${stableDetail ? `
    v_detailTexture = 1.0;
-@@ -587,7 +644,67 @@
+@@ -587,7 +647,67 @@
    v_pixelFog = fogk;` : ''}
    ${facingColors ? `facingVertex(color == colorF ? record : -1, FM, u_view,
      alpha >= 1.0 && v_depth >= 0.0, fogk);` : ''}
@@ -537,7 +541,7 @@
    v_gl = (flags & 16) != 0 ? 1.0 : 0.0;   // glass
    ${textMask}
  
-@@ -618,7 +735,7 @@
+@@ -618,7 +738,7 @@
  uniform vec4 u_fogp;
  uniform float u_near;
  uniform bool u_geometryDepth;` : ''}
@@ -546,7 +550,7 @@
  ${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard;
  flat in vec4 v_fm; flat in vec4 v_ft; flat in float v_fk; flat in float v_lit; flat in float v_ix; uniform vec3 u_fpal[${scenePaletteSize}]; uniform vec3 u_fog;
  ${materialStyles || pbr || gaussianFilter ? 'uniform float u_materialGridScale;' : ''}
-@@ -928,7 +1045,7 @@
+@@ -928,7 +1048,7 @@
      od.r = clamp((axial - u_surfaceRange.x) / (u_surfaceRange.y - u_surfaceRange.x), 0.0, 1.0) * a2;
      return;
    }` : ''}
@@ -555,7 +559,7 @@
  }`;
    return { vertex: SPLAT_VS, fragment: SPLAT_FS };
  }
-@@ -1104,6 +1221,16 @@
+@@ -1104,6 +1224,16 @@
  }`;
  }
  
@@ -572,7 +576,7 @@
  export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
    paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
    environment = false, emitterFog=false, relighting = false, packedTone = false, cutaway, facingColors = false,
-@@ -1575,7 +1702,7 @@
+@@ -1575,7 +1705,7 @@
    vec3 shifted=rear?texelFetch(u_glassBack,source,0).rgb:texelFetch(u_scene,source,0).rgb;
    return clamp(color + (shifted-texelFetch(u_glassBack,p,0).rgb)*through,0.0,1.0);
  }` : ''}
@@ -581,7 +585,7 @@
  ${marks ? markResolve : ''}
  ${paletteConstraints ? constraintGlsl(masked,marks) : ''}
  ${protectGaps ? detailFlagsGLSL : ''}
-@@ -1651,7 +1778,7 @@
+@@ -1651,7 +1781,7 @@
    ${contributions ? '' : 'else {'}
  ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, c, constrained)) { g_constrained = true; return constrained; }' : ''}
      if (u_toneOn > 0.5) return toneAt(c, artPixel);
@@ -590,7 +594,7 @@
      float th = (BAYER[(grid.x & 3) + ((grid.y & 3) << 2)] + 0.5) / 16.0 - 0.5;
      c = clamp(c + th * u_dither, 0.0, 1.0);
    ${contributions ? '' : '}'}
-@@ -1675,12 +1802,170 @@
+@@ -1675,12 +1805,170 @@
    return plainAt(p);
  }
  float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }

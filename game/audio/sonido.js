@@ -753,9 +753,10 @@ const Snd = {
       } else this.amb = 2 + Math.random() * 3;
     }
     const gust = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1);
-    this.wlp.frequency.setTargetAtTime(260 + gust * 650, c, 0.3);
+    // (más viento en las nubes y en la tormenta de la bajada: mundo/bajada.js)
+    this.wlp.frequency.setTargetAtTime(260 + gust * 650 + BAJADA.viento * 1400, c, 0.3);
     this.gWind.gain.setTargetAtTime(
-      (0.012 + gust * 0.03) * (0.5 + WX.wind) + (hero.gliding || hero.inGeyser ? 0.07 : 0),
+      (0.012 + gust * 0.03) * (0.5 + WX.wind) + (hero.gliding || hero.inGeyser ? 0.07 : 0) + BAJADA.viento * 0.25,
       c,
       0.4
     );

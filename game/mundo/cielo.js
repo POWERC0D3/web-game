@@ -65,9 +65,10 @@ function applySky(t) {
       glowEl.style.background = gs || 'none';
     }
   }
-  G.sky = k.bg.map((v, i) => (v / 255) * (1 - WX.rain * 0.3) * (luzNueva ? m[i] / 255 : 1));
+  // (dentro de la capa de nubes de la bajada, del color de la nube: mundo/bajada.js)
+  G.sky = bajadaCielo(k.bg.map((v, i) => (v / 255) * (1 - WX.rain * 0.3) * (luzNueva ? m[i] / 255 : 1)));
   const sunny = clamp(1 - Math.abs(WX.day - 0.3) / 0.16, 0, 1) * (1 - WX.rain) * (1 - WX.fog);
-  canvas.style.filter = `brightness(${(k.lum * (1 - WX.rain * 0.12) * (1 + sunny * 0.06)).toFixed(3)}) saturate(${(1 - WX.fog * 0.35 + sunny * 0.08).toFixed(3)}) contrast(${(1 + sunny * 0.06).toFixed(3)})`;
+  canvas.style.filter = `brightness(${(k.lum * (1 - WX.rain * 0.12) * (1 + sunny * 0.06) * bajadaLuz()).toFixed(3)}) saturate(${(1 - WX.fog * 0.35 + sunny * 0.08).toFixed(3)}) contrast(${(1 + sunny * 0.06).toFixed(3)})`;
   fogEl.style.opacity = (WX.fog * 0.55).toFixed(3);
   if (G.fr % 20 === 0) {
     const night =

@@ -104,7 +104,8 @@ function entCrear({
 }) {
   const p = protoDatos(nombre);
   if (id && ENTS.has(id)) throw new Error(`Ya hay una entidad «${id}».`);
-  const i = espacioPedir(p.n);
+  // (las que se ven desde lejos van en filas propias: así se pueden sacar del radio, ver entLejosRangos)
+  const i = espacioPedir(p.n, { fila: !!p.opc.lejos });
   if (i < 0) throw new Error(`No queda espacio para «${nombre}» (${p.n} splats; libres ${espacioLibre()}).`);
   const e = {
     id: id || `${nombre}-${entSig++}`,
@@ -125,6 +126,7 @@ function entCrear({
     choca
   };
   ENTS.set(e.id, e);
+  if (p.opc.lejos) ENT_LEJOS.add(e);
   entEstampar(e);
   entFormar(e);
   entVivos(e);
@@ -184,9 +186,32 @@ function entBorrar(id, guardar = true) {
   entVivosQuitar(e);
   if (e.cosa && guardar) terCosaQuitar(e); // (borrada a mano: también de su celda)
   ENTS.delete(id);
+  ENT_LEJOS.delete(e);
   G.marks = null;
   if (guardar && e.guardar) entGuardarLuego(e.mapa);
   return true;
+}
+// los tramos que se recortan por el radio de lo que se ve, sin los de las entidades que se ven desde lejos
+// (prototipos con opc.lejos, como la columna de una corriente)
+const ENT_LEJOS = new Set(),
+  ENT_LEJOS_U = new Float32Array(8); // (u_isleFar del motor: hasta cuatro tramos [a, b) seguidos)
+function entLejosRangos(rangos) {
+  ENT_LEJOS_U.fill(0);
+  if (!ENT_LEJOS.size) return rangos;
+  let r = rangos,
+    k = 0;
+  for (const e of ENT_LEJOS) {
+    if (e.visible === false) continue;
+    const a = e.i,
+      b = e.i + e.n;
+    if (k < 4) {
+      ENT_LEJOS_U[k * 2] = a;
+      ENT_LEJOS_U[k * 2 + 1] = b;
+      k++;
+    }
+    r = r.flatMap(([x, y]) => (b <= x || a >= y ? [[x, y]] : [...(a > x ? [[x, a]] : []), ...(b < y ? [[b, y]] : [])]));
+  }
+  return r;
 }
 // las de un mapa, sin tocar lo guardado (al quitar el mapa)
 function entBorrarMapa(mapa) {

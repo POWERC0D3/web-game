@@ -1678,7 +1678,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         u_sty0: frame.style?.s0 || [0, 1, 1, 1], u_sty1: frame.style?.s1 || [1, 1, 0, 1], u_sty2: frame.style?.s2 || [0, 0, 0, 0],
         u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16),
         u_styL: frame.style?.L || new Float32Array(48), u_styLc: frame.style?.Lc || new Float32Array(48),
-        u_styAmb: frame.style?.amb || [1, 1, 1, 0], u_styFx: frame.style?.fx || [0, 0, 0, 0], u_styEye: frame.style?.eye || [0, 0, 0, 0], u_t3a: frame.style?.t3a || [0, 0, 0, 1], u_t3b: frame.style?.t3b || [0, 0, 0, 0], u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_capas: frame.capas || CAPAS_NINGUNA, u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
+        u_styAmb: frame.style?.amb || [1, 1, 1, 0], u_styFx: frame.style?.fx || [0, 0, 0, 0], u_styEye: frame.style?.eye || [0, 0, 0, 0], u_t3a: frame.style?.t3a || [0, 0, 0, 1], u_t3b: frame.style?.t3b || [0, 0, 0, 0], u_isle: frame.isle || [0, 0, 0, 0], u_isle2: frame.isle2 || [0, 0, 0, 0], u_isleFar: frame.isleFar || ISLE_FAR_NONE, u_base: frame.base || [0, 0, 0, 0], u_islets: frame.islets || new Float32Array(32), u_capas: frame.capas || CAPAS_NINGUNA, u_main: frame.main || [0, 0, 0, 0], u_f1: frame.f1 || [0, 0, 0, 0], u_f1d: frame.f1d || [0, 0, 0, 0], u_f2: frame.f2 || [0, 0, 0, 0], u_f2d: frame.f2d || [0, 0, 0, 0], u_f3: frame.f3 || [0, 0, 0, 0], u_f3d: frame.f3d || [0, 0, 0, 0], u_f4: frame.f4 || [0, 0, 0, 0], u_f4d: frame.f4d || [0, 0, 0, 0], u_f5: frame.f5 || [0, 0, 0, 0], u_f5d: frame.f5d || [0, 0, 0, 0], u_dof: frame.dof || [0, 0, 0, 0], u_scale: scale, u_ortho: +camera.ortho,
         u_motionCadence: hasCadence, u_islaPaso: frame.style?.paso || 0,
         u_islaHL: frame.style?.hl || [0, 1, 0, 0], u_islaHLc: frame.style?.hlc || [1, 1, 1, 0], u_islaHS: frame.style?.hs || [0, 0, 0, 0], u_islaHG: frame.style?.hg || [0, 0, 0, 0], u_rainWind:rainWind,
         u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
@@ -2370,6 +2370,7 @@ function islaObjetos(style, camera, ok) {
     u_islaBl2: [bl ? bl[3] ?? 1 : 0, 0, 0, 0]
   };
 }
+const ISLE_FAR_NONE = new Float32Array(8); // isla: sin tramos que se vean desde lejos
 // isla: bruma en el borde de lo que se ve (última pasada): el color del cielo, la fuerza, el círculo y la cámara para saber
 // dónde está cada píxel
 function islaBruma(frame, world, camera, ok) {

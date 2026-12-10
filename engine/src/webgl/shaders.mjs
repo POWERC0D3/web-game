@@ -89,7 +89,7 @@ ${optical ? `uniform highp sampler2D u_optical;
 flat out vec4 v_optical;
 flat out vec3 v_scatterTint, v_reflectTint;
 flat out float v_opticalFog;` : ''}
-uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye, u_t3a, u_t3b; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
+uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye, u_t3a, u_t3b; uniform vec4 u_isleFar[2]; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
 uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
 uniform vec4 u_sh[16]; uniform int u_shn;
 uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -225,7 +225,10 @@ void main(){
   ` : ''}
   vec3 pos = t0.xyz; float alpha = t0.w;
   // isla: el mundo sube desde abajo cerca del personaje y se hunde al alejarse (en la GPU, sin reenviar datos)
-  float iI = float(a_index); if (u_isle.w > 0.0 && (iI < u_isle.w || (iI >= u_isle2.x && iI < u_isle2.y) || (iI >= u_isle2.z && iI < u_isle2.w))) {
+  // (u_isleFar: hasta cuatro tramos [a, b) que se ven desde lejos: no aparecen ni se hunden con el radio)
+  float iI = float(a_index); bool iFar = false;
+  for (int k = 0; k < 2; k++) { vec4 F = u_isleFar[k]; if ((iI >= F.x && iI < F.y) || (iI >= F.z && iI < F.w)) iFar = true; }
+  if (u_isle.w > 0.0 && !iFar && (iI < u_isle.w || (iI >= u_isle2.x && iI < u_isle2.y) || (iI >= u_isle2.z && iI < u_isle2.w))) {
     // la roca de debajo de las islas (u_base) no se desmorona: se funde con un degradado de transparencia más ancho y apenas baja
     bool iB = iI >= u_base.x && iI < u_base.y; float iD = distance(pos.xz, u_isle.xy), iBand = iB ? 3.6 : 2.2;
     // cada isla tiene un estado (lo anima la CPU con su propio reloj): -1 = la isla en la que estás (aparece a tu alrededor),

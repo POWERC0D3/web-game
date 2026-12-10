@@ -273,15 +273,16 @@ proto(
     luz: { y: 0.8, r: 3.4, color: [0.45, 0.7, 1], k: 1.3, parpadeo: 0.08 }
   }
 );
-// corriente de subida: un corro de piedras planas alrededor de una boca de luz, con el viento subiendo en espiral.
-// Metido dentro, el planeador se abre solo y te sube hasta las nubes y de vuelta a tu isla (mundo/bajada.js). No choca
+// corriente de subida: un corro de losas alrededor de una boca de luz y, encima, una columna de viento que sube en
+// espiral hasta las nubes (40 m). Se ve desde lejos: no la recorta el radio de lo que se ve (opc.lejos) y la bruma no
+// la tapa (sus splats no escriben profundidad: nd). Metido dentro, el planeador se abre solo y la tormenta te sube hasta
+// tu isla (mundo/bajada.js). No choca
 proto(
   'corriente',
   'decoración',
   ({ S, B, P, azar }) => {
     const piedra = { r: [3, 4, 5, 6, 7] },
       LUZ = [39, 57, 34, 25];
-    // las losas del corro
     for (let k = 0; k < 9; k++) {
       const a = (k / 9) * TAU + azar() * 0.2,
         r = 1.2 + azar() * 0.08;
@@ -297,22 +298,79 @@ proto(
         r = 0.95 * Math.sqrt(t);
       B.iso(Math.cos(a) * r, 0.03, Math.sin(a) * r, 0.03, P(LUZ[Math.min(3, Math.floor(t * 4))]), 2.2, { em: true });
     }
-    // el viento: tres hebras que suben en espiral y se abren, cada vez más sueltas
-    for (let h = 0; h < 3; h++)
-      for (let k = 0; k < 90; k++) {
-        const t = k / 90,
-          y = 0.15 + t * 6,
-          a = (h / 3) * TAU + t * 9 * Math.PI,
-          r = 0.55 + t * 0.5 + (azar() - 0.5) * 0.08;
-        if (azar() < t * 0.6) continue;
-        B.iso(Math.cos(a) * r, y, Math.sin(a) * r, 0.026 - t * 0.01, P(LUZ[(k + h) % 3]), 1.4, { em: true });
+    // la columna: hebras finas de viento que suben en espiral y se abren hacia arriba como un embudo, y un velo blando
+    // alrededor (lo que se ve desde lejos)
+    for (let h = 0; h < 6; h++)
+      for (let k = 0; k < 260; k++) {
+        const t = k / 260,
+          y = 0.15 + Math.pow(t, 1.2) * 40,
+          a = (h / 6) * TAU + y * 0.5,
+          r = 0.55 + t * t * 4 + (azar() - 0.5) * 0.12;
+        if (azar() < t * 0.35) continue;
+        B.iso(Math.cos(a) * r, y, Math.sin(a) * r, 0.03 + t * 0.05, P(LUZ[(k + h) % 3]), 1.5 - t * 0.6, {
+          em: true,
+          nd: true
+        });
       }
+    for (let k = 0; k < 160; k++) {
+      const t = azar(),
+        y = 1 + t * 39,
+        a = azar() * TAU,
+        r = (0.7 + t * t * 4) * (0.8 + azar() * 0.4);
+      B.iso(Math.cos(a) * r, y, Math.sin(a) * r, 0.3 + t * 0.6, P(azar() < 0.5 ? 57 : 39), 0.1 + t * 0.08, {
+        em: true,
+        nd: true
+      });
+    }
   },
   {
     choque: false,
+    lejos: true,
     luz: { y: 0.6, r: 4, color: [0.6, 0.85, 1], k: 1.1, parpadeo: 0.12 }
   }
 );
+// nubes sueltas para atravesar al bajar y al subir (mundo/bajada.js): bultos blandos de splats grandes y transparentes
+// que no escriben profundidad (como el mar de nubes de la isla). Claras (bajar) y de tormenta (subir), 3 de cada
+for (const [tipo, cols] of [
+  ['clara', [39, 39, 38, 58]],
+  ['tormenta', [58, 7, 55, 6]]
+])
+  for (let v = 0; v < 3; v++)
+    proto(
+      `nube_${tipo}_${v + 1}`,
+      'decoración',
+      ({ B, P, azar }) => {
+        // varios bultos redondos juntos (cada uno, muchos splats pequeños): arriba claros, abajo en sombra
+        const lobulos = 3 + v,
+          L = 1.4 + v * 0.45;
+        for (let l = 0; l < lobulos; l++) {
+          const cx = (l / (lobulos - 1 || 1) - 0.5) * L * 1.6 + (azar() - 0.5) * 0.4,
+            cz = (azar() - 0.5) * L * 0.6,
+            R = (0.75 + azar() * 0.45) * (1 - Math.abs(l / (lobulos - 1 || 1) - 0.5) * 0.6),
+            cy = R * 0.35;
+          for (let k = 0; k < 26; k++) {
+            const u = azar() * TAU,
+              w = Math.acos(2 * azar() - 1),
+              rr = R * Math.cbrt(azar()),
+              x = cx + Math.sin(w) * Math.cos(u) * rr * 1.2,
+              y = cy + Math.cos(w) * rr * 0.75,
+              z = cz + Math.sin(w) * Math.sin(u) * rr,
+              h = (y + R * 0.4) / (R * 1.4); // (0 abajo, 1 arriba)
+            if (y < -0.05) continue; // (la base, plana)
+            B.iso(
+              x,
+              y,
+              z,
+              0.22 + azar() * 0.26,
+              P(cols[h > 0.62 ? 0 : h > 0.4 ? 1 : h > 0.18 ? 2 : 3]),
+              0.7 + azar() * 0.3,
+              { nd: true }
+            );
+          }
+        }
+      },
+      { choque: false }
+    );
 // hoguera: un corro de piedras, leña cruzada y la llama (splats que brillan). Da luz que tiembla y chisporrotea
 proto(
   'hoguera',

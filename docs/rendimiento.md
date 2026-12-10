@@ -293,11 +293,12 @@ parado, dos veces con y sin la reserva:
 | Arranque (hasta construida / hasta jugar) | 17,4 / 19,3 s | 18,3 / 20,4 s |
 | Memoria de JavaScript | ~460–495 MB | ~700 MB |
 | Ordenar (mediana, en otros núcleos) | ~15,5 ms | ~20,6 ms |
-| Entre las nubes, bajando (lo de abajo listo) | — | 1,2 s (el mínimo) |
-| Subida por una corriente hasta posarte en la isla | — | ~10 s |
+| Bajada entera, desde saltar hasta tocar el suelo (lo de abajo listo al cambiar) | — | ~11 s |
+| Subida por una corriente hasta posarte en la isla | — | ~14 s |
+| Nubes alrededor (40 bultos de ~100 splats, movidos cada fotograma) | — | sin cambio en los fps (tope de 170) |
 
 Lo que sale de aquí:
-1. **La carga se esconde entera en las nubes**: lo de abajo está listo antes del mínimo de 1,2 s; no se ve ningún
-   hueco al abrirse.
+1. **La carga se esconde entera en las nubes**: lo de abajo está listo antes del mínimo de 1,2 s desde el cambio; con
+   la cámara de siempre, desde dentro de la capa el suelo queda fuera de la imagen, así que el cambio no se ve.
 2. **La reserva fija se paga siempre**: ~1 s más de arranque, ~220 MB más de memoria y ~5 ms más por orden. Si pesa,
    se puede pedir el espacio al entrar en las nubes (el búfer crecería ahí, donde no se ve nada).

@@ -125,6 +125,7 @@ function frame(now) {
     RC.ty += (Math.random() - 0.5) * a;
     RC.tz += (Math.random() - 0.5) * a;
   }
+  bajadaSacudir(RC, t); // (la tormenta de la subida: mundo/bajada.js)
   mapEl.style.opacity = MAP.e > 0.6 ? 1 : 0;
   document.body.classList.toggle('enmapa', MAP.e > 0.3); // en el mapa, sin interfaz (ver base.css)
   mapHover();
@@ -168,11 +169,11 @@ function frame(now) {
       r2: R * R,
       islets: ISL_CULL,
       main: ISL_MAIN,
-      ranges: [
+      ranges: entLejosRangos([
         [0, G.staticEnd],
         [G.die0, G.moon0],
         [G.dyn0, G.star0]
-      ]
+      ])
     };
   }
   const rows = G.stage.rows,
@@ -252,6 +253,7 @@ function frame(now) {
     capas: CAPAS_U,
     main: ISL_MAIN,
     isle2: [G.die0, G.moon0, G.dyn0, G.star0],
+    isleFar: ENT_LEJOS_U, // (lo que se ve desde lejos: lo rellena entLejosRangos, más arriba)
     actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y],
     grass: [calmaHierba(), 0.7 + WX.wind, G.grassStart, G.staticEnd],
     style: estiloFrame(t)
