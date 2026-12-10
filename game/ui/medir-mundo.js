@@ -33,6 +33,9 @@ function rutaEmpezar(modo) {
     jobs: null,
     ordenes: [],
     mirados: [],
+    huecos: 0, // fotogramas con celdas del terreno a la vista aún sin splats
+    huecoMax: 0,
+    celdasMax: 0,
     nucleos: 0,
     t0: performance.now()
   });
@@ -79,6 +82,14 @@ function rutaMedir(f) {
   R.fotos.push(f);
   R.dib += W.drawn ?? W.count;
   R.edad += W.sortAge || 0;
+  for (const T of TERRENOS)
+    if (T.fuente) {
+      if (T.huecos) R.huecos++;
+      R.huecoMax = Math.max(R.huecoMax, T.huecos);
+      let n = 0;
+      for (const c of T.celdas.values()) if (c.estado === 'lista') n++;
+      R.celdasMax = Math.max(R.celdasMax, n);
+    }
   if (par && par.jobs !== R.jobs) {
     if (R.jobs !== null) {
       R.ordenes.push(par.lastMs);
@@ -138,6 +149,13 @@ function rutaAcabar() {
     dibujados: Math.round(R.dib / Math.max(1, R.fotos.length)),
     memoria: { montonIni: heap.length ? mb(heap[0]) : null, montonFin: heap.length ? mb(heap.at(-1)) : null },
     bufer: streamMemoria(),
+    terreno: TERRENOS.some(T => T.fuente)
+      ? {
+          fotogramasConHuecos: r1((100 * R.huecos) / Math.max(1, R.fotos.length)) + ' %',
+          peorHueco: R.huecoMax,
+          celdasConSplats: R.celdasMax
+        }
+      : null,
     equipo: perfHardware()
   };
   if (!R.perfAntes) perfSet(false);
@@ -149,7 +167,9 @@ function rutaAcabar() {
         ? `${I.ordenarParalelo.msPorOrden} ms (en ${I.ordenarParalelo.nucleos} núcleos)`
         : `${I.ordenar} ms`) +
       ` · ` +
-      `CPU ${I.cpu} ms · GPU ${I.gpu ?? '—'} ms. /ruta copiar para el informe entero.`,
+      `CPU ${I.cpu} ms · GPU ${I.gpu ?? '—'} ms` +
+      (I.terreno ? ` · huecos del terreno en ${I.terreno.fotogramasConHuecos} de los fotogramas` : '') +
+      '. /ruta copiar para el informe entero.',
     'sis'
   );
 }
@@ -201,7 +221,13 @@ function terrenoInfo(T) {
     `, ${f(T.splats)} splats (${f(Math.round(T.splats / Math.max(1, listas.length)))} por celda); ` +
     `${(T.msHilo / Math.max(1, T.generadas)).toFixed(0)} ms por celda en su hilo (${TER_HILOS.lista ? TER_HILOS.lista.length : 0} hilos), ` +
     `${(T.msCopia / Math.max(1, T.copiadas)).toFixed(1)} ms en copiarla al búfer y ${(T.msEntrada / Math.max(1, T.generadas)).toFixed(1)} en prepararla` +
-    (T.ms ? `; todo dentro en ${T.ms.toFixed(0)} ms.` : '.')
+    (T.fuente
+      ? `.\nAnillos: con splats hasta ${T.rc.toFixed(0)} m, se quitan a ${T.rd.toFixed(0)} m; ${T.huecos} celdas sin splats a la vista; ` +
+        `datos de ${T.datosHechos} celdas, ${(T.msDatos / Math.max(1, T.datosHechos)).toFixed(1)} ms cada una` +
+        (T.msListo ? `; al llegar, todo a la vista en ${T.msListo.toFixed(0)} ms.` : '.')
+      : T.ms
+        ? `; todo dentro en ${T.ms.toFixed(0)} ms.`
+        : '.')
   );
 }
 function streamCarga() {
@@ -223,10 +249,7 @@ cmd(
       if (!b)
         return BANCO.n
           ? `Banco: ${BANCO.lado}×${BANCO.lado} m, ${BANCO.n.toLocaleString('es-ES')} splats reservados` +
-              (BANCO.hecho
-                ? `; ${BANCO.cuenta.celdas} celdas (${BANCO.cuenta.cargadas} con splats), ${BANCO.cuenta.pinos} pinos, ${BANCO.cuenta.rocas} rocas; datos en ${BANCO.ms.toFixed(0)} ms.\n` +
-                  terrenoInfo(BANCO.T)
-                : '. /tp mapa banco para ir.')
+              (BANCO.hecho ? `; ${BANCO.celdas ** 2} celdas.\n` + terrenoInfo(BANCO.T) : '. /tp mapa banco para ir.')
           : `Sin banco. /stream banco <${BANCO_LADOS.join(' | ')}> (recarga el juego).`;
       if (sinTilde(b) === 'off') localStorage.removeItem('isla-banco');
       else {

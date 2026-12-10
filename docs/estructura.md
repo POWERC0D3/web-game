@@ -71,7 +71,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Mapas (`MAPAS`: la isla y el mapa de prueba), cómo se escribe un mapa generado en su tramo (`mapaAbrir` … `mapaCerrar`, cursor `MAPA_POOL`; `mpCaja`, `mpRampa`, `mpEsfera`, `mpCopiar`) y el suelo y los choques del mapa de prueba | `game/mundo/mapas.js` |
 | Terreno por celdas (`TERRENOS`): celdas de 16 m guardadas como datos (alturas y materiales en una rejilla de 0,5 m, más sus piezas: copias de prototipos). Los hilos generadores hacen sus splats (`terrenoCargar` → `terrenoPaso` los copia a un tramo de `ESPACIO`, con presupuesto por fotograma; `terrenoDescargar`). El suelo (`terrenoAltura`, bilineal) y los choques (cuestas de más de `TER_PENDIENTE`, piezas con `formaDe`/`formaSobre`/`formaEmpujar` de `entidades.js`) salen de los datos. Materiales en `TER_MATS`. Formato de archivo de una celda: `celdaABinario`/`celdaDeBinario` | `game/mundo/terreno.js` |
 | De los datos de una celda a sus splats (`tpCelda`: suelo en discos tumbados y estirados cuesta abajo, matas de hierba, piezas) y la copia de un prototipo (`splatsCopiar`). Funciones puras: también son el código de los hilos generadores (con `toString`), así que no pueden usar nada del juego | `game/mundo/terreno-puro.js` |
-| Banco de terreno (`BANCO`): generador de pruebas de terreno por código (colinas, valle, prado, pinos y rocas). Escribe solo los datos de las celdas (`bancoAltura`, `bancoMaterial`) y las manda cargar, las más cercanas al centro primero, hasta `BANCO_CELDAS`. Su espacio (hasta `BANCO.n`) solo se suma a `ESPACIO` si se pide (`/stream banco <lado>`, guardado en `isla-banco`, recarga) | `game/mundo/banco-terreno.js` |
+| Gestor de anillos (`terAnillo`, ajustes en `TER_ANILLO`): cada fotograma, para cada terreno con fuente, qué celdas tienen splats: las de menos de lo que se ve más un margen (con el centro adelantado según vas), las más cercanas primero; se quitan más allá, con histéresis; pide los datos a la fuente (también los de las vecinas, para que encajen) y olvida los muy lejanos. No pasa del radio que cabe en el espacio reservado; si se llena, se echa la más lejana. Mide los huecos a la vista (`T.huecos`) y lo que tarda en no haberlos tras un salto (`T.msListo`) | `game/mundo/terreno-anillos.js` |
+| Banco de terreno (`BANCO`): generador de pruebas de terreno por código (colinas, valle, prado, pinos y rocas), de 64 m a 2 km. Es la fuente de su terreno: escribe los datos de una celda cuando se los piden (`bancoCelda`). Su espacio (lo que cabe en los anillos) solo se suma a `ESPACIO` si se pide (`/stream banco <lado>`, guardado en `isla-banco`, recarga) | `game/mundo/banco-terreno.js` |
 | Medir el mundo: `/stream` (búfer por tramos, vivos, memoria, celda), `/stream carga` (lo que tardó cada paso, `CARGA_MED` en `nucleo/carga.js`) y `/ruta` (recorrido fijo de cada mapa, `MAPAS[m].ruta`, medido fotograma a fotograma; va en lugar de `stepHero` en `bucle.js`) | `game/ui/medir-mundo.js` |
 | Prototipos (`PROTOS`): los moldes de las entidades (5 pinos, 3 rocas…), hechos una vez con un constructor propio al primer uso (`protoDatos`), centrados en su origen. Añadir uno: `proto(nombre, categoría, dibujo)`. `/protos` los lista | `game/mundo/prototipos.js` |
 | Prototipos del mapa de prueba (farolas, bombillas, esferas, cubos de referencia): se dibujan con `mpCaja`/`mpEsfera` a una lista (`mpLista`) en vez de al tramo del mapa (`mpProto`), y se ponen como entidades para poder editarlos | `game/mundo/protos-prueba.js` |
@@ -121,7 +122,10 @@ generan al cargar cada celda. Cosas a saber:
   grande: no hay costuras.
 - `tpCelda` corre en los hilos generadores. No puede usar nada del juego: todo lo que necesita (paleta, materiales,
   sol, prototipos) va en su entrada o se manda al hilo una vez.
-- El suelo y los choques miran los datos aunque la celda no tenga splats todavía.
+- El suelo y los choques miran los datos aunque la celda no tenga splats todavía; si el terreno tiene fuente y faltan,
+  se piden en ese momento (así nunca te caes tras un teletransporte).
+- Un terreno con fuente (`terrenoNuevo(…, { fuente, limites })`) no se carga entero: lo lleva el gestor de anillos.
+  Para un terreno nuevo basta con escribir su fuente (hoy el generador del banco; más adelante, leer archivos).
 
 ## Recetas
 

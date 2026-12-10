@@ -7,15 +7,18 @@
      más empinadas que TER_PENDIENTE no se suben andando, y las piezas chocan con la forma de su prototipo.
    - Cada celda se genera con 2 puntos de margen sacados de sus vecinas: su borde sale igual que el de la de al lado.
    - Formato de archivo de una celda: celdaABinario / celdaDeBinario (alturas en cm).
-   Uso: T = terrenoNuevo('nombre', x, z); c = terrenoCelda(T, cx, cz, true) y rellenar c.alt, c.mat, c.piezas;
-   terrenoCargar(T, c) la manda generar; terrenoDescargar(T, c) la quita; terrenoQuitar(T) quita el terreno. */
+   - Con fuente (terrenoNuevo(…, { fuente, limites })), los datos de cada celda se piden al hacer falta y el gestor de
+     anillos (mundo/terreno-anillos.js) decide cada fotograma qué celdas tienen splats: las cercanas sí, las lejanas no.
+   Uso: T = terrenoNuevo('nombre', x, z, { fuente(T, c) → rellena c.alt, c.mat y c.piezas, limites: [cx0, cz0, cx1, cz1] });
+   sin fuente: c = terrenoCelda(T, cx, cz, true), rellenarla y terrenoCargar(T, c). terrenoDescargar(T, c) quita sus
+   splats; terrenoQuitar(T) quita el terreno. */
 const TER_CELDA = 16,
   TER_N = 32,
   TER_PASO = TER_CELDA / TER_N,
   TER_LAT = 1 / 8, // separación de los splats del suelo
   TER_HIERBA = 0.2, // y de las matas de hierba
   TER_PENDIENTE = 1.2, // la cuesta más empinada que se sube andando (subida por metro, ~50°)
-  TER_PRESUPUESTO = 120000; // splats que se copian al búfer como mucho en un fotograma
+  TER_PRESUPUESTO = 50000; // splats que se copian al búfer como mucho en un fotograma (y al menos una celda)
 // materiales: rampas de la paleta del suelo y de la hierba (como la de la isla), cuánta hierba (0–1), su alto y flores
 const TER_MATS = [
   {
@@ -44,11 +47,19 @@ const TERRENOS = [];
 const terClave = (cx, cz) => cx + ',' + cz;
 const terCuantizar = h => Math.round(h * 100) / 100; // las alturas van en cm (así el archivo las guarda exactas)
 
-function terrenoNuevo(nombre, x, z) {
+function terrenoNuevo(nombre, x, z, { fuente = null, limites = null } = {}) {
   const T = {
     nombre,
     x,
     z,
+    fuente,
+    limites,
+    centro: [x, z], // (dónde mira el gestor de anillos)
+    huecos: 0,
+    tLlegada: 0,
+    msListo: 0,
+    datosHechos: 0,
+    msDatos: 0,
     celdas: new Map(),
     listas: [],
     pendientes: 0,
@@ -84,10 +95,22 @@ function terrenoCelda(T, cx, cz, crear = false) {
   }
   return c || null;
 }
+const terDentro = (T, cx, cz) =>
+  !T.limites || (cx >= T.limites[0] && cz >= T.limites[1] && cx < T.limites[2] && cz < T.limites[3]);
+// los datos de una celda: los que hay o, si el terreno tiene fuente, se piden ahora (null fuera del terreno)
+function terrenoDatos(T, cx, cz) {
+  let c = T.celdas.get(terClave(cx, cz));
+  if (c || !T.fuente || !terDentro(T, cx, cz)) return c || null;
+  const t0 = performance.now();
+  c = terrenoCelda(T, cx, cz, true);
+  T.fuente(T, c);
+  T.datosHechos++;
+  T.msDatos += performance.now() - t0;
+  return c;
+}
 // la celda de un punto del mundo
-const terCeldaEn = (T, x, z) =>
-  T.celdas.get(terClave(Math.floor((x - T.x) / TER_CELDA), Math.floor((z - T.z) / TER_CELDA))) || null;
-// el terreno que tiene datos en (x, z), o null
+const terCeldaEn = (T, x, z) => terrenoDatos(T, Math.floor((x - T.x) / TER_CELDA), Math.floor((z - T.z) / TER_CELDA));
+// el terreno que tiene (o puede tener) datos en (x, z), o null
 function terrenoEn(x, z) {
   for (const T of TERRENOS) if (terCeldaEn(T, x, z)) return T;
   return null;
@@ -98,7 +121,7 @@ function terrenoAltura(T, x, z) {
     v = (z - T.z) / TER_PASO,
     cx = Math.floor(u / TER_N),
     cz = Math.floor(v / TER_N),
-    c = T.celdas.get(terClave(cx, cz));
+    c = terrenoDatos(T, cx, cz);
   if (!c) return null;
   const lu = u - cx * TER_N,
     lv = v - cz * TER_N,
@@ -127,7 +150,7 @@ function terFormasCerca(T, x, z, fn) {
     cz = Math.floor((z - T.z) / TER_CELDA);
   for (let dz = -1; dz <= 1; dz++)
     for (let dx = -1; dx <= 1; dx++) {
-      const c = T.celdas.get(terClave(cx + dx, cz + dz));
+      const c = terrenoDatos(T, cx + dx, cz + dz);
       if (c && c.piezas.length) for (const f of terFormas(T, c)) fn(f);
     }
 }
@@ -286,7 +309,7 @@ function terRepartir() {
   while (TER_HILOS.cola.length) {
     const h = hilos && hilos.find(x => x.libre);
     if (hilos && !TER_HILOS.fallo && !h) return;
-    const tarea = TER_HILOS.cola.shift(),
+    const tarea = TER_HILOS.cola.splice(terMasCercana(TER_HILOS.cola), 1)[0],
       te = performance.now(),
       e = terrenoEntrada(tarea.T, tarea.c);
     tarea.T.msEntrada += performance.now() - te;
@@ -313,6 +336,25 @@ function terRepartir() {
     h.w.postMessage({ id, e }, [e.alt.buffer, e.mat.buffer]);
   }
 }
+// la tarea de la cola cuya celda queda más cerca de donde mira su terreno (al moverse o teletransportarse, lo nuevo va antes)
+function terMasCercana(cola) {
+  let k = 0,
+    d0 = Infinity;
+  for (let i = 0; i < cola.length; i++) {
+    const d = terDistancia(cola[i].T, cola[i].c);
+    if (d < d0) [k, d0] = [i, d];
+  }
+  return k;
+}
+// distancia de donde mira el terreno (T.centro) al cuadrado de una celda (0 si está dentro)
+function terDistancia(T, c) {
+  const x0 = T.x + c.cx * TER_CELDA,
+    z0 = T.z + c.cz * TER_CELDA,
+    [x, z] = T.centro,
+    dx = Math.max(x0 - x, 0, x - x0 - TER_CELDA),
+    dz = Math.max(z0 - z, 0, z - z0 - TER_CELDA);
+  return Math.hypot(dx, dz);
+}
 function terHiloAcabo(h, { id, r, ms }) {
   h.libre = true;
   const tarea = TER_HILOS.enCurso.get(id);
@@ -327,15 +369,35 @@ function terCeldaHecha(tarea, r, ms) {
   if (c.vez !== vez || c.estado !== 'generando') return T.pendientes--; // la descargaron mientras tanto
   T.listas.push({ c, vez, r });
 }
-// cada fotograma: copia al búfer las celdas ya generadas, sin pasar de TER_PRESUPUESTO splats
+// la celda con splats más lejana de todos los terrenos (cada una medida desde su terreno), si pasa de d
+function terMasLejana(T0, d) {
+  let mejor = null;
+  for (const T of TERRENOS)
+    for (const c of T.celdas.values()) {
+      if (c.estado !== 'lista') continue;
+      const dc = terDistancia(T, c);
+      if (dc > d && (!mejor || dc > mejor.d)) mejor = { T, c, d: dc };
+    }
+  return mejor;
+}
+// cada fotograma: el gestor de anillos de los terrenos con fuente y copiar al búfer las celdas ya generadas, sin pasar
+// de TER_PRESUPUESTO splats
 function terrenoPaso() {
+  for (const T of TERRENOS) if (T.fuente) terAnillo(T);
   for (const T of TERRENOS) {
     let hechos = 0;
     while (T.listas.length && (hechos === 0 || hechos + T.listas[0].r.n <= TER_PRESUPUESTO)) {
       const { c, vez, r } = T.listas.shift();
       T.pendientes--;
       if (c.vez !== vez || c.estado !== 'generando') continue;
-      const i0 = espacioPedir(r.n, { fila: true });
+      let i0 = espacioPedir(r.n, { fila: true });
+      // sin sitio: fuera la celda con splats más lejana (si está más lejos que esta) y otra vez
+      while (i0 < 0) {
+        const lejos = terMasLejana(T, terDistancia(T, c));
+        if (!lejos) break;
+        terrenoDescargar(lejos.T, lejos.c);
+        i0 = espacioPedir(r.n, { fila: true });
+      }
       if (i0 < 0) {
         c.estado = 'sin sitio';
         continue;
@@ -362,12 +424,17 @@ function terrenoDescargar(T, c) {
     T.splats -= c.n;
     G.marks = null;
   }
+  // si aún esperaba en la cola, fuera de ella (si ya la tiene un hilo, al volver se tira: ver terCeldaHecha)
+  const k = TER_HILOS.cola.findIndex(t => t.c === c);
+  if (k >= 0) {
+    TER_HILOS.cola.splice(k, 1);
+    T.pendientes--;
+  }
   c.vez++;
   Object.assign(c, { i0: -1, n: 0, estado: 'datos' });
 }
 function terrenoQuitar(T) {
   for (const c of T.celdas.values()) terrenoDescargar(T, c);
-  TER_HILOS.cola = TER_HILOS.cola.filter(t => t.T !== T);
   const k = TERRENOS.indexOf(T);
   if (k >= 0) TERRENOS.splice(k, 1);
 }

@@ -176,3 +176,27 @@ Lo que sale de aquí:
 3. **La primera vez que sale un prototipo se hornea** (pinos y rocas: 216 ms en total). Hornearlos una vez y
    guardarlos (fases 6 y 8) lo quita.
 4. **Sin costuras**: generar 2 × 2 celdas por separado da exactamente los mismos splats que una celda de 32 m.
+
+### Fase 3: anillos alrededor del jugador
+
+El terreno ya no se carga entero: tienen splats las celdas a menos de lo que se ve (14 m) más 8 m de margen, contando
+desde un poco por delante de donde vas; se quitan a 30 m. El banco crea los datos de cada celda al pedírselos, así que
+puede ser de 2 km. Medido con la ruta del banco (866 m, cuadrado de 160 m de lado):
+
+| | Banco 160 m (fase 0, todo a la vez) | Banco 160 m ahora | Banco 2 km ahora |
+|---|---|---|---|
+| Splats reservados para el banco | 1,81 M | 1,08 M (24 celdas) | 1,08 M |
+| Memoria en arrays del mundo | 520 MB | 323 MB | 323 MB |
+| Celdas con splats a la vez | todo | 17–18 | 18 |
+| Fotogramas con huecos a la vista (parapente y rápido, 11 m/s) | — | 0 % | 0 % |
+| Peor fotograma (rápido) | — | 12 ms | 30 ms |
+| Ordenar | 35 ms | 12 ms | 12 ms |
+| Llegar al mapa o saltar 300–1.200 m: todo a la vista en | — | ~150 ms | 70–95 ms |
+
+Lo que sale de aquí:
+1. **El tamaño del terreno ya no cuenta**: 160 m y 2 km cuestan lo mismo en memoria, ordenación y fotogramas.
+2. **A 11 m/s no se ven huecos**: generar una celda (15–35 ms en su hilo) va muy por delante de lo que se avanza.
+3. **Los datos se piden al momento si hacen falta para el suelo**: tras un teletransporte no te caes, aunque los
+   splats tarden ~0,1 s en salir.
+4. **Con un radio de vista grande (40 m)** no caben todas las celdas: el anillo se queda en ~26 m y lo de más allá se
+   ve vacío, sin tirones. Eso lo tapará la bruma del borde (fase 6).
