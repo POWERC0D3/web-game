@@ -17,7 +17,17 @@ const MAPAS = {
     nombre: 'La isla',
     dentro: (x, z) => Math.abs(z) < 500 && Math.abs(x) < 500,
     aparicion: () => [SPAWN[0], GY, SPAWN[1]],
-    sitios: () => TPS
+    sitios: () => TPS,
+    // el recorrido de /ruta (ui/medir-mundo.js): la capilla, el santuario y el estanque, y luego las islitas en corro
+    ruta: () => [
+      SPAWN,
+      [C[0], C[2]],
+      [T[0], T[2]],
+      [POND[0], POND[1]],
+      SPAWN,
+      ...ISLETS.map(([x, z]) => [x, z]).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0])),
+      SPAWN
+    ]
   },
   prueba: {
     nombre: 'Mapa de prueba',
@@ -33,13 +43,28 @@ const MAPAS = {
       entidades: [PRUEBA.x, PRUEBA.y, PRUEBA.z + 9.5],
       slimes: [PRUEBA.x - 12, PRUEBA.y, PRUEBA.z - 13]
     }),
+    ruta: () =>
+      [
+        [0, 1],
+        [-15, -15],
+        [15, -15],
+        [15, 15],
+        [-15, 15],
+        [-15, -15],
+        [0, 1]
+      ].map(([dx, dz]) => [PRUEBA.x + dx, PRUEBA.z + dz]),
     generar: () => generarPrueba(),
     quitar: () => quitarPrueba(),
     entidades: () => entPruebaFabrica(),
-    cargado: () => PRUEBA.hecho
+    cargado: () => PRUEBA.hecho,
+    ms: () => PRUEBA.ms
   }
 };
-const mapaEn = (x, z) => (MAPAS.prueba.dentro(x, z) ? 'prueba' : 'isla');
+// el mapa en el que cae un punto: el primero (que no sea la isla) que lo contiene; si no, la isla
+const mapaEn = (x, z) => {
+  for (const k in MAPAS) if (k !== 'isla' && MAPAS[k].dentro(x, z)) return k;
+  return 'isla';
+};
 // ir a un mapa: lo genera si hace falta y te deja en su punto de aparición
 function irAMapa(nombre) {
   const m = MAPAS[nombre];

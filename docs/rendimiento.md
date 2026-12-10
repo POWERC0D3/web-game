@@ -77,3 +77,55 @@ tirón periódico. En un PC actual eso debería dejar el juego limitado por la p
 Las propuestas 1 a 5 están aplicadas: recorte reescrito, ordenación en todos los núcleos, viento de la hierba en la
 gráfica, luna solo cuando cambia y gráfica dedicada. Siguiente candidato: los rigs del personaje y compañía siguen
 subiendo ~55 filas por fotograma (`rig.apply`), y el agua ~8.
+
+## Carga por celdas: punto de partida (10 de diciembre de 2026)
+
+Medido en el PC de desarrollo (Radeon RX 7800 XT, 16 núcleos, Chrome 158) con el Chrome de pruebas, sin vsync. Los fps
+se quedan en ~168–170 en todas las pruebas: es el tope de ese navegador, no del juego. Lo que cambia está en las demás
+columnas.
+
+Herramientas (`game/ui/medir-mundo.js`):
+- `/stream`: el búfer de splats por tramos, cuántos están vivos, la memoria y tu celda;
+- `/stream carga`: lo que tarda de verdad cada paso de la construcción;
+- `/stream banco <lado> [x]`: el terreno de pruebas (`game/mundo/banco-terreno.js`);
+- `/ruta [andar | parapente | rapido]`: un recorrido fijo del mapa en el que estás, medido fotograma a fotograma;
+  `/ruta copiar` copia el informe.
+
+### El mundo de hoy
+
+- **Construir:** 16,8 s, de los que 13,9 s son plantar los pinos y hornear la luz. Les siguen los animales (0,9 s), las
+  islas (0,8 s) y las técnicas (0,5 s). El mundo se ve a los 18,5 s de abrir la página.
+- **Búfer:** 1,01 M splats, 752.000 vivos (74 %). Dentro del radio se dibujan ~215.000: unos 350 por m² en la isla.
+- **Memoria:** 158 MB en los arrays del mundo, ≈ 62 MB en la gráfica y ~500 MB de montón de JS.
+- **Ruta de la isla** (160 m en parapente):
+  - CPU 3,4 ms y GPU 3,7 ms por fotograma, sin tirones de más de 33 ms;
+  - el peor fotograma, 23,5 ms, siempre en el mismo punto del recorrido;
+  - ordenación en 12 núcleos: 26,6 ms por orden, ~23 órdenes por segundo, y cada orden se ve ~3,2 fotogramas.
+
+### Con el banco: todo el terreno escrito a la vez, sin celdas
+
+El banco son 36 splats de suelo por m², más un pino cada ~100 m² y una roca cada ~150 m². Las columnas de ordenación
+son de la ruta de la isla con el banco ya generado: el banco queda lejos, fuera del radio.
+
+| Banco | Reservado | Búfer | Arrays | Gráfica | Montón JS | Generar | Ordenar (isla) | Mismo orden |
+|---|---|---|---|---|---|---|---|---|
+| — | — | 1,01 M | 158 MB | 62 MB | ~500 MB | — | 26,6 ms | 3,2 fot. |
+| 64×64 | 290 k | 1,30 M | 250 MB | 79 MB | ~600 MB | 0,6 s (208 k) | 26,5 ms | 3,2 fot. |
+| 128×128 | 1,16 M | 2,17 M | 459 MB | 132 MB | ~970 MB | 1,9 s (839 k) | 31,2 ms | 3,6 fot. |
+| 160×160 | 1,81 M | 2,82 M | 520 MB | 172 MB | ~1.070 MB | 2,8 s (1,30 M) | 35,2 ms | 3,9 fot. |
+
+Lo que sale de aquí:
+1. **El hilo principal no lo nota**, porque la ordenación va en otros núcleos: la CPU sigue en ~3 ms. El coste aparece
+   como ordenación más lenta (+33 % con el búfer 2,8 veces mayor). Así, cada orden en pantalla es más viejo, y al
+   moverse deprisa se nota más. La fase 1 tiene que hacer que la ordenación solo mire lo vivo y cercano.
+2. **La memoria crece ~0,5 KB por splat reservado**: ~200 B en arrays, ~300 B de montón y 64 B en la gráfica. Un
+   terreno de 500×500 m con la densidad del banco serían ~16 M splats y unos 8 GB: escribirlo todo a la vez no es
+   posible.
+3. **Generar va a ~2–3 µs por splat** en el hilo principal. Una celda de 16 m con la densidad de la isla (~350 por m²,
+   unos 90.000 splats) costaría ~200 ms seguidos. Hay que generarla en otro hilo y repartirla en varios fotogramas
+   (fases 2 y 3).
+4. **Coordenadas lejanas:** la imagen está limpia hasta ~5 km del origen. A 20 km el sombrero y la capa del personaje
+   ya tiemblan, y a 50 km las piezas de la cara se separan. Cada continente será un mapa con su propio origen, sin
+   pasar de ~5 km del centro, y así no hace falta mover el origen con el jugador.
+5. **Arrancar:** casi todo el tiempo es hornear los pinos. Los prototipos horneados una vez y guardados (fases 6 y 8)
+   lo acortarían mucho.

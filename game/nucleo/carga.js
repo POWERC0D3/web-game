@@ -31,9 +31,17 @@ let cargaN = -1,
   cargaDesde = 0,
   cargaUltimo = 0,
   cargaFotos = 0;
+// lo que tardó de verdad cada paso (ms), para /stream carga: pasos[n], el total de buildWorld, y en qué momento desde
+// que se abrió la página acabó la construcción (construido) y se vio el mundo (listo)
+const CARGA_MED = { pasos: [], t: 0, t0: 0, total: 0, construido: 0, listo: 0 };
 const cargaAviso = (f, frase) => globalThis.CARGA && globalThis.CARGA.paso(f, frase);
 // cada paso devuelve el control a la página un momento (para el ratón y la pantalla de carga)
 function cargaPaso(n) {
+  const ahora = performance.now();
+  if (n === 0) CARGA_MED.t0 = ahora;
+  else CARGA_MED.pasos[n - 1] = ahora - CARGA_MED.t;
+  CARGA_MED.t = ahora;
+  if (n >= CARGA_PASOS.length) ((CARGA_MED.total = ahora - CARGA_MED.t0), (CARGA_MED.construido = ahora));
   cargaN = n;
   cargaDesde = 0;
   for (let i = 0; i < n && i < CARGA_PASOS.length; i++) cargaDesde += CARGA_PASOS[i][1];
@@ -57,6 +65,7 @@ function cargaTrasDibujar() {
   cargaAviso(0.95 + cargaFotos * 0.012, 'Abriendo los ojos…');
   if (cargaFotos < 4) return;
   cargaFotos = -1;
+  CARGA_MED.listo = performance.now();
   const C = globalThis.CARGA;
   if (!C) return (document.getElementById('load')?.remove(), entradaEmpezar());
   C.final().then(entradaEmpezar);

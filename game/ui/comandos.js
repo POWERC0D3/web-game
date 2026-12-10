@@ -360,7 +360,9 @@ cmd(
       if (!k) throw new Error(`No hay ningún mapa «${args[1]}». Mapas: ${Object.keys(MAPAS).join(', ')}.`);
       const nuevo = MAPAS[k].generar && !MAPAS[k].cargado();
       irAMapa(k);
-      return `Ahora en ${MAPAS[k].nombre}` + (nuevo ? ` (generado en ${PRUEBA.ms.toFixed(0)} ms).` : '.');
+      return (
+        `Ahora en ${MAPAS[k].nombre}` + (nuevo && MAPAS[k].ms ? ` (generado en ${MAPAS[k].ms().toFixed(0)} ms).` : '.')
+      );
     }
     if (args.length >= 2 && !isNaN(+args[0]) && !isNaN(+args[1])) {
       const x = +args[0],

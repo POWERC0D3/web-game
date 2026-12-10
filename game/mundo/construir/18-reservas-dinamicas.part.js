@@ -181,6 +181,9 @@
   // y otro para las entidades (ver mundo/entidades.js)
   ENT_POOL.i0 = B.count();
   for (let k = 0; k < ENT_POOL.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {});
+  // y el del banco de terreno, solo si se ha pedido (ver mundo/banco-terreno.js)
+  BANCO.i0 = B.count();
+  for (let k = 0; k < BANCO.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {});
   const star0 = B.count();
   for (let n = 0; n < 700; n++) {
     const d = norm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);

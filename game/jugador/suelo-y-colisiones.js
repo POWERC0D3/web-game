@@ -17,6 +17,7 @@ function groundAt(x, z, y) {
 }
 function sueloSitio(x, z, y) {
   if (enPrueba(x, z)) return sueloPrueba(x, z, y);
+  if (enBanco(x, z)) return sueloBanco(x, z, y);
   let top = null;
   for (const c of COLL) {
     if (c.top > 8 || y < c.top - 0.35) continue;
@@ -47,6 +48,7 @@ function collide(nx, nz) {
 }
 function chocarSitio(nx, nz) {
   if (enPrueba(nx, nz)) return chocarPrueba(nx, nz);
+  if (enBanco(nx, nz)) return [nx, nz];
   const r = 0.14;
   for (const c of COLL) {
     if (hero.y >= c.top - 0.04) continue; // por encima del objeto: no choca (y puedes estar de pie encima)

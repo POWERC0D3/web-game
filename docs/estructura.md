@@ -68,6 +68,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Comandos del chat (`/help`, `/admin`, `/tp`, `/mapa`…) | `game/ui/comandos.js` |
 | Modo debug (`/debug`, F8): los últimos 15 s del juego, los errores y los comandos, al portapapeles. Un dato más: una línea en `DEP_SONDAS` | `game/nucleo/depurar.js` |
 | Mapas (`MAPAS`: la isla y el mapa de prueba), el espacio reservado de splats (`MAPA_POOL`), cómo se escribe en él (`mpCaja`, `mpRampa`, `mpEsfera`, `mpCopiar`) y el suelo y los choques del mapa de prueba | `game/mundo/mapas.js` (la reserva se hace al final de `construir/18-reservas-dinamicas.part.js`, dentro del tramo que aparece poco a poco) |
+| Banco de terreno (`BANCO`): un terreno grande generado por código (colinas, valle, pinos y rocas), escrito entero a la vez, para medir cuánto cuesta un mundo grande sin celdas. Su espacio (`BANCO.n`) solo se reserva si se pide (`/stream banco <lado>`, guardado en `isla-banco`, recarga); la altura del suelo es una función (`bancoAltura`). Copia prototipos con `splatsEstampar` (de `entidades.js`) | `game/mundo/banco-terreno.js` |
+| Medir el mundo: `/stream` (búfer por tramos, vivos, memoria, celda), `/stream carga` (lo que tardó cada paso, `CARGA_MED` en `nucleo/carga.js`) y `/ruta` (recorrido fijo de cada mapa, `MAPAS[m].ruta`, medido fotograma a fotograma; va en lugar de `stepHero` en `bucle.js`) | `game/ui/medir-mundo.js` |
 | Prototipos (`PROTOS`): los moldes de las entidades (5 pinos, 3 rocas…), hechos una vez con un constructor propio al primer uso (`protoDatos`), centrados en su origen. Añadir uno: `proto(nombre, categoría, dibujo)`. `/protos` los lista | `game/mundo/prototipos.js` |
 | Prototipos del mapa de prueba (farolas, bombillas, esferas, cubos de referencia): se dibujan con `mpCaja`/`mpEsfera` a una lista (`mpLista`) en vez de a `MAPA_POOL` (`mpProto`), y se ponen como entidades para poder editarlos | `game/mundo/protos-prueba.js` |
 | Materiales del pincel (`PINCEL_MAT`: hierba y agua): manchas como prototipos de la categoría `pincel`; el agua lleva la marca -72 (reflejos del río, `opc.marca`) y su color lo anima `pincelAgua` desde `bucle.js` | `game/mundo/pincel.js` |
@@ -123,7 +125,7 @@ agua, cielo, efectos).
 La hoguera, el teletransporte de admin y el nombre en el mapa salen solos de `ISLETS`.
 
 **Añadir un mapa**: una entrada en `MAPAS` (`game/mundo/mapas.js`) con `nombre`, `dentro(x, z)`, `aparicion()`,
-`sitios()` y, si se genera al ir, `generar`, `quitar` y `cargado`. Ponlo lejos de los demás (el de prueba está en
+`sitios()`, `ruta()` (el recorrido de `/ruta`) y, si se genera al ir, `generar`, `quitar`, `cargado` y `ms`. Ponlo lejos de los demás (el de prueba está en
 z 2000). `/tp mapa <nombre>`, sus sitios en `/tp` y la caída al vacío (vuelve a su aparición) salen solos; su suelo y
 sus choques, no: añade su comprobación al principio de `groundAt` y `collide`, como `enPrueba`.
 

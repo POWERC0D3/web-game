@@ -69,7 +69,7 @@ function frame(now) {
   cam.yawT += rotHeld * 1.8 * dtR;
   G.now = t;
   // durmiendo en la cama del rincón del descanso, el personaje lo mueve dormPaso (en pausa, nadie se mueve)
-  const sp = esc === 0 ? 0 : DORM.on ? dormPaso(dt) : stepHero(dt, t);
+  const sp = esc === 0 ? 0 : RUTA.on ? rutaPaso(dt) : DORM.on ? dormPaso(dt) : stepHero(dt, t);
   if (esc > 0) {
     vbPaso(dt);
     entradaPaso(dt);
@@ -479,6 +479,10 @@ globalThis.__game = {
   PERF,
   perfSet,
   perfSummary,
+  RUTA,
+  BANCO,
+  CARGA_MED,
+  streamInfo,
   get menuOpen() {
     return menuOpen;
   },

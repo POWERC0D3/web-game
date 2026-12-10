@@ -1,0 +1,253 @@
+/* ---- medir el mundo: lo que hace falta para la carga por celdas ----
+   /stream: qué hay en el búfer de splats (tramos, cuántos están vivos, memoria) y en qué celda estás; /stream carga:
+   lo que tardó de verdad cada paso de la construcción; /stream banco <lado>: el terreno de pruebas (mundo/banco-terreno.js).
+   /ruta [andar | parapente | rapido]: el personaje recorre solo un camino fijo del mapa en el que estás (MAPAS[m].ruta)
+   mientras se mide cada fotograma; al acabar deja un informe (fps, peor 1 %, tirones, ordenación, memoria) que se
+   copia con /ruta copiar. Siempre igual, para comparar una fase con otra. */
+const CELDA = 16; // lado de una celda (m): de momento solo para decir en cuál estás
+const RUTA_VEL = { andar: MV.max, parapente: 6, rapido: 11 };
+const RUTA = { on: false, informe: null };
+
+/* ---------------- /ruta ---------------- */
+function rutaEmpezar(modo) {
+  const mapa = mapaEn(hero.x, hero.z),
+    m = MAPAS[mapa];
+  if (!m.ruta) throw new Error(`${m.nombre} no tiene recorrido.`);
+  if (m.generar && !m.cargado()) m.generar();
+  const pts = m.ruta(),
+    seg = pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]));
+  Object.assign(RUTA, {
+    on: true,
+    mapa,
+    modo,
+    vel: RUTA_VEL[modo],
+    pts,
+    seg,
+    largo: seg.reduce((a, b) => a + b, 0),
+    d: 0,
+    suelo: hero.y,
+    perfAntes: PERF.on,
+    fotos: [],
+    dib: 0,
+    edad: 0,
+    jobs: null,
+    ordenes: [],
+    nucleos: 0,
+    t0: performance.now()
+  });
+  if (!PERF.on) perfSet(true);
+  cam.yawT = cam.yaw = 0; // la cámara siempre igual: si no, lo que se ve (y lo que cuesta) cambia de una vez a otra
+  [hero.x, hero.z] = pts[0];
+}
+// cada fotograma, en lugar de stepHero: lleva al personaje por el camino (andando pegado al suelo; en parapente o
+// rápido, 2,5 por encima). Devuelve la velocidad, como stepHero
+function rutaPaso(dt) {
+  const R = RUTA;
+  R.d += R.vel * dt;
+  if (R.d >= R.largo) {
+    rutaAcabar();
+    return 0;
+  }
+  let d = R.d,
+    k = 0;
+  while (k < R.seg.length - 1 && d > R.seg[k]) d -= R.seg[k++];
+  const [ax, az] = R.pts[k],
+    [bx, bz] = R.pts[k + 1],
+    f = R.seg[k] ? d / R.seg[k] : 1,
+    x = ax + (bx - ax) * f,
+    z = az + (bz - az) * f,
+    g = groundAt(x, z, 999);
+  if (g !== null) R.suelo = g; // sobre el vacío (entre islas) sigue a la altura del último suelo
+  hero.vx = R.seg[k] ? ((bx - ax) / R.seg[k]) * R.vel : 0;
+  hero.vz = R.seg[k] ? ((bz - az) / R.seg[k]) * R.vel : 0;
+  hero.vy = 0;
+  hero.x = x;
+  hero.z = z;
+  hero.y = R.suelo + (R.modo === 'andar' ? 0 : 2.5);
+  hero.face = Math.atan2(hero.vx, hero.vz);
+  hero.ground = R.modo === 'andar';
+  hero.gliding = R.modo !== 'andar';
+  return R.vel;
+}
+// tras cada fotograma medido (desde perfEnd): se guarda aparte, porque PERF solo recuerda los últimos 600
+// La ordenación en varios núcleos no pasa por __inkPerf.sortMs: se mira cada orden nuevo (jobs) y su tiempo
+function rutaMedir(f) {
+  const R = RUTA,
+    W = G.world,
+    par = globalThis.__inkPerf && globalThis.__inkPerf.parallel;
+  R.fotos.push(f);
+  R.dib += W.drawn ?? W.count;
+  R.edad += W.sortAge || 0;
+  if (par && par.jobs !== R.jobs) {
+    if (R.jobs !== null) R.ordenes.push(par.lastMs);
+    R.jobs = par.jobs;
+    R.nucleos = par.workers;
+  }
+}
+function rutaAcabar() {
+  const R = RUTA;
+  R.on = false;
+  hero.gliding = false;
+  const F = R.fotos.slice(3), // los primeros, aún con el salto de sitio
+    dts = F.map(f => f.dt).sort((a, b) => a - b),
+    media = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null),
+    med = dts[dts.length >> 1] || 0,
+    gpu = F.map(f => f.gpu).filter(v => v !== null),
+    ord = F.filter(f => f.sorts),
+    heap = F.map(f => f.heap).filter(Boolean),
+    r1 = v => (v === null ? null : Math.round(v * 10) / 10),
+    mb = v => Math.round(v / 1048576);
+  R.informe = {
+    version: VERSION_JUEGO,
+    fecha: new Date().toISOString(),
+    mapa: R.mapa,
+    modo: R.modo,
+    velocidad: R.vel,
+    metros: Math.round(R.largo),
+    segundos: r1((performance.now() - R.t0) / 1000),
+    fotogramas: F.length,
+    fps: r1(1000 / media(dts)),
+    ms: r1(media(dts)),
+    mediana: r1(med),
+    peor1: r1(dts[Math.min(dts.length - 1, Math.floor(dts.length * 0.99))]),
+    peorFotograma: r1(dts[dts.length - 1]),
+    tirones: {
+      mas33ms: dts.filter(v => v > 33.4).length,
+      mas50ms: dts.filter(v => v > 50).length,
+      dobleDeLaMediana: dts.filter(v => v > med * 2).length
+    },
+    cpu: r1(media(F.map(f => f.cpu))),
+    gpu: r1(gpu.length ? media(gpu) : null),
+    ordenar: r1(ord.length ? media(ord.map(f => f.sortMs)) : 0),
+    ordenarCada: r1(ord.length ? F.length / ord.length : 0),
+    ordenarParalelo: R.ordenes.length
+      ? {
+          nucleos: R.nucleos,
+          msPorOrden: r1(media(R.ordenes)),
+          peorOrden: r1(Math.max(...R.ordenes)),
+          ordenesPorSegundo: r1(R.ordenes.length / ((performance.now() - R.t0) / 1000)),
+          fotogramasConElMismoOrden: r1(R.edad / Math.max(1, R.fotos.length))
+        }
+      : null,
+    splats: G.world.count,
+    dibujados: Math.round(R.dib / Math.max(1, R.fotos.length)),
+    memoria: { montonIni: heap.length ? mb(heap[0]) : null, montonFin: heap.length ? mb(heap.at(-1)) : null },
+    bufer: streamMemoria(),
+    equipo: perfHardware()
+  };
+  if (!R.perfAntes) perfSet(false);
+  const I = R.informe;
+  chatLinea(
+    `Ruta acabada (${I.mapa}, ${I.modo}, ${I.metros} m en ${I.segundos} s): ${I.fps} fps · ${I.ms} ms · peor 1 % ${I.peor1} ms · ` +
+      `peor ${I.peorFotograma} ms · tirones >33 ms: ${I.tirones.mas33ms} · ordenar ` +
+      (I.ordenarParalelo
+        ? `${I.ordenarParalelo.msPorOrden} ms (en ${I.ordenarParalelo.nucleos} núcleos)`
+        : `${I.ordenar} ms`) +
+      ` · ` +
+      `CPU ${I.cpu} ms · GPU ${I.gpu ?? '—'} ms. /ruta copiar para el informe entero.`,
+    'sis'
+  );
+}
+
+/* ---------------- /stream ---------------- */
+// memoria de los arrays del mundo (lo que crece con los splats): los que miden al menos un dato por splat
+function streamMemoria() {
+  const n = G.world.count,
+    vistos = new Set();
+  let cpu = 0;
+  for (const obj of [G, G.world, G.stage])
+    for (const v of Object.values(obj || {}))
+      if (ArrayBuffer.isView(v) && v.length >= n && !vistos.has(v.buffer)) {
+        vistos.add(v.buffer);
+        cpu += v.buffer.byteLength;
+      }
+  // en la gráfica: 64 bytes por splat (filas de 512 splats de 32 KB, ver docs/rendimiento.md)
+  return { splats: n, cpuMB: Math.round(cpu / 1048576), gpuMB: Math.round((n * 64) / 1048576) };
+}
+function streamInfo() {
+  const n = G.world.count,
+    D = G.D;
+  let vivos = 0;
+  for (let i = 0; i < n; i++) if (D[i * 16 + 3] > 0) vivos++;
+  const mem = streamMemoria(),
+    f = v => v.toLocaleString('es-ES'),
+    entUsados = ENT_POOL.n - tramoLibre(),
+    heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '—';
+  return (
+    `Búfer: ${f(n)} splats, ${f(vivos)} vivos (${Math.round((vivos / n) * 100)} %), ${f(G.world.drawn ?? 0)} dibujados.\n` +
+    `Tramos: fijo ${f(G.staticEnd)} (hierba ${f(G.staticEnd - G.grassStart)}) · dinámico ${f(n - G.dyn0)} · ` +
+    `mapas ${f(MAPA_POOL.usados)}/${f(MAPA_POOL.n)} · entidades ${f(entUsados)}/${f(ENT_POOL.n)}` +
+    (BANCO.n ? ` · banco ${f(BANCO.usados)}/${f(BANCO.n)}` : '') +
+    `.\nMemoria: ${mem.cpuMB} MB en arrays del mundo, ≈ ${mem.gpuMB} MB en la gráfica, montón de JS ${heap}.\n` +
+    `Celda (${CELDA} m): ${Math.floor(hero.x / CELDA)}, ${Math.floor(hero.z / CELDA)} · mapa ${mapaEn(hero.x, hero.z)} · radio ${radioCarga().toFixed(1)}.`
+  );
+}
+function streamCarga() {
+  const M = CARGA_MED,
+    s = v => (v / 1000).toFixed(2) + ' s';
+  return (
+    `Construir el mundo: ${s(M.total)} (acabó a los ${s(M.construido)} de abrir la página; mundo a la vista a los ${s(M.listo)}).\n` +
+    CARGA_PASOS.map(([nombre], k) => `${nombre}: ${Math.round(M.pasos[k] ?? 0)} ms`).join(' · ')
+  );
+}
+cmd(
+  ['stream', 'celdas'],
+  '/stream [carga | banco <lado | off> [x]]',
+  'el búfer de splats, la memoria y tu celda; «carga»: lo que tardó cada paso; «banco»: terreno de pruebas',
+  ([a, b, c]) => {
+    if (!a) return streamInfo();
+    if (sinTilde(a) === 'carga') return streamCarga();
+    if (sinTilde(a) === 'banco') {
+      if (!b)
+        return BANCO.n
+          ? `Banco: ${BANCO.lado}×${BANCO.lado} m, ${BANCO.n.toLocaleString('es-ES')} splats reservados` +
+              (BANCO.hecho
+                ? `, ${BANCO.usados.toLocaleString('es-ES')} usados (${BANCO.cuenta.pinos} pinos, ${BANCO.cuenta.rocas} rocas), generado en ${BANCO.ms.toFixed(0)} ms.`
+                : '. /tp mapa banco para ir.')
+          : `Sin banco. /stream banco <${BANCO_LADOS.join(' | ')}> (recarga el juego).`;
+      if (sinTilde(b) === 'off') localStorage.removeItem('isla-banco');
+      else {
+        const lado = +b;
+        if (!BANCO_LADOS.includes(lado)) throw new Error(`Lados posibles: ${BANCO_LADOS.join(', ')}.`);
+        // x: dónde ponerlo (por defecto -2000); lejos del centro, para ver si la imagen tiembla con coordenadas grandes
+        localStorage.setItem(
+          'isla-banco',
+          JSON.stringify(c !== undefined && isFinite(+c) ? { lado, x: +c } : { lado })
+        );
+      }
+      setTimeout(() => location.reload(), 400);
+      return 'Recargando…';
+    }
+    throw new Error('Uso: /stream [carga | banco <lado | off> [x]]');
+  },
+  prev =>
+    prev.length ? (sinTilde(prev[0]) === 'banco' ? [...BANCO_LADOS.map(String), 'off'] : []) : ['carga', 'banco']
+);
+cmd(
+  ['ruta'],
+  '/ruta [andar | parapente | rapido | parar | copiar]',
+  'recorre solo un camino fijo del mapa midiendo cada fotograma (para comparar la carga del mundo)',
+  ([a]) => {
+    const q = sinTilde(a || 'parapente');
+    if (q.startsWith('cop')) {
+      if (!RUTA.informe) throw new Error('Aún no hay informe: /ruta primero.');
+      const txt = JSON.stringify(RUTA.informe, null, 1);
+      navigator.clipboard.writeText(txt).then(
+        () => chatLinea('Informe de la ruta copiado.', 'sis'),
+        () => depVentana(txt)
+      );
+      return '';
+    }
+    if (q === 'parar') {
+      if (!RUTA.on) return 'No hay ninguna ruta en marcha.';
+      rutaAcabar();
+      return '';
+    }
+    const modo = buscar(Object.keys(RUTA_VEL), q);
+    if (!modo) throw new Error('Modos: andar, parapente, rapido.');
+    if (RUTA.on) throw new Error('Ya hay una ruta en marcha (/ruta parar).');
+    rutaEmpezar(modo);
+    return `Recorriendo ${MAPAS[RUTA.mapa].nombre} (${modo}, ${Math.round(RUTA.largo)} m, ~${Math.round(RUTA.largo / RUTA.vel)} s). No toques nada.`;
+  },
+  () => ['andar', 'parapente', 'rapido', 'parar', 'copiar']
+);

@@ -88,18 +88,22 @@ function entMatriz(e) {
     R[8] * kz
   ];
 }
-// copia el prototipo a su tramo: p' = A·p + pos y la forma de cada splat Σ' = A·Σ·Aᵀ
+// copia el prototipo a su tramo (capaVer: solo cómo se ve; el editor resalta así lo seleccionado)
 function entEstampar(e) {
-  const p = protoDatos(e.proto),
-    S = p.datos,
+  const p = protoDatos(e.proto);
+  splatsEstampar(p, ENT_POOL.i0 + e.i, entMatriz(e), e.pos, e.visible ? 1 : 0, (e.capaVer ?? e.capa) * 65536);
+  tramoMarcar(e.i, p.n);
+}
+// copia los splats de un prototipo a partir del splat q0 de G.D: p' = A·p + pos y la forma de cada splat Σ' = A·Σ·Aᵀ
+// (A: matriz 3×3 por filas; vis multiplica el alpha; capa va en los bits 16–19 del tipo). No marca las filas
+function splatsEstampar(p, q0, A, pos, vis = 1, capa = 0) {
+  const S = p.datos,
     D = G.D,
-    [a00, a01, a02, a10, a11, a12, a20, a21, a22] = entMatriz(e),
-    [px, py, pz] = e.pos,
-    vis = e.visible ? 1 : 0,
-    capa = (e.capaVer ?? e.capa) * 65536; // capaVer: solo cómo se ve (el editor resalta así lo seleccionado)
+    [a00, a01, a02, a10, a11, a12, a20, a21, a22] = A,
+    [px, py, pz] = pos;
   for (let j = 0; j < p.n; j++) {
     const o = j * 16,
-      q = (ENT_POOL.i0 + e.i + j) * 16,
+      q = (q0 + j) * 16,
       x = S[o],
       y = S[o + 1],
       z = S[o + 2];
@@ -135,7 +139,6 @@ function entEstampar(e) {
     D[q + 12] = S[o + 12]; // (la marca del prototipo: agua…)
     D[q + 13] = D[q + 14] = D[q + 15] = 0;
   }
-  tramoMarcar(e.i, p.n);
 }
 const UNO3 = [1, 1, 1];
 function entApagar(e) {

@@ -6,6 +6,7 @@
 //@include mundo/paleta.js
 //@include mundo/geografia.js
 //@include mundo/mapas.js
+//@include mundo/banco-terreno.js
 //@include mundo/prototipos.js
 //@include mundo/protos-prueba.js
 //@include mundo/catalogo-isla.js
@@ -52,6 +53,7 @@
 //@include ui/rendimiento.js
 //@include ui/panel-rendimiento.js
 //@include ui/comandos.js
+//@include ui/medir-mundo.js
 //@include editor/editor.js
 //@include editor/editor-paneles.js
 //@include editor/editor-pincel.js

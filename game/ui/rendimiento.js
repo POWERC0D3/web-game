@@ -121,6 +121,7 @@ function perfEnd(dt) {
   }
   ppFotograma();
   if (PERF.bench) benchStep();
+  if (RUTA.on) rutaMedir(PERF.frames[PERF.frames.length - 1]);
 }
 // resumen de los últimos n fotogramas
 function perfSummary(n = 120) {
