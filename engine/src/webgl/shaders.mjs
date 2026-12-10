@@ -1892,8 +1892,36 @@ vec3 islaLejos(vec3 c, ivec2 p) {
   vec3 r0 = islaRaw(p);
   return mix(c, clamp(c + (s + r0) / (w + 1.0) - r0, 0.0, 1.0), smoothstep(0.5, 1.5, coc));
 }
+// isla: bruma en el borde de lo que se ve (los mundos por celdas). La posición de cada píxel sale de su profundidad y de la
+// cámara; cerca del borde del radio se funde con el color del cielo, en pocos pasos tramados (pixel art). Va después de los
+// contornos, así que el borde tampoco deja línea. u_islaBr = (cielo, fuerza), u_islaBr2 = (centro x, z, desde, hasta),
+// u_islaBrC0 = (ojo, tangente), u_islaBrC1 = (derecha, aspecto), u_islaBrC2 = arriba, u_islaBrC3 = atrás
+uniform vec4 u_islaBr, u_islaBr2, u_islaBrC0, u_islaBrC1, u_islaBrC2, u_islaBrC3;
+// (el color de la bruma es el del cielo tal como sale en pantalla: pasa por la misma paleta y el mismo tramado que el fondo)
+vec3 islaCielo(ivec2 p) {
+  float th = ((BAYER[(p.x & 3) + ((p.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither;
+  ${coloredResolve ? 'if (u_colored > 0.5) return pixelMapped(pixelNearest(clamp(u_islaBr.rgb + th, 0.0, 1.0), false));' : ''}
+  if (u_toneOn > 0.5) return toneAt(u_islaBr.rgb, p);
+  vec3 c = clamp(u_islaBr.rgb + th, 0.0, 1.0), best = u_pal[0]; float bd = 1e9;
+  for (int i = 0; i < u_pal.length(); i++) { if (i >= u_n) break; vec3 df = c - u_pal[i]; float d = dot(df * df, vec3(0.30, 0.55, 0.15)); if (d < bd) { bd = d; best = u_pal[i]; } }
+  return best;
+}
+vec3 islaBruma(vec3 c, ivec2 p) {
+  if (u_islaBr.w <= 0.0) return c;
+  float dc = depthAt(p);
+  // (un píxel que el motor da por cielo puede llevar el canto oscuro de algo que lo cubre en parte: se toma la profundidad de eso)
+  ${coloredResolve ? 'if (dc >= 0.995 && u_colored > 0.5) dc = pixelDepth(p);' : ''}
+  if (dc >= 0.995) return c;
+  vec2 ndc = (vec2(p) + 0.5) / vec2(textureSize(u_islaMask, 0)) * 2.0 - 1.0;
+  float z = islaZ(dc);
+  vec3 w = u_islaBrC0.xyz + (u_islaBrC1.xyz * (ndc.x * u_islaBrC0.w * u_islaBrC1.w) + u_islaBrC2.xyz * (ndc.y * u_islaBrC0.w) - u_islaBrC3.xyz) * z;
+  float f = smoothstep(u_islaBr2.z, u_islaBr2.w, distance(w.xz, u_islaBr2.xy)) * u_islaBr.w;
+  if (f <= 0.0) return c;
+  float b = (BAYER[(p.x & 3) + ((p.y & 3) << 2)] + 0.5) / 16.0;
+  return mix(c, islaCielo(p), clamp(floor(f * 5.0 + b) / 5.0, 0.0, 1.0));
+}
 vec3 islaEstilo(vec3 c, ivec2 p) {
-  if (u_sty0.x < 0.5 || u_sty3.w > 0.5) return c;
+  if (u_sty0.x < 0.5 || u_sty3.w > 0.5) return islaBruma(c, p);
   c = islaLejos(c, p);
   c = islaContorno(c, p);
   c = islaObjContorno(c, p);
@@ -1922,6 +1950,7 @@ vec3 islaEstilo(vec3 c, ivec2 p) {
       if (down <= 0.0 || down > R.z) continue; float w = abs(d.x) / (2.0 + down * 0.55);
       float f = (1.0 - smoothstep(0.55, 1.0, w)) * (1.0 - down / R.z) * smoothstep(0.0, 6.0, down);
       c += u_styRc.rgb * f * R.w * u_styRc.w * (0.8 + 0.2 * sin(fp.x * 0.9 + fp.y * 0.13)); } }
+  c = islaBruma(c, p);
   c = (c - 0.5) * u_sty1.y + 0.5;
   c *= u_sty1.x;
   c *= vec3(1.0 + u_sty1.z * 0.09, 1.0 + u_sty1.z * 0.015, 1.0 - u_sty1.z * 0.09);

@@ -2019,7 +2019,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         u_styR: frame.style?.R || new Float32Array(32), u_styRc: frame.style?.Rc || [0, 0, 0, 0], u_styB: [frame.style?.bloom || 0, frame.style?.ol || 0, 0.25 / (2 * camera.radius), 0],
         u_t3a: frame.style?.t3a ? [frame.style.t3a[0], frame.style.t3a[1], frame.style.t3a[2], 0.3 / (2 * camera.radius)] : [0, 0, 0, 1], u_t3c: frame.style?.t3c || [0, 0, 0, 0],
         // isla: contorno del personaje (la máscara del personaje va en el azul del tercer destino de los splats)
-        ...islaObjetos(frame.style, camera, colored && !water && !layeredGlass), u_islaMask: 10, u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
+        ...islaObjetos(frame.style, camera, colored && !water && !layeredGlass), ...islaBruma(frame, world, camera, colored && !water && !layeredGlass), u_islaMask: 10, u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
         u_sprLayer: 13, u_markA: +(cleaning || !!clusters), u_pal: pal, u_n: palCount, u_luma: 0,
         u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1), u_ditherOff: frame.style?.dith || [0, 0],
         u_line: rgb(world.pal[lineIndex] ?? 0),
@@ -2368,6 +2368,20 @@ function islaObjetos(style, camera, ok) {
     u_islaOo3: [oo ? foco + oo[8] : 1e9, oo ? foco + oo[8] * 1.6 + 2 : 2e9, d0, d1 - d0],
     u_islaBl: bl ? [bl[0], bl[1], bl[2], camera.ortho ? 0 : camera.tangent] : [0, 0, 1, 0],
     u_islaBl2: [bl ? bl[3] ?? 1 : 0, 0, 0, 0]
+  };
+}
+// isla: bruma en el borde de lo que se ve (última pasada): el color del cielo, la fuerza, el círculo y la cámara para saber
+// dónde está cada píxel
+function islaBruma(frame, world, camera, ok) {
+  const br = ok && !camera.ortho && frame.style?.br, v = camera.view;
+  if (!br) return { u_islaBr: [0, 0, 0, 0] };
+  return {
+    u_islaBr: [...(frame.sky || rgb(world.pal[0])).slice(0, 3), br[0]],
+    u_islaBr2: br.slice(1, 5),
+    u_islaBrC0: [...camera.eye, camera.tangent],
+    u_islaBrC1: [v[0], v[4], v[8], camera.aspect],
+    u_islaBrC2: [v[1], v[5], v[9], 0],
+    u_islaBrC3: [v[2], v[6], v[10], 0]
   };
 }
 export function createRenderer(canvas, { toolkit, specialize = true, reuseOrder = true, resolve = 'auto', contextAttributes, input } = {}) {

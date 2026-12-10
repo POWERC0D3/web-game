@@ -548,11 +548,16 @@ function terPuntoPoner(T, gu, gv, campo, v, ok) {
 }
 // tras editar unas celdas: avisar a quien guarda (el mundo) y rehacer sus splats y los de las vecinas que comparten
 // el margen (2 puntos: ver terrenoEntrada). Quien sabe qué puntos ha tocado puede dar ya las celdas que rehacer
+// una celda editada: se apunta para el mapa (ui/mapa-mundo.js la vuelve a dibujar) y se avisa al dueño del terreno
+function terAvisar(T, c) {
+  (T.mapaCambios ||= new Set()).add(terClave(c.cx, c.cz));
+  if (T.alEditar) T.alEditar(T, c);
+}
 function terrenoEditado(T, celdas, rehacer = null) {
   const todas = !rehacer;
   rehacer ||= new Set();
   for (const c of celdas) {
-    if (T.alEditar) T.alEditar(T, c);
+    terAvisar(T, c);
     if (todas)
       for (let dz = -1; dz <= 1; dz++)
         for (let dx = -1; dx <= 1; dx++) {

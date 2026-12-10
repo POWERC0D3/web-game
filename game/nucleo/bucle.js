@@ -127,6 +127,7 @@ function frame(now) {
   mapEl.style.opacity = MAP.e > 0.6 ? 1 : 0;
   document.body.classList.toggle('enmapa', MAP.e > 0.3); // en el mapa, sin interfaz (ver base.css)
   mapHover();
+  mapaMundoPaso(); // (en un mundo, el mapa es una imagen 2D: ui/mapa-mundo.js)
   {
     const show =
       started &&

@@ -243,3 +243,21 @@ Lo que sale de aquí:
 2. **El pico de ~24 ms al soltar** es copiar las celdas rehechas al búfer de golpe; el del primer trazo, preparar
    las piezas por primera vez. Si molestara, se pueden repartir entre fotogramas como al cargar.
 
+
+### Fase 6: bruma en el borde y mapa del mundo
+
+La bruma funde el borde de lo dibujado con el cielo; el mapa de un mundo es una imagen 2D hecha desde los datos.
+Medido en un mundo de 640 m (receta banco, 1600 celdas):
+
+| | Ahora |
+|---|---|
+| Bruma encendida / apagada: fotograma mediano / p95 | 5,9 / 6,0 ms las dos (no se nota) |
+| Datos de una celda del generador (para el mapa) | 1,4 ms |
+| Mapa entero (1600 celdas), dibujándose con 6–10 ms por fotograma | menos de 4 s; lo que se ve al abrir, al momento |
+| Mapa abierto, ya dibujado: mediano / p95 | 5,9 / 6,0 ms |
+| Volver a abrirlo tras editar una celda | solo se repinta esa |
+
+Lo que sale de aquí:
+1. **La bruma es gratis**: un cálculo por píxel en la pasada final, solo donde hay algo dibujado.
+2. **El mapa cuesta lo que el generador**: en un mundo de 2 km (15 625 celdas) tardaría ~35 s en completarse, pero
+   siempre empieza por lo cercano y se guarda para la próxima vez que se abra.

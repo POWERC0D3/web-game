@@ -148,6 +148,7 @@ function estiloFrame(t) {
     L = ESTILO.luz;
   vinetaPaso();
   t3Hierba(!!(ESTILO.t3 && ESTILO.t3.on && ESTILO.t3.hierba > 0.5));
+  const br = brumaFrame(t); // (la bruma del borde va aunque lo demás esté apagado: ver visual/bruma.js)
   if (
     estiloPaletaOriginal() &&
     !L.on &&
@@ -158,7 +159,7 @@ function estiloFrame(t) {
     !ESTILO.objetos.on &&
     !ESTILO.lejos.on
   )
-    return undefined;
+    return br ? { br } : undefined;
   if (!G.estiloFondo) G.estiloFondo = estiloMarcarFondo();
   estiloTramosHeroe();
   const nw = clamp(G.nightWas ?? 0, 0, 1),
@@ -193,7 +194,8 @@ function estiloFrame(t) {
       dith: calmaTramado(),
       paso: calmaPasos(),
       ...heroeFrame(nw),
-      ...objetosFrame()
+      ...objetosFrame(),
+      ...(br ? { br } : {})
     },
     t
   );

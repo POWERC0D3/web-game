@@ -196,7 +196,7 @@ function terCosaQuitar(e) {
 }
 const terCosaEditada = (T, c) => {
   c.editada = true;
-  if (T.alEditar) T.alEditar(T, c);
+  terAvisar(T, c);
 };
 // tras esculpir: las cosas de unas celdas vuelven a quedar a su altura sobre el suelo nuevo
 function terCosasAlSuelo(T, celdas) {

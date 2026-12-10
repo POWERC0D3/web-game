@@ -181,7 +181,7 @@ canvas.addEventListener('mousemove', e => {
   }
 });
 function mapHover() {
-  if (MAP.e < 0.85 || MAP.mx === undefined) {
+  if (MAP.e < 0.85 || MAP.mx === undefined || MM.on) {
     if (MAP.hov) {
       MAP.hov = null;
       mapTag.style.display = 'none';
@@ -226,6 +226,15 @@ function landmarks() {
   }
   return [{ n: 'Tú · ' + CH.name, d: CH.title.toLowerCase(), p: [hero.x, hero.y + 0.6, hero.z] }, ...G.marks];
 }
+// salir del mapa (rueda hacia delante; también desde el mapa del mundo: ui/mapa-mundo.js)
+function mapaSalir(now = performance.now()) {
+  if (!MAP.on || now - MAP.t <= 250) return;
+  MAP.on = false;
+  MAP.t = now;
+  mapTag.style.display = 'none';
+  MAP.hov = null;
+  if (MAP.hadLock && !matchMedia('(pointer:coarse)').matches) relock();
+}
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', endPtr);
 canvas.addEventListener(
@@ -235,13 +244,7 @@ canvas.addEventListener(
     if (ED.on) return;
     const now = performance.now();
     if (MAP.on) {
-      if (e.deltaY < 0 && now - MAP.t > 250) {
-        MAP.on = false;
-        MAP.t = now;
-        mapTag.style.display = 'none';
-        MAP.hov = null;
-        if (MAP.hadLock && !matchMedia('(pointer:coarse)').matches) relock();
-      }
+      if (e.deltaY < 0) mapaSalir(now);
       return;
     }
     if (ADM.cam) {

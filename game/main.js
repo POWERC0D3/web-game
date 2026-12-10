@@ -63,6 +63,7 @@
 //@include ui/comandos.js
 //@include ui/medir-mundo.js
 //@include ui/comandos-mundo.js
+//@include ui/mapa-mundo.js
 //@include editor/editor.js
 //@include editor/editor-paneles.js
 //@include editor/editor-pincel.js
@@ -72,5 +73,6 @@
 //@include visual/estilo.js
 //@include visual/personaje-legible.js
 //@include visual/objetos-legibles.js
+//@include visual/bruma.js
 //@include mundo/carga-de-islas.js
 //@include nucleo/bucle.js
