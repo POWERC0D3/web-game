@@ -181,10 +181,27 @@ function streamInfo() {
     `Búfer: ${f(n)} splats, ${f(vivos)} vivos (${Math.round((vivos / n) * 100)} %), ${f(G.world.drawn ?? 0)} dibujados.\n` +
     `Tramos: fijo ${f(G.staticEnd)} (hierba ${f(G.staticEnd - G.grassStart)}) · dinámico ${f(n - G.dyn0)} · ` +
     `espacio ${f(ESPACIO.n - espacioLibre())}/${f(ESPACIO.n)} (mapa de prueba ${f(PRUEBA.n || 0)}, entidades ${f(entSplats())}` +
-    (BANCO.n ? `, banco ${f(BANCO.usados)}/${f(BANCO.n)}` : '') +
+    (BANCO.n ? `, banco ${f(BANCO.T ? BANCO.T.splats : 0)}/${f(BANCO.n)}` : '') +
     ')' +
     `.\nMemoria: ${mem.cpuMB} MB en arrays del mundo, ≈ ${mem.gpuMB} MB en la gráfica, montón de JS ${heap}.\n` +
     `Celda (${CELDA} m): ${Math.floor(hero.x / CELDA)}, ${Math.floor(hero.z / CELDA)} · mapa ${mapaEn(hero.x, hero.z)} · radio ${radioCarga().toFixed(1)}.`
+  );
+}
+// un terreno: celdas con splats, cuántos, lo que tarda cada una en su hilo y lo que tardó en entrar todo
+function terrenoInfo(T) {
+  if (!T) return 'Sin terreno.';
+  const cs = [...T.celdas.values()],
+    listas = cs.filter(c => c.estado === 'lista'),
+    sin = cs.filter(c => c.estado === 'sin sitio').length,
+    f = v => v.toLocaleString('es-ES');
+  return (
+    `Terreno «${T.nombre}»: ${listas.length}/${cs.length} celdas con splats` +
+    (T.pendientes ? ` (${T.pendientes} en camino)` : '') +
+    (sin ? ` (${sin} sin sitio)` : '') +
+    `, ${f(T.splats)} splats (${f(Math.round(T.splats / Math.max(1, listas.length)))} por celda); ` +
+    `${(T.msHilo / Math.max(1, T.generadas)).toFixed(0)} ms por celda en su hilo (${TER_HILOS.lista ? TER_HILOS.lista.length : 0} hilos), ` +
+    `${(T.msCopia / Math.max(1, T.copiadas)).toFixed(1)} ms en copiarla al búfer y ${(T.msEntrada / Math.max(1, T.generadas)).toFixed(1)} en prepararla` +
+    (T.ms ? `; todo dentro en ${T.ms.toFixed(0)} ms.` : '.')
   );
 }
 function streamCarga() {
@@ -207,7 +224,8 @@ cmd(
         return BANCO.n
           ? `Banco: ${BANCO.lado}×${BANCO.lado} m, ${BANCO.n.toLocaleString('es-ES')} splats reservados` +
               (BANCO.hecho
-                ? `, ${BANCO.usados.toLocaleString('es-ES')} usados (${BANCO.cuenta.pinos} pinos, ${BANCO.cuenta.rocas} rocas), generado en ${BANCO.ms.toFixed(0)} ms.`
+                ? `; ${BANCO.cuenta.celdas} celdas (${BANCO.cuenta.cargadas} con splats), ${BANCO.cuenta.pinos} pinos, ${BANCO.cuenta.rocas} rocas; datos en ${BANCO.ms.toFixed(0)} ms.\n` +
+                  terrenoInfo(BANCO.T)
                 : '. /tp mapa banco para ir.')
           : `Sin banco. /stream banco <${BANCO_LADOS.join(' | ')}> (recarga el juego).`;
       if (sinTilde(b) === 'off') localStorage.removeItem('isla-banco');

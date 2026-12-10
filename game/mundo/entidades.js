@@ -68,51 +68,10 @@ function entEstampar(e) {
   splatsEstampar(p, e.i, entMatriz(e), e.pos, e.visible ? 1 : 0, (e.capaVer ?? e.capa) * 65536);
   espacioMarcar(e.i, p.n);
 }
-// copia los splats de un prototipo a partir del splat q0 de G.D: p' = A·p + pos y la forma de cada splat Σ' = A·Σ·Aᵀ
-// (A: matriz 3×3 por filas; vis multiplica el alpha; capa va en los bits 16–19 del tipo). No marca las filas
+// copia los splats de un prototipo a partir del splat q0 de G.D (ver splatsCopiar en mundo/terreno-puro.js). No marca
+// las filas
 function splatsEstampar(p, q0, A, pos, vis = 1, capa = 0) {
-  const S = p.datos,
-    D = G.D,
-    [a00, a01, a02, a10, a11, a12, a20, a21, a22] = A,
-    [px, py, pz] = pos;
-  for (let j = 0; j < p.n; j++) {
-    const o = j * 16,
-      q = (q0 + j) * 16,
-      x = S[o],
-      y = S[o + 1],
-      z = S[o + 2];
-    D[q] = a00 * x + a01 * y + a02 * z + px;
-    D[q + 1] = a10 * x + a11 * y + a12 * z + py;
-    D[q + 2] = a20 * x + a21 * y + a22 * z + pz;
-    D[q + 3] = S[o + 3] * vis;
-    const xx = S[o + 4],
-      xy = S[o + 5],
-      xz = S[o + 6],
-      yy = S[o + 8],
-      yz = S[o + 9],
-      zz = S[o + 10],
-      // B = A·Σ
-      b00 = a00 * xx + a01 * xy + a02 * xz,
-      b01 = a00 * xy + a01 * yy + a02 * yz,
-      b02 = a00 * xz + a01 * yz + a02 * zz,
-      b10 = a10 * xx + a11 * xy + a12 * xz,
-      b11 = a10 * xy + a11 * yy + a12 * yz,
-      b12 = a10 * xz + a11 * yz + a12 * zz,
-      b20 = a20 * xx + a21 * xy + a22 * xz,
-      b21 = a20 * xy + a21 * yy + a22 * yz,
-      b22 = a20 * xz + a21 * yz + a22 * zz;
-    // Σ' = B·Aᵀ
-    D[q + 4] = b00 * a00 + b01 * a01 + b02 * a02;
-    D[q + 5] = b00 * a10 + b01 * a11 + b02 * a12;
-    D[q + 6] = b00 * a20 + b01 * a21 + b02 * a22;
-    D[q + 7] = S[o + 7];
-    D[q + 8] = b10 * a10 + b11 * a11 + b12 * a12;
-    D[q + 9] = b10 * a20 + b11 * a21 + b12 * a22;
-    D[q + 10] = b20 * a20 + b21 * a21 + b22 * a22;
-    D[q + 11] = S[o + 11] + capa; // (la capa, en los bits 16–19: ver visual/capas.js)
-    D[q + 12] = S[o + 12]; // (la marca del prototipo: agua…)
-    D[q + 13] = D[q + 14] = D[q + 15] = 0;
-  }
+  splatsCopiar(p.datos, p.n, G.D, q0, A, pos, vis, capa);
 }
 const UNO3 = [1, 1, 1];
 function entApagar(e) {
@@ -236,27 +195,30 @@ function entCerca(x, z, max = 99) {
 // la forma de la entidad en el mundo: cilindro { c: [x, z, r] } o caja girada { o: [x, z, cos, sen, hx, hz] }, con
 // y0 (pie) y top (arriba); también un radio para descartar rápido
 function entFormar(e) {
-  const f = e.choca ? protoDatos(e.proto).choque : null;
-  if (!f) return (e.forma = null);
-  const c = Math.cos(e.giro),
-    s = Math.sin(e.giro),
-    q = e.eje || UNO3, // (escala por ejes)
-    kx = e.escala * q[0],
-    kz = e.escala * q[2],
-    mundo = (x, z) => [e.pos[0] + c * x * kx + s * z * kz, e.pos[2] - s * x * kx + c * z * kz],
-    y0 = e.pos[1],
-    top = e.pos[1] + f.alto * e.escala * q[1];
+  e.forma = e.choca ? formaDe(protoDatos(e.proto).choque, e.pos, e.giro, e.escala, e.eje) : null;
+}
+// la forma de choque de una copia de un prototipo (choque: la del prototipo) puesta en pos, girada y escalada. También
+// la usan las piezas del terreno (mundo/terreno.js)
+function formaDe(f, pos, giro, escala, eje) {
+  if (!f) return null;
+  const c = Math.cos(giro),
+    s = Math.sin(giro),
+    q = eje || UNO3, // (escala por ejes)
+    kx = escala * q[0],
+    kz = escala * q[2],
+    mundo = (x, z) => [pos[0] + c * x * kx + s * z * kz, pos[2] - s * x * kx + c * z * kz],
+    y0 = pos[1],
+    top = pos[1] + f.alto * escala * q[1];
   if (f.cil) {
     const [x, z] = mundo(f.cil[0], f.cil[1]),
       r = f.cil[2] * Math.max(kx, kz);
-    e.forma = { c: [x, z, r], y0, top, rad: r };
-  } else {
-    const [x0, x1, z0, z1] = f.caja,
-      [x, z] = mundo((x0 + x1) / 2, (z0 + z1) / 2),
-      hx = ((x1 - x0) / 2) * kx,
-      hz = ((z1 - z0) / 2) * kz;
-    e.forma = { o: [x, z, c, s, hx, hz], y0, top, rad: Math.hypot(hx, hz) };
+    return { c: [x, z, r], y0, top, rad: r, px: pos[0], pz: pos[2] };
   }
+  const [x0, x1, z0, z1] = f.caja,
+    [x, z] = mundo((x0 + x1) / 2, (z0 + z1) / 2),
+    hx = ((x1 - x0) / 2) * kx,
+    hz = ((z1 - z0) / 2) * kz;
+  return { o: [x, z, c, s, hx, hz], y0, top, rad: Math.hypot(hx, hz), px: pos[0], pz: pos[2] };
 }
 // un punto del mundo en el espacio de la caja girada
 const entLocal = (o, x, z) => {
@@ -273,43 +235,43 @@ const entDentro = (f, x, z) => {
 function entSuelo(x, z, y) {
   let top = null;
   for (const e of ENTS.values()) {
-    const f = e.forma;
-    if (!f || !e.visible || Math.abs(x - e.pos[0]) > f.rad + 2 || Math.abs(z - e.pos[2]) > f.rad + 2) continue;
-    if (y > f.top - 0.35 && entDentro(f, x, z) && (top === null || f.top > top)) top = f.top;
+    const t = e.visible ? formaSobre(e.forma, x, z, y) : null;
+    if (t !== null && (top === null || t > top)) top = t;
   }
   return top;
 }
 // empuja fuera de las entidades (r: el radio del personaje). Por encima (o por debajo) de una, no choca
 function entChocar(nx, nz, y, r = 0.14) {
-  for (const e of ENTS.values()) {
-    const f = e.forma;
-    if (!f || !e.visible || Math.abs(nx - e.pos[0]) > f.rad + 2 || Math.abs(nz - e.pos[2]) > f.rad + 2) continue;
-    if (y >= f.top - 0.15 || y + 0.45 < f.y0) continue;
-    if (f.c) {
-      const dx = nx - f.c[0],
-        dz = nz - f.c[1],
-        d = Math.hypot(dx, dz),
-        m = f.c[2] + r;
-      if (d < m && d > 1e-4) {
-        nx = f.c[0] + (dx / d) * m;
-        nz = f.c[1] + (dz / d) * m;
-      }
-      continue;
-    }
-    const o = f.o,
-      [u, v] = entLocal(o, nx, nz),
-      hx = o[4] + r,
-      hz = o[5] + r;
-    if (Math.abs(u) >= hx || Math.abs(v) >= hz) continue;
-    // sale por el lado más cercano y vuelve al mundo
-    let a = u,
-      b = v;
-    if (hx - Math.abs(u) < hz - Math.abs(v)) a = Math.sign(u || 1) * hx;
-    else b = Math.sign(v || 1) * hz;
-    nx = o[0] + o[2] * a + o[3] * b;
-    nz = o[1] - o[3] * a + o[2] * b;
-  }
+  for (const e of ENTS.values()) if (e.visible) [nx, nz] = formaEmpujar(e.forma, nx, nz, y, r);
   return [nx, nz];
+}
+// lo alto de una forma si (x, z) está encima y se puede subir desde y; si no, null
+function formaSobre(f, x, z, y) {
+  if (!f || Math.abs(x - f.px) > f.rad + 2 || Math.abs(z - f.pz) > f.rad + 2) return null;
+  return y > f.top - 0.35 && entDentro(f, x, z) ? f.top : null;
+}
+// saca (nx, nz) de una forma (r: el radio del personaje). Por encima (o por debajo) de ella, no choca
+function formaEmpujar(f, nx, nz, y, r = 0.14) {
+  if (!f || Math.abs(nx - f.px) > f.rad + 2 || Math.abs(nz - f.pz) > f.rad + 2) return [nx, nz];
+  if (y >= f.top - 0.15 || y + 0.45 < f.y0) return [nx, nz];
+  if (f.c) {
+    const dx = nx - f.c[0],
+      dz = nz - f.c[1],
+      d = Math.hypot(dx, dz),
+      m = f.c[2] + r;
+    return d < m && d > 1e-4 ? [f.c[0] + (dx / d) * m, f.c[1] + (dz / d) * m] : [nx, nz];
+  }
+  const o = f.o,
+    [u, v] = entLocal(o, nx, nz),
+    hx = o[4] + r,
+    hz = o[5] + r;
+  if (Math.abs(u) >= hx || Math.abs(v) >= hz) return [nx, nz];
+  // sale por el lado más cercano y vuelve al mundo
+  let a = u,
+    b = v;
+  if (hx - Math.abs(u) < hz - Math.abs(v)) a = Math.sign(u || 1) * hx;
+  else b = Math.sign(v || 1) * hz;
+  return [o[0] + o[2] * a + o[3] * b, o[1] - o[3] * a + o[2] * b];
 }
 
 /* ---------------- guardar y cargar ---------------- */

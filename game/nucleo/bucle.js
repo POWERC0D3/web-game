@@ -145,6 +145,7 @@ function frame(now) {
   perfMark('m:clima');
   updateWorld(t, dt, sp);
   updateIslandLoad(dt, !G.islInit);
+  if (TERRENOS.length) terrenoPaso();
   perfMark('carga');
   G.islInit = true;
   applySky(t);
@@ -421,6 +422,7 @@ globalThis.__game = {
   PRUEBA,
   irAMapa,
   ESPACIO,
+  TERRENOS,
   ENTS,
   MOBS,
   ED,

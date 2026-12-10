@@ -154,3 +154,25 @@ Lo que sale de aquí:
    worker) y el resto juntar y pasar mensajes. `__inkPerf.parallel.fases` lo da por orden.
 3. **La memoria no cambia** (~190 B por splat en arrays del hilo principal: datos 64, pose base 64, píxeles 32,
    normales 12…). Se arregla con las celdas: un búfer de tamaño fijo que se reutiliza (fase 3).
+
+### Fase 2: el terreno como datos, generado en otros hilos
+
+El banco ya no escribe splats: genera los datos de cada celda de 16 m (alturas y materiales cada 0,5 m, y sus piezas)
+y los hilos generadores hacen los splats. Medido con el banco (36 celdas a la vez como mucho, hasta la fase 3):
+
+| | Antes (fase 0) | Ahora |
+|---|---|---|
+| Banco 160 × 160 | 2,8 s seguidos en el hilo principal (1,30 M splats) | datos 0,37 s (el generador de pruebas, en el hilo principal); 36 celdas con splats en 0,49 s más, sin parar el juego |
+| Una celda | — | ~40.000 splats (suelo 16.384, hierba ~17.000, piezas); 20–35 ms en su hilo |
+| Hilo principal por celda | — | 0,1 ms en prepararla y 0,4 ms en copiarla al búfer |
+| Datos de una celda | — | 5,4 KB en memoria; 3,5 KB en archivo |
+| Ordenar, dentro del banco | 10,4 ms (fase 1) | 9,1 ms |
+
+Lo que sale de aquí:
+1. **Cargar una celda casi no cuesta al hilo principal** (~0,5 ms): la fase 3 puede cargar y descargar al moverse sin
+   tirones. Lo caro es generarla (20–35 ms), y eso va en 3 hilos aparte.
+2. **Los datos son pequeños**: un continente de 2 × 2 km son ~15.600 celdas, unos 55 MB de archivo, que se pueden ir
+   leyendo por zonas.
+3. **La primera vez que sale un prototipo se hornea** (pinos y rocas: 216 ms en total). Hornearlos una vez y
+   guardarlos (fases 6 y 8) lo quita.
+4. **Sin costuras**: generar 2 × 2 celdas por separado da exactamente los mismos splats que una celda de 32 m.

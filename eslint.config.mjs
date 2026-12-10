@@ -29,7 +29,11 @@ const navegador = [
   'URL',
   'Blob',
   'fetch',
-  'globalThis'
+  'globalThis',
+  'Worker',
+  'self', // (solo dentro del código de los hilos generadores del terreno, ver mundo/terreno.js)
+  'TextEncoder',
+  'TextDecoder'
 ];
 const motor = ['KIT', 'PixelLook', 'makeBuilder', 'makeSculpt']; // los define engine/dist/ink-studio.bake.js
 export default [

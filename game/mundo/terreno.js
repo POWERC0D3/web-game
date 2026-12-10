@@ -1,0 +1,415 @@
+/* ---- terreno por celdas: altura + materiales + piezas, guardado como datos ----
+   Un terreno (TERRENOS) es una rejilla de celdas de TER_CELDA m con su esquina (0, 0) en (T.x, T.z). Cada celda guarda
+   solo datos: TER_N × TER_N cuadros de TER_PASO m (alturas y materiales en sus (N+1)² puntos; el borde se repite en
+   la celda vecina) y sus piezas (copias de prototipos: pinos, rocas…). Los splats no se guardan: los hacen los hilos
+   generadores con tpCelda (mundo/terreno-puro.js) al cargar la celda, y se copian a un tramo de ESPACIO.
+   - El suelo y los choques salen de los datos, no de los splats: terrenoAltura (bilineal entre los puntos), cuestas
+     más empinadas que TER_PENDIENTE no se suben andando, y las piezas chocan con la forma de su prototipo.
+   - Cada celda se genera con 2 puntos de margen sacados de sus vecinas: su borde sale igual que el de la de al lado.
+   - Formato de archivo de una celda: celdaABinario / celdaDeBinario (alturas en cm).
+   Uso: T = terrenoNuevo('nombre', x, z); c = terrenoCelda(T, cx, cz, true) y rellenar c.alt, c.mat, c.piezas;
+   terrenoCargar(T, c) la manda generar; terrenoDescargar(T, c) la quita; terrenoQuitar(T) quita el terreno. */
+const TER_CELDA = 16,
+  TER_N = 32,
+  TER_PASO = TER_CELDA / TER_N,
+  TER_LAT = 1 / 8, // separación de los splats del suelo
+  TER_HIERBA = 0.2, // y de las matas de hierba
+  TER_PENDIENTE = 1.2, // la cuesta más empinada que se sube andando (subida por metro, ~50°)
+  TER_PRESUPUESTO = 120000; // splats que se copian al búfer como mucho en un fotograma
+// materiales: rampas de la paleta del suelo y de la hierba (como la de la isla), cuánta hierba (0–1), su alto y flores
+const TER_MATS = [
+  {
+    nombre: 'hierba',
+    suelo: [9, 10, 11, 12, 13, 14],
+    hierba: 0.85,
+    hierbaRampa: [10, 11, 12, 13, 14],
+    flores: 0.025,
+    florRampa: [58, 32, 37, 58]
+  },
+  {
+    nombre: 'prado',
+    suelo: [9, 10, 11, 12, 13, 14],
+    hierba: 1,
+    alto: 1.3,
+    hierbaRampa: [10, 11, 12, 13, 14],
+    flores: 0.06,
+    florRampa: [58, 32, 37, 58]
+  },
+  { nombre: 'tierra', suelo: [16, 17, 18, 19], hierba: 0.05, hierbaRampa: [10, 11, 12, 13, 14], florRampa: [58] },
+  { nombre: 'roca', suelo: [2, 3, 4, 5, 6], hierba: 0, hierbaRampa: [10], florRampa: [58] },
+  { nombre: 'camino', suelo: [1, 2, 3, 4, 5], hierba: 0, luz: 0.08, hierbaRampa: [10], florRampa: [58] }
+];
+const TER_MAT = Object.fromEntries(TER_MATS.map((m, k) => [m.nombre, k]));
+const TERRENOS = [];
+const terClave = (cx, cz) => cx + ',' + cz;
+const terCuantizar = h => Math.round(h * 100) / 100; // las alturas van en cm (así el archivo las guarda exactas)
+
+function terrenoNuevo(nombre, x, z) {
+  const T = {
+    nombre,
+    x,
+    z,
+    celdas: new Map(),
+    listas: [],
+    pendientes: 0,
+    splats: 0,
+    msHilo: 0,
+    msCopia: 0,
+    msEntrada: 0,
+    copiadas: 0,
+    generadas: 0,
+    t0: 0,
+    ms: 0
+  };
+  TERRENOS.push(T);
+  return T;
+}
+function terrenoCelda(T, cx, cz, crear = false) {
+  let c = T.celdas.get(terClave(cx, cz));
+  if (!c && crear) {
+    const P = (TER_N + 1) * (TER_N + 1);
+    c = {
+      cx,
+      cz,
+      alt: new Float32Array(P),
+      mat: new Uint8Array(P),
+      piezas: [],
+      formas: null,
+      i0: -1,
+      n: 0,
+      estado: 'datos',
+      vez: 0
+    };
+    T.celdas.set(terClave(cx, cz), c);
+  }
+  return c || null;
+}
+// la celda de un punto del mundo
+const terCeldaEn = (T, x, z) =>
+  T.celdas.get(terClave(Math.floor((x - T.x) / TER_CELDA), Math.floor((z - T.z) / TER_CELDA))) || null;
+// el terreno que tiene datos en (x, z), o null
+function terrenoEn(x, z) {
+  for (const T of TERRENOS) if (terCeldaEn(T, x, z)) return T;
+  return null;
+}
+// la altura del suelo en (x, z): bilineal entre los cuatro puntos de su cuadro (null fuera de las celdas con datos)
+function terrenoAltura(T, x, z) {
+  const u = (x - T.x) / TER_PASO,
+    v = (z - T.z) / TER_PASO,
+    cx = Math.floor(u / TER_N),
+    cz = Math.floor(v / TER_N),
+    c = T.celdas.get(terClave(cx, cz));
+  if (!c) return null;
+  const lu = u - cx * TER_N,
+    lv = v - cz * TER_N,
+    i = Math.min(TER_N - 1, Math.floor(lu)),
+    j = Math.min(TER_N - 1, Math.floor(lv)),
+    fu = lu - i,
+    fv = lv - j,
+    M = TER_N + 1,
+    k = i + j * M,
+    A = c.alt;
+  return (A[k] * (1 - fu) + A[k + 1] * fu) * (1 - fv) + (A[k + M] * (1 - fu) + A[k + M + 1] * fu) * fv;
+}
+
+/* ---------------- suelo y choques ---------------- */
+function terFormas(T, c) {
+  if (!c.formas)
+    c.formas = c.piezas.map(p => {
+      const y = (terrenoAltura(T, p.x, p.z) ?? 0) + (p.dy || 0);
+      return formaDe(protoDatos(p.proto).choque, [p.x, y, p.z], p.giro || 0, p.escala || 1);
+    });
+  return c.formas;
+}
+// las formas de las piezas de la celda de (x, z) y de sus vecinas (una pieza puede asomar a la de al lado)
+function terFormasCerca(T, x, z, fn) {
+  const cx = Math.floor((x - T.x) / TER_CELDA),
+    cz = Math.floor((z - T.z) / TER_CELDA);
+  for (let dz = -1; dz <= 1; dz++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const c = T.celdas.get(terClave(cx + dx, cz + dz));
+      if (c && c.piezas.length) for (const f of terFormas(T, c)) fn(f);
+    }
+}
+function terrenoSuelo(T, x, z, y) {
+  const h = terrenoAltura(T, x, z);
+  let top = h !== null && y > h - 0.6 ? h : null;
+  terFormasCerca(T, x, z, f => {
+    const t = formaSobre(f, x, z, y);
+    if (t !== null && (top === null || t > top)) top = t;
+  });
+  return top;
+}
+// las cuestas demasiado empinadas no se suben: el personaje se queda, o resbala por el eje que sí puede. Cuenta lo que
+// sube el terreno entre donde está y adonde va (los pasos son de 1–2 cm); por encima del suelo (saltando, en
+// parapente) no frena
+function terrenoChocar(T, nx, nz) {
+  const ox = hero.x,
+    oz = hero.z,
+    h0 = terrenoAltura(T, ox, oz),
+    puede = (x, z) => {
+      const h = terrenoAltura(T, x, z);
+      if (h === null || h0 === null || hero.y > h + 0.05) return true;
+      return h - h0 <= 1e-4 + Math.hypot(x - ox, z - oz) * TER_PENDIENTE;
+    };
+  if (!puede(nx, nz)) [nx, nz] = puede(nx, oz) ? [nx, oz] : puede(ox, nz) ? [ox, nz] : [ox, oz];
+  terFormasCerca(T, nx, nz, f => ([nx, nz] = formaEmpujar(f, nx, nz, hero.y)));
+  return [nx, nz];
+}
+
+/* ---------------- hilos generadores ---------------- */
+// el código del worker son las funciones de terreno-puro.js (toString) más su bucle de mensajes. Los prototipos se le
+// mandan una vez y los guarda. Si no se pueden crear hilos, se genera en el principal (más lento, pero igual)
+const TER_HILOS = { lista: null, cola: [], sig: 1, enCurso: new Map(), fallo: false };
+function terHiloBucle() {
+  const PROTOS = {};
+  let MATS, PAL, SOL;
+  self.onmessage = ({ data: m }) => {
+    if (m.tipo === 'config') {
+      MATS = m.mats;
+      PAL = m.pal;
+      SOL = m.sol;
+      return;
+    }
+    if (m.tipo === 'proto') {
+      PROTOS[m.nombre] = m;
+      return;
+    }
+    const t0 = performance.now(),
+      e = m.e;
+    e.mats = MATS;
+    e.pal = PAL;
+    e.sol = SOL;
+    e.piezas = e.piezas.map(p => ({ d: PROTOS[p.proto].d, n: PROTOS[p.proto].n, A: p.A, pos: p.pos }));
+    const r = tpCelda(e);
+    self.postMessage({ id: m.id, r, ms: performance.now() - t0 }, [r.datos.buffer]);
+  };
+}
+function terHilos() {
+  if (TER_HILOS.lista || TER_HILOS.fallo) return TER_HILOS.lista;
+  try {
+    const src =
+        [tpAzar, tpMancha, splatsCopiar, tpMaximo, tpCelda, terHiloBucle].map(String).join('\n') + '\nterHiloBucle();',
+      url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })),
+      n = Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 4) / 4)));
+    TER_HILOS.lista = [];
+    for (let k = 0; k < n; k++) {
+      const w = new Worker(url);
+      const h = { w, libre: true, protos: new Set() };
+      w.onmessage = ({ data }) => terHiloAcabo(h, data);
+      // si un hilo falla, lo que tenían a medias se vuelve a hacer aquí
+      w.onerror = () => {
+        TER_HILOS.fallo = true;
+        for (const t of TER_HILOS.enCurso.values()) TER_HILOS.cola.unshift(t);
+        TER_HILOS.enCurso.clear();
+        terRepartir();
+      };
+      w.postMessage({ tipo: 'config', mats: TER_MATS, pal: PACK, sol: SOL_MAPA });
+      TER_HILOS.lista.push(h);
+    }
+  } catch (err) {
+    TER_HILOS.fallo = true;
+    TER_HILOS.lista = null;
+  }
+  return TER_HILOS.lista;
+}
+// la entrada de tpCelda para una celda: sus datos con 2 puntos de margen sacados de las vecinas (sin vecina, se repite
+// su propio borde) y sus piezas
+function terrenoEntrada(T, c) {
+  const N = TER_N,
+    M = N + 5,
+    P = N + 1,
+    alt = new Float32Array(M * M),
+    mat = new Uint8Array(M * M),
+    vecinas = [];
+  for (let dz = -1; dz <= 1; dz++)
+    for (let dx = -1; dx <= 1; dx++) vecinas.push(T.celdas.get(terClave(c.cx + dx, c.cz + dz)) || null);
+  for (let b = 0; b < M; b++)
+    for (let a = 0; a < M; a++) {
+      let gu = c.cx * N + a - 2,
+        gv = c.cz * N + b - 2,
+        ccx = Math.floor(gu / N),
+        ccz = Math.floor(gv / N),
+        v = vecinas[ccx - c.cx + 1 + (ccz - c.cz + 1) * 3];
+      if (!v) {
+        v = c;
+        gu = Math.min(c.cx * N + N, Math.max(c.cx * N, gu));
+        gv = Math.min(c.cz * N + N, Math.max(c.cz * N, gv));
+        ccx = c.cx;
+        ccz = c.cz;
+      }
+      const k = gu - ccx * N + (gv - ccz * N) * P;
+      alt[a + b * M] = v.alt[k];
+      mat[a + b * M] = v.mat[k];
+    }
+  const K = Math.round(TER_CELDA / TER_LAT),
+    KH = Math.round(TER_CELDA / TER_HIERBA);
+  return {
+    x0: T.x + c.cx * TER_CELDA,
+    z0: T.z + c.cz * TER_CELDA,
+    N,
+    paso: TER_PASO,
+    alt,
+    mat,
+    lat: TER_LAT,
+    ix0: c.cx * K,
+    iz0: c.cz * K,
+    hierba: TER_HIERBA,
+    hx0: c.cx * KH,
+    hz0: c.cz * KH,
+    piezas: c.piezas.map(p => {
+      const g = p.giro || 0,
+        s = p.escala || 1,
+        co = Math.cos(g) * s,
+        si = Math.sin(g) * s;
+      return {
+        proto: p.proto,
+        n: protoDatos(p.proto).n,
+        A: [co, 0, si, 0, s, 0, -si, 0, co],
+        pos: [p.x, (terrenoAltura(T, p.x, p.z) ?? 0) + (p.dy || 0), p.z]
+      };
+    })
+  };
+}
+// mandar a generar una celda (cuando hay hilo libre: si no, a la cola)
+function terrenoCargar(T, c) {
+  if (c.estado === 'generando' || c.estado === 'lista') return;
+  c.estado = 'generando';
+  c.vez++;
+  T.pendientes++;
+  if (!T.t0) T.t0 = performance.now();
+  TER_HILOS.cola.push({ T, c, vez: c.vez });
+  terRepartir();
+}
+function terRepartir() {
+  const hilos = terHilos();
+  while (TER_HILOS.cola.length) {
+    const h = hilos && hilos.find(x => x.libre);
+    if (hilos && !TER_HILOS.fallo && !h) return;
+    const tarea = TER_HILOS.cola.shift(),
+      te = performance.now(),
+      e = terrenoEntrada(tarea.T, tarea.c);
+    tarea.T.msEntrada += performance.now() - te;
+    if (!hilos || TER_HILOS.fallo) {
+      // sin hilos: aquí mismo (con las piezas ya como datos)
+      const t0 = performance.now();
+      for (const p of e.piezas) {
+        const pd = protoDatos(p.proto);
+        p.d = pd.datos;
+      }
+      const r = tpCelda(Object.assign(e, { mats: TER_MATS, pal: PACK, sol: SOL_MAPA }));
+      terCeldaHecha(tarea, r, performance.now() - t0);
+      continue;
+    }
+    for (const p of e.piezas)
+      if (!h.protos.has(p.proto)) {
+        const pd = protoDatos(p.proto);
+        h.w.postMessage({ tipo: 'proto', nombre: p.proto, d: pd.datos, n: pd.n });
+        h.protos.add(p.proto);
+      }
+    const id = TER_HILOS.sig++;
+    TER_HILOS.enCurso.set(id, tarea);
+    h.libre = false;
+    h.w.postMessage({ id, e }, [e.alt.buffer, e.mat.buffer]);
+  }
+}
+function terHiloAcabo(h, { id, r, ms }) {
+  h.libre = true;
+  const tarea = TER_HILOS.enCurso.get(id);
+  TER_HILOS.enCurso.delete(id);
+  if (tarea) terCeldaHecha(tarea, r, ms);
+  terRepartir();
+}
+function terCeldaHecha(tarea, r, ms) {
+  const { T, c, vez } = tarea;
+  T.msHilo += ms;
+  T.generadas++;
+  if (c.vez !== vez || c.estado !== 'generando') return T.pendientes--; // la descargaron mientras tanto
+  T.listas.push({ c, vez, r });
+}
+// cada fotograma: copia al búfer las celdas ya generadas, sin pasar de TER_PRESUPUESTO splats
+function terrenoPaso() {
+  for (const T of TERRENOS) {
+    let hechos = 0;
+    while (T.listas.length && (hechos === 0 || hechos + T.listas[0].r.n <= TER_PRESUPUESTO)) {
+      const { c, vez, r } = T.listas.shift();
+      T.pendientes--;
+      if (c.vez !== vez || c.estado !== 'generando') continue;
+      const i0 = espacioPedir(r.n, { fila: true });
+      if (i0 < 0) {
+        c.estado = 'sin sitio';
+        continue;
+      }
+      const tc = performance.now();
+      G.D.set(r.datos, i0 * 16);
+      espacioMarcar(i0, r.n);
+      Object.assign(c, { i0, n: r.n, estado: 'lista', cuenta: { suelo: r.suelo, hierba: r.hierba, piezas: r.piezas } });
+      T.splats += r.n;
+      T.msCopia += performance.now() - tc;
+      T.copiadas++;
+      hechos += r.n;
+      G.marks = null;
+    }
+    if (T.t0 && !T.pendientes) {
+      T.ms = performance.now() - T.t0;
+      T.t0 = 0;
+    }
+  }
+}
+function terrenoDescargar(T, c) {
+  if (c.estado === 'lista') {
+    espacioSoltar(c.i0, c.n);
+    T.splats -= c.n;
+    G.marks = null;
+  }
+  c.vez++;
+  Object.assign(c, { i0: -1, n: 0, estado: 'datos' });
+}
+function terrenoQuitar(T) {
+  for (const c of T.celdas.values()) terrenoDescargar(T, c);
+  TER_HILOS.cola = TER_HILOS.cola.filter(t => t.T !== T);
+  const k = TERRENOS.indexOf(T);
+  if (k >= 0) TERRENOS.splice(k, 1);
+}
+
+/* ---------------- formato de archivo de una celda ----------------
+   'ICE1', cx, cz (int32), N (uint16), largo del JSON de piezas (uint32), altura base en cm (int32),
+   alturas en cm desde la base ((N+1)² int16), materiales ((N+1)² uint8), piezas en JSON (utf-8) */
+function celdaABinario(c) {
+  const P = c.alt.length;
+  let base = Infinity;
+  for (let k = 0; k < P; k++) base = Math.min(base, Math.round(c.alt[k] * 100));
+  const piezas = new TextEncoder().encode(JSON.stringify(c.piezas)),
+    largo = 22 + P * 2 + P + piezas.length,
+    buf = new ArrayBuffer(largo),
+    dv = new DataView(buf);
+  [73, 67, 69, 49].forEach((b, k) => dv.setUint8(k, b));
+  dv.setInt32(4, c.cx, true);
+  dv.setInt32(8, c.cz, true);
+  dv.setUint16(12, Math.round(Math.sqrt(P)) - 1, true);
+  dv.setUint32(14, piezas.length, true);
+  dv.setInt32(18, base, true);
+  for (let k = 0; k < P; k++) dv.setInt16(22 + k * 2, Math.round(c.alt[k] * 100) - base, true);
+  new Uint8Array(buf, 22 + P * 2, P).set(c.mat);
+  new Uint8Array(buf, 22 + P * 3).set(piezas);
+  return buf;
+}
+function celdaDeBinario(buf) {
+  const dv = new DataView(buf);
+  if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'ICE1')
+    throw new Error('No es una celda de terreno (ICE1).');
+  const N = dv.getUint16(12, true),
+    P = (N + 1) * (N + 1),
+    lp = dv.getUint32(14, true),
+    base = dv.getInt32(18, true),
+    alt = new Float32Array(P);
+  for (let k = 0; k < P; k++) alt[k] = (base + dv.getInt16(22 + k * 2, true)) / 100;
+  return {
+    cx: dv.getInt32(4, true),
+    cz: dv.getInt32(8, true),
+    N,
+    alt,
+    mat: new Uint8Array(buf.slice(22 + P * 2, 22 + P * 3)),
+    piezas: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 22 + P * 3, lp)))
+  };
+}
