@@ -1,5 +1,22 @@
 # Cambios
 
+## 0.3 — 10 de diciembre de 2026
+
+- New: mapa de prueba, aparte de la isla (/tp mapa prueba)
+- New: editor (F2): elegir, mover, girar y escalar en tres ejes
+- New: biblioteca del editor con piezas de la isla y prototipos
+- New: pincel de hierba y agua en el editor (P)
+- New: entidades que chocan y se guardan solas por mapa
+- New: capas de aspecto para las entidades (/aspecto)
+- New: el slime, primer mob, y animales como mobs
+- New: entrada al mundo cayendo del cielo
+- New: modo debug (F8) y comando /ver para las capas
+- New: panel de rendimiento nuevo
+- UI: novedades automáticas en la pantalla de carga
+- Visual: ciclo de día y noche y barquito en la pantalla de carga
+- Change: el mundo aparece poco a poco a tu alrededor
+- Fix: el suelo del mapa de prueba ya no baila ni hace rayas
+
 ## 0.2 — 9 de diciembre de 2026
 
 - New: chat con bocadillos, voz y comandos (Enter, /help)
