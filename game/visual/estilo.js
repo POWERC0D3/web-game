@@ -153,6 +153,7 @@ function estiloFrame(t) {
     estiloPaletaOriginal() &&
     !L.on &&
     !ESTILO.capas &&
+    !CALOR.on &&
     !ESTILO.t3.on &&
     !ESTILO.calma.on &&
     !ESTILO.heroe.on &&
@@ -178,7 +179,7 @@ function estiloFrame(t) {
       s0: [1, P.satFondo, P.satObj, P.satHero],
       s1: [P.bri, P.con, P.warm, 1],
       s2: [0, 0, 0, P.pastel],
-      s3: [1, 0.93, 0.97, ESTILO.capas ? 1 : 0],
+      s3: [1, 0.93, 0.97, CALOR.on ? 2 : ESTILO.capas ? 1 : 0], // (2: mapa de calor, visual/calor.js)
       hero: estiloHero,
       // iluminación nueva: la luz ambiente es el tinte del cielo (que entonces ya no se pinta encima), algo más oscuro de noche
       amb: L.on
@@ -245,7 +246,7 @@ function estiloMenu() {
     slider('luz', 'causticas', 'Cáusticas', 'Manchas de luz moviéndose en el agua', 0, 1, 0.05) +
     slider('luz', 'haces', 'Haces de luz', 'Conos bajo los farolillos (más con niebla o lluvia)', 0, 1.5, 0.05) +
     slider('luz', 'brillo', 'Brillo suave', 'Halo leve en lo que brilla', 0, 1, 0.05) +
-    `<div class="opt"><div class="ol"><b>Comprobar</b><i>Ver capas: fondo azul, objetos gris, personaje rojo, luces amarillo</i></div><div class="chips"><button class="tog" id="estCapas">Ver capas</button><button id="estReset">Por defecto</button></div></div>`;
+    `<div class="opt"><div class="ol"><b>Comprobar</b><i>Ver capas: fondo azul, objetos gris, personaje rojo, luces amarillo</i></div><div class="chips"><button class="tog" id="estCapas">Ver capas</button><button class="tog" id="estCalor">Mapa de calor</button><button id="estReset">Por defecto</button></div></div>`;
   const pinta = () => {
     el.querySelectorAll('input[data-g]').forEach(r => {
       const v = ESTILO[r.dataset.g][r.dataset.k];
@@ -257,6 +258,7 @@ function estiloMenu() {
       b.setAttribute('aria-pressed', String(+ESTILO[b.dataset.on].on === +b.dataset.v))
     );
     document.getElementById('estCapas').setAttribute('aria-pressed', String(!!ESTILO.capas));
+    document.getElementById('estCalor').setAttribute('aria-pressed', String(CALOR.on));
     el.querySelectorAll('[data-pal]').forEach(b =>
       b.setAttribute(
         'aria-pressed',
@@ -292,6 +294,10 @@ function estiloMenu() {
   );
   document.getElementById('estCapas').onclick = () => {
     ESTILO.capas = !ESTILO.capas;
+    pinta();
+  };
+  document.getElementById('estCalor').onclick = () => {
+    calorPoner(!CALOR.on);
     pinta();
   };
   document.getElementById('estReset').onclick = () => {

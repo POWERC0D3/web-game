@@ -74,6 +74,7 @@
 //@include editor/editor-terreno.js
 //@include editor/editor-mundo.js
 //@include nucleo/depurar.js
+//@include visual/calor.js
 //@include visual/estilo.js
 //@include visual/personaje-legible.js
 //@include visual/objetos-legibles.js

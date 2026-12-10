@@ -184,6 +184,12 @@ const VER = {
     () => !!ESTILO.capas,
     () => pulsa('#estCapas')
   ],
+  calor: [
+    'Depuración',
+    'mapa de calor de splats (cuántos hay por m³: azul pocos, rojo muchos)',
+    () => CALOR.on,
+    on => calorPoner(on)
+  ],
   perfil: ['Depuración', 'desglose de rendimiento', () => !!GFX.prof, () => pulsa('#aProf')],
   lluvia: ['Efectos', 'lluvia', () => !!GFX.rain, () => pulsa('[data-tog="rain"]')],
   viento: ['Efectos', 'viento', () => !!GFX.wind, () => pulsa('[data-tog="wind"]')],
@@ -331,6 +337,25 @@ cmd(['bench'], '/bench', 'prueba de rendimiento automática (~1 min, no toques n
   document.getElementById('aBench').click();
   return 'Midiendo… al acabar, el resultado está en /admin panel.';
 });
+cmd(
+  ['calor', 'densidad', 'heatmap'],
+  '/calor [on|off|escala <n|auto>]',
+  'mapa de calor de splats: cuántos hay por m³ a tu alrededor (azul pocos, rojo muchos)',
+  ([a, b]) => {
+    if (a === 'escala') {
+      const v = b === 'auto' ? 'auto' : +b;
+      if (v !== 'auto' && !(v > 0)) return 'Uso: /calor escala <splats por m³ que son rojo del todo | auto>';
+      CALOR.escala = v;
+      calorPoner(true);
+      return `Mapa de calor: rojo del todo a ${v === 'auto' ? 'lo más caliente de alrededor (auto)' : v + ' splats por m³'}.`;
+    }
+    calorPoner(a === 'on' ? true : a === 'off' ? false : !CALOR.on);
+    return CALOR.on
+      ? `Mapa de calor puesto (escala ${CALOR.escala === 'auto' ? 'auto' : CALOR.escala + ' por m³'}). /calor escala <n|auto> para cambiarla.`
+      : 'Mapa de calor quitado.';
+  },
+  () => ['on', 'off', 'escala']
+);
 cmd(['fps'], '/fps', 'fotogramas por segundo y splats en pantalla', () => statsEl.textContent || '…');
 // /tp: siempre igual para todo. A un sitio del mapa en el que estás, a unas coordenadas, a otro mapa o a un jugador
 const JUGADORES = { yo: () => [hero.x, hero.y, hero.z] }; // (con multijugador, aquí irían los demás)

@@ -89,7 +89,7 @@ ${optical ? `uniform highp sampler2D u_optical;
 flat out vec4 v_optical;
 flat out vec3 v_scatterTint, v_reflectTint;
 flat out float v_opticalFog;` : ''}
-uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye, u_t3a, u_t3b; uniform vec4 u_isleFar[2]; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
+uniform vec4 u_islets[8], u_main; uniform vec4 u_sty0, u_sty1, u_sty2, u_sty3, u_styHero[4], u_styL[12], u_styLc[12], u_styAmb, u_styFx, u_styEye, u_t3a, u_t3b; uniform vec4 u_isleFar[2]; uniform highp sampler3D u_dens; uniform vec4 u_densBox, u_densN; uniform vec4 u_actor, u_grass, u_isle, u_isle2, u_base, u_f1, u_f1d, u_f2, u_f2d, u_f3, u_f3d, u_f4, u_f4d, u_f5, u_f5d, u_dof; uniform float u_reveal, u_fade; uniform vec3 u_camdir; uniform ivec2 u_dyn;
 uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
 uniform vec4 u_sh[16]; uniform int u_shn;
 uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
@@ -654,7 +654,13 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
     for (int k = 0; k < 4; k++) { vec4 r = u_styHero[k]; if ((fi >= r.x && fi < r.y) || (fi >= r.z && fi < r.w)) cls = 2.0; }
     v_islaHero = cls > 1.5 && cls < 2.5 ? 1.0 : cls > 0.5 ? 0.5 : 0.0;   // máscara para la última pasada: 1 personaje, 0,5 objeto (o luz), 0 fondo
     float l = dot(color, vec3(0.299, 0.587, 0.114));
-    if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
+    if (u_sty3.w > 1.5) {   // mapa de calor: cuántos splats hay en su metro cúbico (u_dens: lo cuenta el juego en una caja a tu alrededor; u_densN.w = log2(1 + lo más caliente))
+      vec3 dq = (pos - u_densBox.xyz) * u_densBox.w;
+      float dn = all(greaterThanEqual(dq, vec3(0.0))) && all(lessThan(dq, u_densN.xyz)) ? texture(u_dens, dq / u_densN.xyz).r : 0.0, h = clamp(log2(1.0 + dn) / u_densN.w, 0.0, 1.0) * 4.0;
+      vec3 hc = h < 1.0 ? mix(vec3(0.05, 0.05, 0.35), vec3(0.1, 0.45, 1.0), h) : h < 2.0 ? mix(vec3(0.1, 0.45, 1.0), vec3(0.1, 0.9, 0.5), h - 1.0) : h < 3.0 ? mix(vec3(0.1, 0.9, 0.5), vec3(1.0, 0.9, 0.1), h - 2.0) : mix(vec3(1.0, 0.9, 0.1), vec3(1.0, 0.1, 0.05), h - 3.0);
+      color = hc * (0.75 + 0.5 * l);
+    }
+    else if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
     else {
       color = max(mix(vec3(l), color, wat ? 1.0 : cls < 0.5 ? u_sty0.y : cls > 1.5 && cls < 2.5 ? u_sty0.w : u_sty0.z), 0.0);   // saturación por clase (el agua conserva su azul)
       color *= wat ? 1.0 : cls < 0.5 ? 1.0 - u_sty2.x : 1.0 + u_sty2.y;   // separación por brillo

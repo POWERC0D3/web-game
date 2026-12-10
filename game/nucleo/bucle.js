@@ -74,6 +74,7 @@ function frame(now) {
     vbPaso(dt);
     entradaPaso(dt);
     bajadaPaso(dt); // (entre tu isla y el mundo principal, por las nubes: mundo/bajada.js)
+    calorPaso(dt); // (el mapa de calor de splats, si está puesto: visual/calor.js)
     persPaso(dt, sp);
     rinconPaso(t, dt);
   }
@@ -256,7 +257,8 @@ function frame(now) {
     isleFar: ENT_LEJOS_U, // (lo que se ve desde lejos: lo rellena entLejosRangos, más arriba)
     actor: [hero.x, hero.z, GFX.wind ? 0.45 : 0, hero.y],
     grass: [calmaHierba(), 0.7 + WX.wind, G.grassStart, G.staticEnd],
-    style: estiloFrame(t)
+    style: estiloFrame(t),
+    dens: calorFrame()
   };
   renderer.render(G.world, fr);
   perfGpuEnd(gq);
