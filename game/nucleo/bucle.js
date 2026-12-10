@@ -420,7 +420,7 @@ globalThis.__game = {
   MAPA_POOL,
   PRUEBA,
   irAMapa,
-  ENT_POOL,
+  ESPACIO,
   ENTS,
   MOBS,
   ED,

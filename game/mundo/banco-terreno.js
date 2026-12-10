@@ -1,7 +1,8 @@
 /* ---- banco de pruebas de la carga por celdas ----
    Un terreno grande generado por código (colinas, un valle, pinos y rocas), escrito ENTERO a la vez, sin celdas: sirve
    para medir cuánto cuesta hoy un mundo grande (memoria, ordenación, fps) y comparar cada fase con este punto de
-   partida. Solo existe si se pide, porque su espacio (BANCO.n splats) se reserva al construir el mundo:
+   partida. Solo existe si se pide, porque su espacio (hasta BANCO.n splats) se suma al construir el mundo al que se
+   reparte al jugar (ver mundo/espacio.js); al generarlo pide ahí su tramo y al quitarlo lo devuelve:
    /stream banco <lado> guarda el lado en el navegador (isla-banco) y recarga; /stream banco off lo quita.
    Se va con /tp mapa banco. La altura del suelo es una función (bancoAltura): el suelo y la caída salen de ella. */
 const BANCO_LADOS = [32, 64, 96, 128, 160];
@@ -19,7 +20,7 @@ const BANCO = (() => {
     y: GY,
     // suelo (36 por m²) + un pino cada ~100 m² (≤ 3000) + una roca cada ~150 m² (≤ 700)
     n: lado ? m2 * 36 + Math.ceil(m2 / 100) * 3000 + Math.ceil(m2 / 150) * 700 : 0,
-    i0: 0,
+    i0: -1, // su tramo en el espacio, mientras está generado
     usados: 0,
     hecho: false,
     ms: 0,
@@ -98,6 +99,8 @@ function generarBanco() {
     { x: X, z: Z, lado: L } = BANCO,
     M = L / 2,
     N = Math.round(L / BANCO_PASO);
+  BANCO.i0 = espacioPedir(BANCO.n, { fila: true });
+  if (BANCO.i0 < 0) throw new Error(`No queda espacio para el banco (${BANCO.n} splats; libres ${espacioLibre()}).`);
   BANCO.usados = 0;
   // suelo: rejilla con algo de desorden (en filas perfectas salen rayas, ver el suelo del mapa de prueba)
   for (let j = 0; j < N; j++)
@@ -135,23 +138,18 @@ function generarBanco() {
   };
   BANCO.cuenta.pinos = poner(10, ['pino_1', 'pino_2', 'pino_3', 'pino_4', 'pino_5'], 0.9, 1.7, 2.3);
   BANCO.cuenta.rocas = poner(12, ['roca_1', 'roca_2', 'roca_3'], 0.8, 6.1, 4.2);
-  bancoMarcar();
+  espacioRecortar(BANCO.i0, BANCO.n, BANCO.usados);
+  espacioMarcar(BANCO.i0, BANCO.usados);
   BANCO.hecho = true;
   BANCO.ms = performance.now() - t0;
   G.marks = null;
 }
 function quitarBanco() {
-  const D = G.D;
-  for (let i = 0; i < BANCO.usados; i++) D[(BANCO.i0 + i) * 16 + 3] = 0;
-  bancoMarcar();
+  espacioSoltar(BANCO.i0, BANCO.usados);
+  BANCO.i0 = -1;
   BANCO.usados = 0;
   BANCO.hecho = false;
   G.marks = null;
-}
-function bancoMarcar() {
-  const a = BANCO.i0,
-    b = BANCO.i0 + Math.max(1, BANCO.n) - 1;
-  for (let r = a >> 9; r <= b >> 9; r++) G.stage.rows[r] = 1;
 }
 
 // (solo existe si está reservado)

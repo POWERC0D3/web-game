@@ -1,45 +1,19 @@
 /* ---- entidades: copias de los prototipos colocadas en el mundo ----
    Una entidad es { id, proto, pos, giro, escala, capa, visible } más sus datos de juego. Se dibuja copiando el
-   prototipo (girado sobre el eje vertical, escalado y movido) a su tramo: un trozo del espacio reservado ENT_POOL
-   (al final de construir/18-reservas-dinamicas.part.js, dentro del tramo que aparece poco a poco). El gestor de tramos
-   reparte huecos y recupera los que se liberan, juntando los vecinos.
+   prototipo (girado sobre el eje vertical, escalado y movido) a su tramo: un trozo del espacio que se reparte al jugar
+   (ver mundo/espacio.js; e.i es su primer splat en el búfer).
    Uso: entCrear({ proto: 'pino_2', pos: [x, y, z], giro, escala }) → entidad; entCambiar(id, { pos, giro… });
    entBorrar(id). Las entidades nunca escriben fuera de su tramo.
    Cada una choca con la forma de su prototipo (girada, escalada y movida con ella) y se puede estar de pie encima
    (entSuelo, entChocar, desde suelo-y-colisiones.js). Las de cada mapa se guardan solas en el navegador. */
-const ENT_POOL = { n: 150000, i0: 0, libres: null }; // libres: [[inicio, largo], …] ordenados (relativos a i0)
 const ENTS = new Map();
 let entSig = 1;
-
-/* ---------------- tramos ---------------- */
-function tramoPedir(n) {
-  if (!ENT_POOL.libres) ENT_POOL.libres = [[0, ENT_POOL.n]];
-  const L = ENT_POOL.libres;
-  for (let k = 0; k < L.length; k++)
-    if (L[k][1] >= n) {
-      const i = L[k][0];
-      L[k][0] += n;
-      L[k][1] -= n;
-      if (!L[k][1]) L.splice(k, 1);
-      return i;
-    }
-  return -1;
-}
-function tramoSoltar(i, n) {
-  const L = ENT_POOL.libres;
-  let k = 0;
-  while (k < L.length && L[k][0] < i) k++;
-  L.splice(k, 0, [i, n]);
-  // junta con el de después y con el de antes si se tocan
-  if (L[k + 1] && i + n === L[k + 1][0]) L.splice(k, 2, [i, n + L[k + 1][1]]);
-  if (k > 0 && L[k - 1][0] + L[k - 1][1] === L[k][0]) L.splice(k - 1, 2, [L[k - 1][0], L[k - 1][1] + L[k][1]]);
-}
-const tramoLibre = () => (ENT_POOL.libres || [[0, ENT_POOL.n]]).reduce((a, [, n]) => a + n, 0);
-// marca las filas del tramo para que se vuelvan a subir a la gráfica (filas de 512 splats)
-function tramoMarcar(i, n) {
-  const a = ENT_POOL.i0 + i;
-  for (let r = a >> 9; r <= (a + n - 1) >> 9; r++) G.stage.rows[r] = 1;
-}
+// el número de splats que ocupan ahora las entidades
+const entSplats = () => {
+  let n = 0;
+  for (const e of ENTS.values()) n += e.n;
+  return n;
+};
 
 /* ---------------- dibujar ---------------- */
 // el giro de una entidad: R = Ry(giro)·Rx(giroX)·Rz(giroZ) (primero se tumba hacia los lados o hacia delante, luego se
@@ -91,8 +65,8 @@ function entMatriz(e) {
 // copia el prototipo a su tramo (capaVer: solo cómo se ve; el editor resalta así lo seleccionado)
 function entEstampar(e) {
   const p = protoDatos(e.proto);
-  splatsEstampar(p, ENT_POOL.i0 + e.i, entMatriz(e), e.pos, e.visible ? 1 : 0, (e.capaVer ?? e.capa) * 65536);
-  tramoMarcar(e.i, p.n);
+  splatsEstampar(p, e.i, entMatriz(e), e.pos, e.visible ? 1 : 0, (e.capaVer ?? e.capa) * 65536);
+  espacioMarcar(e.i, p.n);
 }
 // copia los splats de un prototipo a partir del splat q0 de G.D: p' = A·p + pos y la forma de cada splat Σ' = A·Σ·Aᵀ
 // (A: matriz 3×3 por filas; vis multiplica el alpha; capa va en los bits 16–19 del tipo). No marca las filas
@@ -143,8 +117,8 @@ function splatsEstampar(p, q0, A, pos, vis = 1, capa = 0) {
 const UNO3 = [1, 1, 1];
 function entApagar(e) {
   const D = G.D;
-  for (let j = 0; j < e.n; j++) D[(ENT_POOL.i0 + e.i + j) * 16 + 3] = 0;
-  tramoMarcar(e.i, e.n);
+  for (let j = 0; j < e.n; j++) D[(e.i + j) * 16 + 3] = 0;
+  espacioMarcar(e.i, e.n);
 }
 
 /* ---------------- crear, cambiar, borrar ---------------- */
@@ -166,8 +140,8 @@ function entCrear({
 }) {
   const p = protoDatos(nombre);
   if (id && ENTS.has(id)) throw new Error(`Ya hay una entidad «${id}».`);
-  const i = tramoPedir(p.n);
-  if (i < 0) throw new Error(`No queda espacio para «${nombre}» (${p.n} splats; libres ${tramoLibre()}).`);
+  const i = espacioPedir(p.n);
+  if (i < 0) throw new Error(`No queda espacio para «${nombre}» (${p.n} splats; libres ${espacioLibre()}).`);
   const e = {
     id: id || `${nombre}-${entSig++}`,
     proto: nombre,
@@ -210,10 +184,10 @@ function entCambiar(id, cambio) {
   // otro prototipo (otra variante): otro tramo del tamaño del nuevo; el resto (sitio, giro, escala…) se queda
   if (cambio.proto !== undefined && cambio.proto !== e.proto) {
     const p = protoDatos(cambio.proto),
-      i = tramoPedir(p.n);
-    if (i < 0) throw new Error(`No queda espacio para «${cambio.proto}» (${p.n} splats; libres ${tramoLibre()}).`);
+      i = espacioPedir(p.n);
+    if (i < 0) throw new Error(`No queda espacio para «${cambio.proto}» (${p.n} splats; libres ${espacioLibre()}).`);
     entApagar(e);
-    tramoSoltar(e.i, e.n);
+    espacioDevolver(e.i, e.n);
     Object.assign(e, { proto: cambio.proto, i, n: p.n });
   }
   // solo la capa: basta con reescribir el tipo de cada splat (no hace falta volver a colocarlo)
@@ -221,8 +195,8 @@ function entCambiar(id, cambio) {
     e.capa = cambio.capa;
     const S = protoDatos(e.proto).datos,
       D = G.D;
-    for (let j = 0; j < e.n; j++) D[(ENT_POOL.i0 + e.i + j) * 16 + 11] = S[j * 16 + 11] + e.capa * 65536;
-    tramoMarcar(e.i, e.n);
+    for (let j = 0; j < e.n; j++) D[(e.i + j) * 16 + 11] = S[j * 16 + 11] + e.capa * 65536;
+    espacioMarcar(e.i, e.n);
     if (e.guardar) entGuardarLuego(e.mapa);
     return e;
   }
@@ -237,7 +211,7 @@ function entBorrar(id, guardar = true) {
   const e = ENTS.get(id);
   if (!e) return false;
   entApagar(e);
-  tramoSoltar(e.i, e.n);
+  espacioDevolver(e.i, e.n);
   ENTS.delete(id);
   G.marks = null;
   if (guardar && e.guardar) entGuardarLuego(e.mapa);

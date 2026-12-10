@@ -35,13 +35,15 @@ export function createParallelSorter(count = parallelSortWorkers()) {
     return null;
   }
   let data = null, total = 0, dirty = null, anyDirty = false, job = 0, busy = false, failed = false, ready = null, started = 0;
-  const stats = { workers: count, jobs: 0, lastMs: 0 };
+  const stats = { workers: count, jobs: 0, lastMs: 0, mirados: 0 };
   coordinator.onmessage = ({ data: m }) => {
     if (m.type !== 'done' || m.job !== job) return;
     ready = { order: m.order, drawn: m.drawn, job };
     busy = false;
     stats.jobs++;
     stats.lastMs = performance.now() - started;
+    stats.mirados = m.mirados || 0;
+    stats.fases = m.fases;
   };
   const fail = () => { failed = true; busy = false; };
   coordinator.onerror = fail;

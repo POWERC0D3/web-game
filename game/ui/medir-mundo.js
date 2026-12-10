@@ -32,6 +32,7 @@ function rutaEmpezar(modo) {
     edad: 0,
     jobs: null,
     ordenes: [],
+    mirados: [],
     nucleos: 0,
     t0: performance.now()
   });
@@ -79,7 +80,10 @@ function rutaMedir(f) {
   R.dib += W.drawn ?? W.count;
   R.edad += W.sortAge || 0;
   if (par && par.jobs !== R.jobs) {
-    if (R.jobs !== null) R.ordenes.push(par.lastMs);
+    if (R.jobs !== null) {
+      R.ordenes.push(par.lastMs);
+      R.mirados.push(par.mirados || 0);
+    }
     R.jobs = par.jobs;
     R.nucleos = par.workers;
   }
@@ -125,6 +129,7 @@ function rutaAcabar() {
           nucleos: R.nucleos,
           msPorOrden: r1(media(R.ordenes)),
           peorOrden: r1(Math.max(...R.ordenes)),
+          splatsMirados: Math.round(media(R.mirados)),
           ordenesPorSegundo: r1(R.ordenes.length / ((performance.now() - R.t0) / 1000)),
           fotogramasConElMismoOrden: r1(R.edad / Math.max(1, R.fotos.length))
         }
@@ -171,13 +176,13 @@ function streamInfo() {
   for (let i = 0; i < n; i++) if (D[i * 16 + 3] > 0) vivos++;
   const mem = streamMemoria(),
     f = v => v.toLocaleString('es-ES'),
-    entUsados = ENT_POOL.n - tramoLibre(),
     heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '—';
   return (
     `Búfer: ${f(n)} splats, ${f(vivos)} vivos (${Math.round((vivos / n) * 100)} %), ${f(G.world.drawn ?? 0)} dibujados.\n` +
     `Tramos: fijo ${f(G.staticEnd)} (hierba ${f(G.staticEnd - G.grassStart)}) · dinámico ${f(n - G.dyn0)} · ` +
-    `mapas ${f(MAPA_POOL.usados)}/${f(MAPA_POOL.n)} · entidades ${f(entUsados)}/${f(ENT_POOL.n)}` +
-    (BANCO.n ? ` · banco ${f(BANCO.usados)}/${f(BANCO.n)}` : '') +
+    `espacio ${f(ESPACIO.n - espacioLibre())}/${f(ESPACIO.n)} (mapa de prueba ${f(PRUEBA.n || 0)}, entidades ${f(entSplats())}` +
+    (BANCO.n ? `, banco ${f(BANCO.usados)}/${f(BANCO.n)}` : '') +
+    ')' +
     `.\nMemoria: ${mem.cpuMB} MB en arrays del mundo, ≈ ${mem.gpuMB} MB en la gráfica, montón de JS ${heap}.\n` +
     `Celda (${CELDA} m): ${Math.floor(hero.x / CELDA)}, ${Math.floor(hero.z / CELDA)} · mapa ${mapaEn(hero.x, hero.z)} · radio ${radioCarga().toFixed(1)}.`
   );

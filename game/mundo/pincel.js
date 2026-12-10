@@ -96,12 +96,12 @@ function pincelAgua(t) {
       let lv = 1 + (ad === 1 ? 1 : 0) + (gl > 0.9 ? 1 : 0) + (fl > 0.97 ? 1 : 0);
       if (lv > 6) lv = 6;
       const col = ad === 2 ? AGUA_DIA[lv] : PACK[WATER[lv]],
-        q = (ENT_POOL.i0 + e.i + j) * 16 + 7;
+        q = (e.i + j) * 16 + 7;
       if (D[q] !== Math.fround(col)) {
         D[q] = col;
         cambio = true;
       }
     }
-    if (cambio) tramoMarcar(e.i, e.n);
+    if (cambio) espacioMarcar(e.i, e.n);
   }
 }

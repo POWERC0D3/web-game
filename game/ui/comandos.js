@@ -437,9 +437,9 @@ cmd(
     if (sub === 'lista') {
       const por = {};
       for (const e of ENTS.values()) por[e.proto] = (por[e.proto] || 0) + 1;
-      const usados = ENT_POOL.n - tramoLibre();
+      const usados = entSplats();
       return (
-        `${ENTS.size} entidades · ${usados} de ${ENT_POOL.n} splats usados` +
+        `${ENTS.size} entidades · ${usados} splats (quedan ${espacioLibre()} libres en el espacio)` +
         (ENTS.size
           ? '\n' +
             Object.entries(por)
@@ -641,10 +641,10 @@ cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado
   return (
     `Estás en ${MAPAS[aqui].nombre}.
 ` +
-    `Espacio de mapas: ${MAPA_POOL.usados} de ${MAPA_POOL.n} splats usados.
+    `Espacio libre: ${espacioLibre()} de ${ESPACIO.n} splats.
 ` +
     (PRUEBA.hecho
-      ? `Mapa de prueba: ${PRUEBA.i1 - PRUEBA.i0} splats, ${PRUEBA.trozos.length} trozos de ${TROZO}×${TROZO}, generado en ${PRUEBA.ms.toFixed(0)} ms.`
+      ? `Mapa de prueba: ${PRUEBA.n} splats, ${PRUEBA.trozos.length} trozos de ${TROZO}×${TROZO}, generado en ${PRUEBA.ms.toFixed(0)} ms.`
       : 'Mapa de prueba: sin cargar (/tp mapa prueba).')
   );
 });

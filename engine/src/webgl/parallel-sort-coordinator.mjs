@@ -1,6 +1,8 @@
 // isla: coordina la ordenación repartida (ver parallel-sort.mjs). Habla con cada worker por su propio canal, así las tres
 // fases van seguidas sin esperar a que el hilo principal termine su fotograma; al final junta el orden y lo devuelve.
-let ports = [], slices = [], n = 0, job = 0, replies = 0, minAll = 0, maxAll = 0, hists = [], kept = 0, positions = [];
+// mirados: splats que han mirado los workers (los de filas saltadas no cuentan); fases: ms desde el encargo al acabar
+// cada fase (profundidad, recuento, colocar, juntar), para ver dónde se va el tiempo
+let ports = [], slices = [], n = 0, job = 0, replies = 0, minAll = 0, maxAll = 0, hists = [], kept = 0, positions = [], mirados = 0, t0 = 0, fases = [];
 
 self.onmessage = ({ data: m }) => {
   if (m.type === 'ports') {
@@ -10,8 +12,8 @@ self.onmessage = ({ data: m }) => {
     return;
   }
   if (m.type === 'init') {
-    // posiciones y alfa de todos los splats (x, y, z, a): cada worker se queda con su trozo
-    const total = m.total, per = Math.ceil(total / n);
+    // posiciones y alfa de todos los splats (x, y, z, a): cada worker se queda con su trozo, cortado en filas de 512
+    const total = m.total, per = Math.ceil(total / n / 512) * 512;
     slices = [];
     for (let w = 0; w < n; w++) {
       const a = Math.min(total, w * per), b = Math.min(total, a + per), xyza = m.xyza.slice(a * 4, b * 4);
@@ -22,7 +24,8 @@ self.onmessage = ({ data: m }) => {
   }
   if (m.type === 'job') {
     job = m.job;
-    replies = 0; minAll = Infinity; maxAll = -Infinity; hists = []; kept = 0; positions = [];
+    t0 = performance.now(); fases = [];
+    replies = 0; minAll = Infinity; maxAll = -Infinity; hists = []; kept = 0; positions = []; mirados = 0;
     // los cambios ([inicio, cuántos, …] + valores seguidos) se reparten entre los trozos a los que tocan
     const parts = slices.map(() => ({ segs: [], vals: [] }));
     if (m.segs)
@@ -56,31 +59,36 @@ function fromWorker(w, m) {
   if (m.type === 'depth') {
     if (m.min < minAll) minAll = m.min;
     if (m.max > maxAll) maxAll = m.max;
+    mirados += m.mirados || 0;
     if (++replies < n) return;
     replies = 0;
+    fases.push(performance.now() - t0);
     for (const p of ports) p.postMessage({ type: 'hist', job, min: minAll, max: maxAll });
   } else if (m.type === 'hist') {
     hists[w] = m.hist;
     kept += m.kept;
     if (++replies < n) return;
     replies = 0;
-    // dónde empieza cada tramo para cada worker: todo lo de tramos anteriores, más lo de workers anteriores en este tramo
-    const offs = hists.map(() => new Uint32Array(65536));
-    let acc = 0;
-    for (let k = 0; k < 65536; k++)
-      for (let x = 0; x < n; x++) {
-        offs[x][k] = acc;
-        acc += hists[x][k];
-      }
-    for (let x = 0; x < n; x++) ports[x].postMessage({ type: 'place', job, off: offs[x] }, [offs[x].buffer]);
+    fases.push(performance.now() - t0);
+    // dónde empieza cada tramo para cada worker: todo lo de tramos anteriores, más lo de workers anteriores en este tramo.
+    // Se recorre cada array seguido (no a saltos entre workers) y cada worker recibe lo suyo en cuanto está
+    const run = new Uint32Array(65536);
+    for (let x = 0; x < n; x++) { const h = hists[x]; for (let k = 0; k < 65536; k++) run[k] += h[k]; }
+    for (let k = 0, acc = 0; k < 65536; k++) { const t = run[k]; run[k] = acc; acc += t; }
+    for (let x = 0; x < n; x++) {
+      const h = hists[x], off = new Uint32Array(65536);
+      for (let k = 0; k < 65536; k++) { off[k] = run[k]; run[k] += h[k]; }
+      ports[x].postMessage({ type: 'place', job, off }, [off.buffer]);
+    }
   } else if (m.type === 'place') {
     positions[w] = m.pos;
     if (++replies < n) return;
+    fases.push(performance.now() - t0);
     const order = new Int32Array(kept);
     for (let x = 0; x < n; x++) {
-      const pos = positions[x], a = slices[x][0];
-      for (let i = 0; i < pos.length; i++) if (pos[i] >= 0) order[pos[i]] = a + i;
+      const pos = positions[x];
+      for (let i = 0; i < pos.length; i += 2) order[pos[i + 1]] = pos[i];
     }
-    self.postMessage({ type: 'done', job, order, drawn: kept }, [order.buffer]);
+    self.postMessage({ type: 'done', job, order, drawn: kept, mirados, fases: [...fases, performance.now() - t0] }, [order.buffer]);
   }
 }

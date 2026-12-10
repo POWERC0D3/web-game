@@ -5,6 +5,7 @@
 //@include mundo/isla-teseracto.js
 //@include mundo/paleta.js
 //@include mundo/geografia.js
+//@include mundo/espacio.js
 //@include mundo/mapas.js
 //@include mundo/banco-terreno.js
 //@include mundo/prototipos.js

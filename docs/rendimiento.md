@@ -129,3 +129,28 @@ Lo que sale de aquí:
    pasar de ~5 km del centro, y así no hace falta mover el origen con el jugador.
 5. **Arrancar:** casi todo el tiempo es hornear los pinos. Los prototipos horneados una vez y guardados (fases 6 y 8)
    lo acortarían mucho.
+
+### Fase 1: la ordenación solo mira lo que puede verse
+
+Cada worker de la ordenación guarda, por fila de 512 splats, la caja de sus splats vivos y cuántos hay (se rehace al
+llegar cambios de esa fila). Antes de mirar splats uno a uno salta filas enteras si están vacías, si su caja queda
+fuera de la cámara o si, en el tramo que aparece a tu alrededor, queda más allá del radio sin tocar una islita que se
+vea entera. Además, cada worker devuelve solo los splats que se dibujan, y el coordinador calcula dónde empieza cada
+franja de profundidad recorriendo la memoria seguida. Los saltos son conservadores: con los datos reales del juego
+(6 vistas, con y sin banco) sale el mismo conjunto de splats, con la misma calidad de orden que antes.
+
+Las tres reservas (mapas, entidades y banco) son ahora un solo espacio con gestor de tramos (`game/mundo/espacio.js`).
+
+| Ruta | Splats mirados | Ordenar antes | Ordenar ahora | Mismo orden en pantalla |
+|---|---|---|---|---|
+| Isla, sin banco (búfer 1,01 M) | ~177 k | 27,0 ms | 15,8 ms | 2,8 → 2,0 fot. |
+| Isla, banco 160 generado lejos (búfer 2,82 M) | ~175 k | 40,9 ms | 17,3 ms | 3,7 → 2,1 fot. |
+| Dentro del banco 160 | ~129 k | 33,3 ms | 10,4 ms | 3,8 → 1,8 fot. |
+
+Lo que sale de aquí:
+1. **El tamaño del búfer ya casi no cuenta**: con 2,8 veces más splats reservados, ordenar cuesta lo mismo. Lo que
+   cuesta es lo que hay cerca y delante de la cámara.
+2. **Lo que queda es fijo**: de ~16 ms, ~4 ms son la profundidad, ~2 ms el recuento, ~5 ms colocar (65 536 franjas por
+   worker) y el resto juntar y pasar mensajes. `__inkPerf.parallel.fases` lo da por orden.
+3. **La memoria no cambia** (~190 B por splat en arrays del hilo principal: datos 64, pose base 64, píxeles 32,
+   normales 12…). Se arregla con las celdas: un búfer de tamaño fijo que se reutiliza (fase 3).

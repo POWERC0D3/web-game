@@ -174,16 +174,11 @@
         ex: 0.1 + rnd() * 0.1
       });
     }
-  /* --- espacio vacío para los mapas que se generan al ir (ver mundo/mapas.js): se escribe al ir a uno. Va dentro
-     del tramo dinámico (dyn0…star0) para que también aparezca poco a poco a tu alrededor --- */
-  MAPA_POOL.i0 = B.count();
-  for (let k = 0; k < MAPA_POOL.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {}); // con alpha 1: los de alpha casi 0 se descartan al construir
-  // y otro para las entidades (ver mundo/entidades.js)
-  ENT_POOL.i0 = B.count();
-  for (let k = 0; k < ENT_POOL.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {});
-  // y el del banco de terreno, solo si se ha pedido (ver mundo/banco-terreno.js)
-  BANCO.i0 = B.count();
-  for (let k = 0; k < BANCO.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {});
+  /* --- espacio vacío que se reparte mientras juegas: mapas generados, entidades y el banco de terreno (ver
+     mundo/espacio.js). Va dentro del tramo dinámico (dyn0…star0) para que también aparezca poco a poco a tu alrededor --- */
+  ESPACIO.i0 = B.count();
+  ESPACIO.n = ESPACIO.base + BANCO.n;
+  for (let k = 0; k < ESPACIO.n; k++) B.iso(0, -99, 0, 0.01, P(7), 1, {}); // con alpha 1: los de alpha casi 0 se descartan al construir
   const star0 = B.count();
   for (let n = 0; n < 700; n++) {
     const d = norm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);

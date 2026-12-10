@@ -1,17 +1,30 @@
 /* ---- mapas: la isla y los que se generan al ir (de momento, el mapa de prueba) ----
-   Al construir el mundo se reserva un espacio de splats vacío (MAPA_POOL, al final de construir/18-reservas-dinamicas.part.js).
-   Un mapa se escribe ahí la primera vez que vas y se puede quitar (alpha 0) para dejar sitio. Cada mapa está partido en
+   Un mapa generado pide su tramo al espacio que se reparte al jugar (ver mundo/espacio.js) la primera vez que vas, se
+   escribe ahí (MAPA_POOL es dónde va escribiendo: mapaAbrir … mapaCerrar) y al quitarlo lo devuelve. Cada mapa está partido en
    trozos de 8×8 (TROZO): hoy se cargan todos a la vez; es la base para cargar y descargar por trozos al moverse.
    Añadir un mapa: una entrada en MAPAS con nombre, dentro(x, z), aparicion, sitios y, si se genera, generar/quitar y
    entidades() (su lista de fábrica; lo que se cambie se guarda solo, ver mundo/entidades.js). */
-const MAPA_POOL = { n: 90000, i0: 0, usados: 0 };
+const MAPA_POOL = { max: 90000, i0: -1, n: 0, usados: 0 };
+// empezar a escribir un mapa: un tramo de hasta max splats; al cerrar, lo que sobra vuelve al espacio
+function mapaAbrir(max = MAPA_POOL.max) {
+  const i0 = espacioPedir(max, { fila: true });
+  if (i0 < 0) throw new Error(`No queda espacio para el mapa (${max} splats; libres ${espacioLibre()}).`);
+  Object.assign(MAPA_POOL, { i0, n: max, usados: 0 });
+}
+function mapaCerrar() {
+  const { i0, n, usados } = MAPA_POOL;
+  espacioRecortar(i0, n, usados);
+  espacioMarcar(i0, usados);
+  Object.assign(MAPA_POOL, { i0: -1, n: 0, usados: 0 });
+  return { i0, n: usados };
+}
 const TROZO = 8;
 const SUELO_N = 6, // splats por lado de cada cuadro del suelo del mapa de prueba
   SUELO_R = 0.075, // y su tamaño (poco más de la mitad de la separación, como el suelo de la isla)
   SUELO_BORDE = 0.062, // los de la fila del borde, más estrechos hacia fuera: que no asomen al cuadro de al lado
   SUELO_GROSOR = 0.04; // casi redondos, como el suelo de la isla (planos del todo salen rayas en sus bordes)
 // el mapa de prueba: lejos de la isla, para que no se dibujen a la vez
-const PRUEBA = { x: 0, z: 2000, medio: 20, y: GY, hecho: false, trozos: [], coll: [], ms: 0 };
+const PRUEBA = { x: 0, z: 2000, medio: 20, y: GY, hecho: false, i0: -1, n: 0, trozos: [], coll: [], ms: 0 };
 const MAPAS = {
   isla: {
     nombre: 'La isla',
@@ -277,14 +290,14 @@ function generarPrueba() {
     { x: X, z: Z, medio: M, y: Y } = PRUEBA;
   PRUEBA.coll.length = 0;
   PRUEBA.trozos.length = 0;
-  PRUEBA.i0 = MAPA_POOL.usados;
+  mapaAbrir();
   // el suelo, trozo a trozo (8×8): cuadros de 1 en dos tonos claros. Splats pequeños y juntos, como el suelo de las islas:
   // grandes (los de antes, 4×4 de 0,16) se metían en el cuadro de al lado y, a la misma altura, el orden de dibujo
   // cambiaba con la cámara (bordes ondulados que bailan, y tapaban lo que se pone encima). Por eso, además, un tono va
   // 3 mm más alto: así siempre se sabe cuál queda encima
   for (let tz = -M; tz < M; tz += TROZO)
     for (let tx = -M; tx < M; tx += TROZO) {
-      const a = MAPA_POOL.usados;
+      const a = MAPA_POOL.i0 + MAPA_POOL.usados;
       for (let cz = 0; cz < TROZO; cz++)
         for (let cx = 0; cx < TROZO; cx++) {
           const u = tx + cx,
@@ -304,7 +317,7 @@ function generarPrueba() {
                 sueloTono(base, X + u + i / SUELO_N, Z + v + j / SUELO_N)
               );
         }
-      PRUEBA.trozos.push({ tx, tz, i0: a, i1: MAPA_POOL.usados });
+      PRUEBA.trozos.push({ tx, tz, i0: a, i1: MAPA_POOL.i0 + MAPA_POOL.usados }); // (en el búfer)
     }
   // líneas de medida cada 5 y los ejes (x rojo, z azul)
   for (let k = -M; k <= M; k += 5) {
@@ -363,17 +376,15 @@ function generarPrueba() {
   zonaObjetos(X, Y, Z);
   zonaEntidades();
   zonaSlimes();
-  PRUEBA.i1 = MAPA_POOL.usados;
-  for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
+  Object.assign(PRUEBA, mapaCerrar()); // i0, n: su tramo en el búfer
   PRUEBA.hecho = true;
   PRUEBA.ms = performance.now() - t0;
   G.marks = null;
 }
 function quitarPrueba() {
-  const D = G.D;
-  for (let i = PRUEBA.i0; i < PRUEBA.i1; i++) D[(MAPA_POOL.i0 + i) * 16 + 3] = 0;
-  for (let r = (MAPA_POOL.i0 + PRUEBA.i0) >> 9; r <= (MAPA_POOL.i0 + PRUEBA.i1 - 1) >> 9; r++) G.stage.rows[r] = 1;
-  MAPA_POOL.usados = PRUEBA.i0;
+  espacioSoltar(PRUEBA.i0, PRUEBA.n);
+  PRUEBA.i0 = -1;
+  PRUEBA.n = 0;
   mobBorrarTodos('prueba');
   entBorrarMapa('prueba');
   PRUEBA.coll.length = 0;
