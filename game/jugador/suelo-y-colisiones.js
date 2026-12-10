@@ -1,6 +1,7 @@
 /* bioma bajo los pies, altura del suelo y colisiones con muros, columnas y objetos */
 function biomeAt(x, z) {
-  for (const [ix, iz, r, iy, th] of ISLETS) if (Math.hypot(x - ix, z - iz) < r * 1.05) return ISLE_NAME[th];
+  for (const [ix, iz, r, iy, th] of ISLETS)
+    if (Math.hypot(x - ix, z - iz) < r * 1.05 && !ISLA_PROPIA.bloqueados.has(th)) return ISLE_NAME[th];
   if (!inIsland(x, z, 1.0)) return 'Cielo abierto';
   if (inChapel(x, z, 0.3)) return 'Capilla en ruinas';
   if (Math.hypot(x - TESS_O[0], z - TESS_O[2]) < 2.2) return 'Santuario';
@@ -40,7 +41,7 @@ function sueloSitio(x, z, y) {
     if (y > f - 0.35) return f;
   }
   for (const [ix, iz, r, iy, th] of ISLETS)
-    if (Math.hypot(x - ix, z - iz) < r * 0.93 && y > iy - 0.35)
+    if (Math.hypot(x - ix, z - iz) < r * 0.93 && y > iy - 0.35 && !ISLA_PROPIA.bloqueados.has(th))
       return iy - (th === 'agua' && inLagoon(x, z) ? 0.17 : th === 'barro' && inMud(x, z) ? 0.05 : 0);
   return null;
 }

@@ -324,7 +324,9 @@ function stepHero(dt, t) {
   if (hero.ground && (fy === null || fy < hero.y - 0.3)) hero.ground = false;
   if (!hero.ground) {
     const below = fy === null ? 99 : hero.y - fy;
-    const overFire = GEYSERS.some(([gx, gz, gy]) => Math.hypot(hero.x - gx, hero.z - gz) < 0.75 && hero.y < gy + 9);
+    const overFire = GEYSERS.some(
+      ([gx, gz, gy], k) => islitaAbierta(k) && Math.hypot(hero.x - gx, hero.z - gz) < 0.75 && hero.y < gy + 9
+    );
     if (
       !ADM.fly &&
       !(ABX.phoenix > 0) &&
@@ -344,7 +346,8 @@ function stepHero(dt, t) {
     if (hero.gliding && (!jumpHeld || below < 0.2 || ST.v <= 0)) hero.gliding = false;
     // hoguera: el aire caliente solo te sube si llevas el planeador abierto encima
     hero.inGeyserNow = overFire && hero.gliding;
-    for (const [gx, gz, gy] of GEYSERS) {
+    for (const [k, [gx, gz, gy]] of GEYSERS.entries()) {
+      if (!islitaAbierta(k)) continue;
       const d = Math.hypot(hero.x - gx, hero.z - gz);
       if (d < 0.75 && hero.y < gy + 9) {
         if (!hero.gliding) continue;

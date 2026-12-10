@@ -38,7 +38,9 @@ const MAPAS = {
       [T[0], T[2]],
       [POND[0], POND[1]],
       SPAWN,
-      ...ISLETS.map(([x, z]) => [x, z]).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0])),
+      ...ISLETS.filter((_, k) => islitaAbierta(k))
+        .map(([x, z]) => [x, z])
+        .sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0])),
       SPAWN
     ]
   },

@@ -380,6 +380,7 @@ cmd(
     for (const m of [aqui, ...Object.keys(MAPAS).filter(k => k !== aqui)]) {
       const k = buscar(Object.keys(sitiosDe(m)), q);
       if (!k) continue;
+      if (m === 'isla' && sitioBloqueado(k)) throw new Error(`«${k}» es un trozo de tu isla aún bloqueado (/isla).`);
       const [x, y, z] = sitiosDe(m)[k];
       if (m !== aqui) return (zonaIr(m, [x + 0.3, y, z + 0.3]), `Viajando a ${k} (${MAPAS[m].nombre})…`);
       irA(x + 0.3, y, z + 0.3);

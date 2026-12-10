@@ -135,6 +135,7 @@ const TPS = {
 adminEl.querySelectorAll('[data-tp]').forEach(
   b =>
     (b.onclick = () => {
+      if (sitioBloqueado(b.dataset.tp)) return toast('Ese trozo de tu isla aún está bloqueado (/isla).');
       const [x, y, z] = TPS[b.dataset.tp];
       Object.assign(hero, { x: x + 0.3, y: y + 0.4, z: z + 0.3, vx: 0, vy: 0, vz: 0, ground: false });
       cam.tx = hero.x;

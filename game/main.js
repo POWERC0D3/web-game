@@ -15,6 +15,7 @@
 //@include mundo/banco-terreno.js
 //@include mundo/mundos.js
 //@include mundo/zonas.js
+//@include mundo/isla-propia.js
 //@include mundo/prototipos.js
 //@include mundo/protos-prueba.js
 //@include mundo/catalogo-isla.js

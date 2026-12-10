@@ -112,3 +112,38 @@ cmd(
             ? Object.keys(GEN_PARAMS).map(k => k + '=')
             : []
 );
+
+/* ---- /isla: los trozos de tu isla (mundo/isla-propia.js) ---- */
+cmd(
+  ['isla'],
+  '/isla [abrir|cerrar <trozo|todo>] [nueva]',
+  'los trozos de tu isla: cuáles están desbloqueados; abrir o cerrar uno (o todos); «nueva»: como al empezar, solo la principal',
+  ([a = '', ...rest]) => {
+    const op = sinTilde(a),
+      islitas = TROZOS.filter(t => t.islita >= 0),
+      lista = () =>
+        TROZOS.map(t => `${t.nombre}: ${t.islita < 0 || islitaAbierta(t.islita) ? 'desbloqueado' : 'bloqueado'}`).join(
+          '\n'
+        );
+    if (!op) return 'Tu isla:\n' + lista();
+    if (op === 'nueva') {
+      trozosCambiar(
+        islitas.map(t => t.id),
+        false
+      );
+      return 'Tu isla como al empezar: solo la principal. /isla abrir todo para volver a tenerlo todo.';
+    }
+    if (op !== 'abrir' && op !== 'cerrar')
+      throw new Error('Usa /isla, /isla abrir <trozo|todo>, /isla cerrar <trozo|todo> o /isla nueva.');
+    const q = sinTilde(rest.join(' '));
+    if (!q) throw new Error(`¿Qué trozo? Hay: ${islitas.map(t => t.id).join(', ')} (o todo).`);
+    const ids =
+      q === 'todo' || q === 'todos'
+        ? islitas.map(t => t.id)
+        : islitas.filter(t => t.id === q || sinTilde(t.nombre).includes(q)).map(t => t.id);
+    if (!ids.length) throw new Error(`No hay ningún trozo «${q}». Hay: ${islitas.map(t => t.id).join(', ')}.`);
+    trozosCambiar(ids, op === 'abrir');
+    return (op === 'abrir' ? 'Desbloqueado: ' : 'Bloqueado: ') + ids.join(', ') + '.';
+  },
+  prev => (prev.length ? ['todo', ...TROZOS.filter(t => t.islita >= 0).map(t => t.id)] : ['abrir', 'cerrar', 'nueva'])
+);

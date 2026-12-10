@@ -219,8 +219,16 @@ function landmarks() {
       { n: 'Santuario del teseracto', d: 'el dado que gira', p: [TESS_O[0], GY + 0.8, TESS_O[2]] },
       { n: 'Estanque', d: 'hondo, se puede nadar', p: [POND[0], GY, POND[1]] },
       { n: 'Río', d: 'acaba en cascada', p: [RIV[(RIV.length / 2) | 0][0], GY, RIV[(RIV.length / 2) | 0][1]] },
-      ...ISLETS.map(([x, z, r, y, th]) => ({ n: ISLE_NAME[th], d: ISLE_DESC[th], p: [x, y + 0.6, z] })),
-      ...GEYSERS.map(([x, z, y]) => ({ n: 'Hoguera', d: 'con el planeador abierto, te sube', p: [x, y + 0.3, z] })),
+      ...ISLETS.filter((_, k) => islitaAbierta(k)).map(([x, z, r, y, th]) => ({
+        n: ISLE_NAME[th],
+        d: ISLE_DESC[th],
+        p: [x, y + 0.6, z]
+      })),
+      ...GEYSERS.filter((_, k) => islitaAbierta(k)).map(([x, z, y]) => ({
+        n: 'Hoguera',
+        d: 'con el planeador abierto, te sube',
+        p: [x, y + 0.3, z]
+      })),
       ...marcasPrueba()
     ];
   }

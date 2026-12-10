@@ -28,7 +28,7 @@ function bordeIsla(k) {
 function islaBajoElPersonaje() {
   for (let k = 0; k < ISLETS.length; k++) {
     const [x, z, r] = ISLETS[k];
-    if (Math.hypot(hero.x - x, hero.z - z) < r * 1.05) return k + 1;
+    if (islitaAbierta(k) && Math.hypot(hero.x - x, hero.z - z) < r * 1.05) return k + 1;
   }
   return inIsland(hero.x, hero.z, 1.02) ? 0 : islaActual; // en el aire entre islas: sigue siendo la última
 }
@@ -39,7 +39,12 @@ function updateIslandLoad(dt, primera) {
     const s = ISL[k],
       dentro = bordeIsla(k) < R;
     let v;
-    if (k === islaActual || k === 0) {
+    if (k > 0 && !islitaAbierta(k - 1)) {
+      // (un trozo de tu isla aún bloqueado: escondido del todo; ver mundo/isla-propia.js)
+      s.st = 'hidden';
+      s.p = 1;
+      v = -2;
+    } else if (k === islaActual || k === 0) {
       // la principal siempre aparece a tu alrededor; una islita se queda entera mientras estás en ella
       s.st = 'shown';
       s.p = 1;

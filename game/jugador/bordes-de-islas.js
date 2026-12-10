@@ -2,14 +2,16 @@
    y si subes desde debajo te das con la panza de la isla. Desde arriba se sigue pudiendo saltar fuera. */
 const ISLA_SOLIDA = [
   { main: true, top: GY, bottom: GY - 1.8 },
-  ...ISLETS.map(([x, z, r, y]) => ({ x, z, rx: r * 0.985, rz: r * 0.9 * 0.985, top: y, bottom: y - 1.5 }))
+  ...ISLETS.map(([x, z, r, y], k) => ({ x, z, rx: r * 0.985, rz: r * 0.9 * 0.985, top: y, bottom: y - 1.5, k }))
 ];
 const CUERPO = 0.5; // alto del personaje
 const dentroDeHuella = (s, x, z) =>
   s.main ? inIsland(x, z, 0.985) : ((x - s.x) / s.rx) ** 2 + ((z - s.z) / s.rz) ** 2 < 1;
 // ¿el cuerpo del personaje (de y a y + CUERPO) estaría metido dentro de la roca de alguna isla?
 function dentroDeRoca(x, z, y) {
-  for (const s of ISLA_SOLIDA) if (y < s.top - 0.08 && y + CUERPO > s.bottom && dentroDeHuella(s, x, z)) return true;
+  for (const s of ISLA_SOLIDA)
+    if ((s.main || islitaAbierta(s.k)) && y < s.top - 0.08 && y + CUERPO > s.bottom && dentroDeHuella(s, x, z))
+      return true;
   return false;
 }
 // hacia fuera de la roca en (x, z): la normal del canto (para resbalar y para el wall jump)
@@ -17,6 +19,7 @@ function normalCanto(x, z) {
   let best = null,
     bd = 1e9;
   for (const s of ISLA_SOLIDA) {
+    if (!s.main && !islitaAbierta(s.k)) continue;
     if (s.main) {
       for (const [cx, cz, rx, rz] of LOBES) {
         const q = Math.hypot((x - cx) / rx, (z - cz) / rz);
