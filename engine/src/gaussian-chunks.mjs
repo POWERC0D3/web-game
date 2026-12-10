@@ -1,4 +1,6 @@
 import * as sharedCodec from './splat-codec.js';
+import { encodePackedGaussianChunk, decodePackedGaussianChunk } from './gaussian-packed-chunk.mjs';
+import { boundaryGroups } from './gaussian-lod-boundaries.mjs';
 
 export const gaussianChunkSchema = 'ink.gaussian-chunks.v1';
 export const gaussianRecordFloats = 16;
@@ -9,7 +11,7 @@ const xyz = value => Array.isArray(value) && value.length === 3 && value.every(f
 const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,96}$/.test(value);
 const half = Math.sqrt(2 * Math.log(2));
 const codec = sharedCodec.default ?? globalThis[Symbol.for('ink-studio.splat-codec')];
-const filename = /^[a-zA-Z0-9_-]+\.(?:bin|irc)$/;
+const filename = /^[a-zA-Z0-9_-]+\.(?:bin|irc|gpc)$/;
 const losslessOptions = Object.freeze({ maxPositionError: 0, maxCovarianceError: 0 });
 const covarianceFields = [4, 5, 6, 8, 9, 10];
 const color = (value, channel) => value >>> (channel * 8) & 255;
@@ -25,6 +27,7 @@ export function gaussianChunkData(input, count) {
 }
 
 export function decodeGaussianChunkPayload(bytes, count, encoding) {
+  if (encoding === 'gpu1') return decodePackedGaussianChunk(bytes, count);
   return encoding === 'irc1'
     ? codec.decode(bytes, { expectedCount: count }).data
     : gaussianChunkData(bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer :
@@ -37,6 +40,8 @@ function validPayload(level) {
   if (encoding === undefined && payloadBytes === undefined) return file.endsWith('.bin');
   if (!Number.isSafeInteger(payloadBytes)) return false;
   if (encoding === 'raw') return file.endsWith('.bin') && payloadBytes === splats * gaussianRecordBytes;
+  if (encoding === 'gpu1') return file.endsWith('.gpc') && payloadBytes % 4 === 0 &&
+    payloadBytes >= 48 + 16 * splats + 48 && payloadBytes < splats * gaussianRecordBytes;
   return encoding === 'irc1' && file.endsWith('.irc') &&
     payloadBytes > 8 && payloadBytes <= codec.maxEncodedBytes(splats);
 }
@@ -51,45 +56,55 @@ function setBounds(bounds, data, shaped) {
   }
 }
 
+// The second covariance invariant sums the squared areas of the three
+// principal-plane projections. Use their norm as a view-independent weight.
+function projectedArea(data, at) {
+  const xx = data[at + 4], xy = data[at + 5], xz = data[at + 6], yy = data[at + 8], yz = data[at + 9], zz = data[at + 10];
+  const squared = xx * yy + xx * zz + yy * zz - xy * xy - xz * xz - yz * yz;
+  return Math.sqrt(Math.max(1e-24, squared));
+}
+
 // Moment matching retains the direction and spread of a group. Optical
-// thickness is averaged over that larger footprint rather than summing alpha.
-function coarsen(source, voxel, protect) {
-  const groups = new Map();
+// thickness is averaged over that larger footprint.
+function coarsen(source, voxel, protect, lod, materials) {
+  const boundary = lod === 'boundary';
+  const voxels = new Map();
   for (let i = 0; i < source.length; i += gaussianRecordFloats) {
-    const [x, y, z] = source.subarray(i, i + 3);
-    const row=i/gaussianRecordFloats;
-    const key = protect[row] ? 'row:'+row : [x, y, z].map(n => Math.floor(n / voxel)).join(',');
-    let group = groups.get(key);
-    if (!group) {
-      group = { origin: [x, y, z], sum: new Float64Array(13), indices: [] };
-      groups.set(key, group);
-    }
-    const { origin, sum, indices } = group;
-    indices.push(i);
-    const dx = x - origin[0], dy = y - origin[1], dz = z - origin[2];
-    const terms = [dx * dx, dx * dy, dx * dz, dy * dy, dy * dz, dz * dz];
-    sum[0] += dx;
-    sum[1] += dy;
-    sum[2] += dz;
-    covarianceFields.forEach((field, k) => { sum[3 + k] += source[i + field] + terms[k]; });
-    const alpha = Math.min(.99, Math.max(0, source[i + 3]));
-    const footprint = Math.max(1e-12, source[i + 4] + source[i + 8] + source[i + 10]);
-    const weight = Math.max(1e-10, alpha * footprint);
-    for (let c = 0; c < 3; c++) sum[9 + c] += color(source[i + 7], c) * weight;
-    sum[12] += weight;
-    group.thickness = (group.thickness ?? 0) - Math.log1p(-alpha) * footprint;
+    const row = i / gaussianRecordFloats;
+    const key = protect[row] ? 'row:' + row :
+      [source[i], source[i + 1], source[i + 2]].map(n => Math.floor(n / voxel)).join(',');
+    if (!voxels.has(key)) voxels.set(key, []);
+    voxels.get(key).push(i);
   }
-  const data = new Float32Array(groups.size * gaussianRecordFloats);
+  const groups = boundary ? [...voxels.values()].flatMap(offsets => boundaryGroups(source, offsets, materials, voxel)) : voxels.values();
+  const data = new Float32Array((boundary ? groups.length : voxels.size) * gaussianRecordFloats);
   let error = 0, offset = 0;
-  for (const { origin, sum, indices, thickness } of groups.values()) {
+  for (const indices of groups) {
     if (indices.length === 1) {
       data.set(source.subarray(indices[0], indices[0] + gaussianRecordFloats), offset);
     } else {
-      const count = indices.length, x = sum[0] / count, y = sum[1] / count, z = sum[2] / count;
+      const origin = source.subarray(indices[0], indices[0] + 3), sum = new Float64Array(13);
+      let thickness = 0, mass = 0;
+      for (const i of indices) {
+        const dx = source[i] - origin[0], dy = source[i + 1] - origin[1], dz = source[i + 2] - origin[2];
+        const terms = [dx * dx, dx * dy, dx * dz, dy * dy, dy * dz, dz * dz];
+        const alpha = Math.min(.99, Math.max(0, source[i + 3]));
+        const footprint = boundary ? projectedArea(source, i) : Math.max(1e-12, source[i + 4] + source[i + 8] + source[i + 10]);
+        const weight = Math.max(1e-10, alpha * footprint), fit = boundary ? weight : 1;
+        mass += fit;
+        sum[0] += fit * dx;
+        sum[1] += fit * dy;
+        sum[2] += fit * dz;
+        covarianceFields.forEach((field, k) => { sum[3 + k] += fit * (source[i + field] + terms[k]); });
+        for (let c = 0; c < 3; c++) sum[9 + c] += color(source[i + 7], c) * weight;
+        sum[12] += weight;
+        thickness -= Math.log1p(-alpha) * footprint;
+      }
+      const x = sum[0] / mass, y = sum[1] / mass, z = sum[2] / mass;
       data.set([origin[0] + x, origin[1] + y, origin[2] + z], offset);
       const terms = [x * x, x * y, x * z, y * y, y * z, z * z];
-      covarianceFields.forEach((field, k) => { data[offset + field] = sum[3 + k] / count - terms[k]; });
-      const footprint = Math.max(1e-12, data[offset + 4] + data[offset + 8] + data[offset + 10]);
+      covarianceFields.forEach((field, k) => { data[offset + field] = sum[3 + k] / mass - terms[k]; });
+      const footprint = boundary ? projectedArea(data, offset) : Math.max(1e-12, data[offset + 4] + data[offset + 8] + data[offset + 10]);
       data[offset + 3] = Math.min(.99, -Math.expm1(-thickness / footprint));
       for (let c = 0; c < 3; c++) data[offset + 7] += Math.round(sum[9 + c] / sum[12]) << (c * 8);
       for (const at of indices) {
@@ -102,17 +117,20 @@ function coarsen(source, voxel, protect) {
   return { data, error };
 }
 
-export function buildGaussianCellLevels(raw, protect, {voxelSizes,encoding,lossless,name,footprints}) {
-  const compressed = encoding === 'irc1', extension = compressed ? '.irc' : '.bin';
+export function buildGaussianCellLevels(raw, protect, {voxelSizes,encoding,lossless,name,footprints,lod,materials}) {
+  const gpu = encoding === 'gpu1';
   const bounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
   const levels = [];
   let prior = 0;
   for (let i = voxelSizes.length - 1; i >= 0; i--) {
-    const level = voxelSizes[i] ? coarsen(raw, voxelSizes[i],protect) : { data: raw, error: 0 };
+    const level = voxelSizes[i] ? coarsen(raw, voxelSizes[i], protect, lod, materials) : { data: raw, error: 0 };
     const splats = level.data.length / gaussianRecordFloats;
-    if (levels[0]?.splats === splats) continue;
-    const payload = compressed ? codec.encode(level.data, splats, lossless ? losslessOptions : undefined) : undefined;
-    const decoded = compressed && !lossless ? decodeGaussianChunkPayload(payload, splats, encoding) : level.data;
+    if (levels[0] && levels[0].splats <= splats) continue;
+    const packed = gpu && !footprints && voxelSizes[i] ? encodePackedGaussianChunk(level.data) : undefined;
+    const format = packed ? 'gpu1' : gpu ? 'irc1' : encoding;
+    const extension = packed ? '.gpc' : format === 'irc1' ? '.irc' : '.bin';
+    const payload = packed ?? (format === 'irc1' ? codec.encode(level.data, splats, lossless || gpu ? losslessOptions : undefined) : undefined);
+    const decoded = format === 'irc1' && !lossless && !gpu ? decodeGaussianChunkPayload(payload, splats, format) : level.data;
     let encodingError = 0;
     if (decoded !== level.data) for (let at = 0; at < decoded.length; at += gaussianRecordFloats) {
       encodingError = Math.max(encodingError, Math.hypot(decoded[at] - level.data[at],
@@ -121,14 +139,22 @@ export function buildGaussianCellLevels(raw, protect, {voxelSizes,encoding,lossl
     prior = Math.max(prior, level.error + encodingError);
     setBounds(bounds, decoded, footprints);
     levels.unshift({ id: 'lod-' + i, file: name + '-' + i + extension, revision: 1, splats,
-      error: prior, encoding, payloadBytes: payload?.byteLength ?? level.data.byteLength,
+      error: prior, encoding:format, payloadBytes: payload?.byteLength ?? level.data.byteLength,
       data: level.data, ...(payload && { payload }) });
   }
-  return {bounds,levels};
+  // Preserve authored labels in finest-row order for in-place stream edits.
+  const lodMaterials = [];
+  if (lod === 'boundary' && materials?.some(Boolean)) {
+    lodMaterials.push([0, materials[0]]);
+    for (let i = 1; i < materials.length; i++) {
+      if (materials[i] !== materials[i - 1]) lodMaterials.push([i, materials[i]]);
+    }
+  }
+  return {bounds,levels,...(lodMaterials.length && {lodMaterials})};
 }
 
 export function packGaussianChunks(world, { cellSize = 2, voxelSizes = [.2, .1, .05, 0], layer = 'main',
-  previousFootprints = [], encoding = 'raw', lossless = false } = {}) {
+  previousFootprints = [], encoding = 'raw', lossless = false, lod = 'moment' } = {}) {
   const { count, data, cam, radius, bg } = world ?? {};
   if (!Number.isSafeInteger(count) || count < 0 || !(data instanceof Float32Array) || data.length !== count * gaussianRecordFloats)
     throw new TypeError('Expected a packed imported Gaussian world');
@@ -139,8 +165,10 @@ export function packGaussianChunks(world, { cellSize = 2, voxelSizes = [.2, .1, 
       typeof layer !== 'function' && !validId(layer))
     throw new RangeError('Gaussian chunk packing needs a positive cell size, nested voxel sizes ending in zero, and a layer ID');
 
-  if (!['raw', 'irc1'].includes(encoding) || typeof lossless !== 'boolean' || lossless && encoding !== 'irc1')
-    throw new RangeError('Gaussian chunks accept raw or irc1 encoding, with lossless available for irc1');
+  if (!['raw', 'irc1', 'gpu1'].includes(encoding) || typeof lossless !== 'boolean' || lossless && encoding === 'raw')
+    throw new RangeError('Gaussian chunks accept raw, irc1 or gpu1 encoding');
+
+  if (lod !== 'moment' && lod !== 'boundary') throw new RangeError('Invalid Gaussian voxel LOD mode');
 
   if (!Array.isArray(previousFootprints) || previousFootprints.length > 64)
     throw new TypeError('Invalid previous Gaussian footprint registry');
@@ -178,28 +206,33 @@ export function packGaussianChunks(world, { cellSize = 2, voxelSizes = [.2, .1, 
     bins.get(key).indices.push(n);
   }
 
+  const sourceMaterials = lod === 'boundary' ? world.renderMetadata?.materialIds : undefined;
   function* chunks() {
     let id = 0;
     for (const key of [...bins.keys()].sort()) {
       const { layer,cell,indices } = bins.get(key);
       const raw = new Float32Array(indices.length * gaussianRecordFloats), protect=new Uint8Array(indices.length);
+      const materials = sourceMaterials ? new Uint32Array(indices.length) : undefined;
       const shaped=indices.some(n=>!!styleAt(n));
       for (const [i,n] of indices.entries()) {
         const at=n*gaussianRecordFloats, offset=i*gaussianRecordFloats, style=styleAt(n);
         raw.set(data.subarray(at,at+gaussianRecordFloats),offset);
         protect[i]=+(!!style || !!world.splatLodProtected?.[n]);
+        if (materials) materials[i] = sourceMaterials[n] || 0;
         if (shaped) raw[offset+11]=style ? styles.get(style)+1 : 0;
         if (style) {
           raw[offset+12]=half*Math.SQRT2*Math.max(...style.stretch)*(1+style.softness);
         }
       }
       const name = 'chunk-' + String(++id).padStart(5, '0');
-      const {bounds,levels}=buildGaussianCellLevels(raw,protect,{voxelSizes,encoding,lossless,name,footprints:shaped});
+      const {bounds,levels,lodMaterials}=buildGaussianCellLevels(raw,protect,{voxelSizes,encoding,lossless,name,footprints:shaped,lod,materials});
       const locked=indices.flatMap((n,i)=>world.splatLodProtected?.[n] ? [i] : []);
-      yield { id: name, layer, cell, bounds, levels,...(shaped&&{footprints:true}),...(locked.length&&{locked}) };
+      yield { id: name, layer, cell, bounds, levels,...(shaped&&{footprints:true}),...(locked.length&&{locked}),...(lodMaterials&&{lodMaterials}) };
     }
   }
-  return { schema: gaussianChunkSchema, world: { cam, radius, bg }, chunks, packing:{cellSize,voxelSizes:voxelSizes.slice(),encoding,lossless},...(footprints.length&&{footprints}) };
+  const packing = {cellSize,voxelSizes:voxelSizes.slice(),encoding,lossless:encoding==='gpu1'||lossless,
+    ...(lod === 'boundary' && {lod})};
+  return { schema: gaussianChunkSchema, world: { cam, radius, bg }, chunks, packing,...(footprints.length&&{footprints}) };
 }
 
 export function inspectGaussianChunkManifest(manifest) {
@@ -215,6 +248,8 @@ export function inspectGaussianChunkManifest(manifest) {
   const ids = new Set(), files = new Set();
   for (const chunk of chunks) {
     if (!validId(chunk?.id) || ids.has(chunk.id) || !validId(chunk.layer) ||
+        (chunk.subjects !== undefined && (!Array.isArray(chunk.subjects) ||
+          !Array.from(chunk.subjects).every(id => typeof id === 'string' && id.length > 0))) ||
         (chunk.footprints!==undefined && typeof chunk.footprints!=='boolean') ||
         (chunk.footprints && !manifest.footprints?.some(Boolean)) ||
         (chunk.footprintRevision!==undefined && (typeof chunk.footprintRevision!=='string' ||
@@ -229,12 +264,27 @@ export function inspectGaussianChunkManifest(manifest) {
       if (!validId(level?.id) || levels.has(level.id) || files.has(level.file) ||
           !Number.isSafeInteger(level.revision) || level.revision < 1 ||
           !Number.isSafeInteger(level.splats) || level.splats < 1 || level.splats < count || level.splats > 4_000_000 ||
-          !validPayload(level) || !finite(level.error) || level.error < 0 || level.error > error)
+          !validPayload(level) || (chunk.footprints && level.encoding === 'gpu1') || !finite(level.error) || level.error < 0 || level.error > error)
         throw new TypeError('Invalid Gaussian chunk level, file, count, or projected error');
       levels.add(level.id);
       files.add(level.file);
       count = level.splats;
       error = level.error;
+    }
+    if (chunk.lodMaterials !== undefined) {
+      const runs = chunk.lodMaterials;
+      if (!Array.isArray(runs) || !Array.isArray(runs[0]) || runs[0][0] !== 0 || runs.length > count)
+        throw new TypeError('Invalid Gaussian chunk material runs');
+      let lastRow = -1, lastMaterial = -1;
+      for (const run of runs) {
+        if (!Array.isArray(run) || run.length !== 2) throw new TypeError('Invalid Gaussian chunk material run');
+        const [row, material] = run;
+        if (!Number.isSafeInteger(row) || row <= lastRow || row >= count ||
+            !Number.isSafeInteger(material) || material < 0 || material > 0xffffffff || material === lastMaterial)
+          throw new TypeError('Invalid Gaussian chunk material run');
+        lastRow = row;
+        lastMaterial = material;
+      }
     }
   }
   return manifest;

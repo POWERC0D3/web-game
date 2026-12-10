@@ -1,7 +1,20 @@
 import { captureTransparency } from './selective-transparency.mjs';
+import { pixelAreaShader } from './gaussian-pixel-area.mjs';
+import { gaussianFilter } from '../webgl/gaussian-filter.mjs';
 
 export const sortTile = 256;
 const lanes = sortTile / 2;
+const shrinkOrdinary = (ray, local, contours) => !ray && !local && !contours;
+// The atlas uses style IDs 1 through 64. Ordinary Gaussians have style zero.
+export const opacityBoundsTag = 128;
+export const opacityBoundsSteps = 64;
+export const gaussianOpacityCutoff = 0.004;
+const compensatedOpacityCutoff = 1 / 65536;
+// Ray-marked rows use a reserved style byte. Carry the marker in the
+// flat slot varying so affine fragments never fetch the ray payload.
+const rayTag = 255;
+const raySlotBit = '0x80000000u';
+const raySlotMask = '0x7fffffffu';
 
 const camera = (ray, local, contours, art) => /* wgsl */ `
 struct Camera {
@@ -68,12 +81,43 @@ fn perspectiveEllipse(center: vec3f, cov: mat3x3f, variance: f32, rgb: u32, alph
   let y = vec3f(-b/(a*d),1.0/d,0);
   let z = vec3f((b*e-c0*d)/(a*d*f),-e/(d*f),1.0/f);
   let halfWidth = (hi-lo)*.5;
-  return Ellipse((hi+lo)*.5,vec2f(halfWidth.x,0),vec2f(0,halfWidth.y),rgb,alpha,
+  return Ellipse((hi+lo)*.5,vec2f(halfWidth.x,0),vec2f(0,halfWidth.y),rgb | (${rayTag}u << 24u),alpha,
     vec4f(x,dot(x,center)),vec4f(y,dot(y,center)),vec4f(z,dot(z,center))${local ? ",vec4f(0)" : ""});
 }
 `;
 
-export const projectionShader = (ray = false, local = false, contours = false, adapter, art = contours) =>
+const packedPointReader = /* wgsl */ `
+struct Chunk {
+  identity: vec4u,
+  origin: vec4f,
+  step: vec4f,
+  records: array<vec4u>,
+}
+fn loadPoint(index: u32) -> Point {
+  let record = chunk.records[index];
+  let tag = record.w >> 24u;
+  if (tag == 255u) {
+    let offset = chunk.identity.z + 3u * chunk.identity.w + 4u * record.x;
+    return Point(bitcast<vec4f>(chunk.records[offset]), bitcast<vec4f>(chunk.records[offset+1u]),
+      bitcast<vec4f>(chunk.records[offset+2u]), bitcast<vec4f>(chunk.records[offset+3u]));
+  }
+  var position = bitcast<vec3f>(record.xyz);
+  var pigment = record.w & 0xffffffu;
+  var shape = tag;
+  if (tag == 254u) {
+    let cell = vec3f(vec3u(record.x & 65535u, record.x >> 16u, record.y & 65535u));
+    position = fma(cell,chunk.step.xyz,chunk.origin.xyz);
+    pigment = record.z;
+    shape = record.y >> 16u;
+  }
+  let offset = chunk.identity.z + 3u * shape;
+  let a = bitcast<vec4f>(chunk.records[offset]);
+  return Point(vec4f(position,a.x),vec4f(a.yzw,f32(pigment)),
+    bitcast<vec4f>(chunk.records[offset+1u]),bitcast<vec4f>(chunk.records[offset+2u]));
+}
+`;
+
+export const projectionShader = (ray = false, local = false, contours = false, adapter, art = contours, packed = false, radix = false) =>
   camera(ray, local, contours, art) + (ray ? perspective(local) : '') + /* wgsl */ `
 struct Point {
   position: vec4f,
@@ -82,13 +126,14 @@ struct Point {
   extra: vec4f,
 }
 ${adapter?.shader ?? ''}
-struct Chunk {
+${packed ? packedPointReader : `struct Chunk {
   identity: vec4u,
   points: array<Point>,
-}
+}`}
 @group(0) @binding(1) var<storage, read> chunk: Chunk;
 @group(0) @binding(2) var<storage, read_write> ellipses: array<Ellipse>;
 @group(0) @binding(3) var<storage, read_write> keys: array<vec4u>;
+${radix ? '@group(1) @binding(0) var<uniform> sourceOffset: vec4u;' : ''}
 @group(0) @binding(4) var<storage, read_write> draw: array<atomic<u32>, 4>;
 var<workgroup> visible: atomic<u32>;
 var<workgroup> first: u32;
@@ -96,8 +141,10 @@ var<workgroup> first: u32;
 fn project(point: Point, xyz: vec3f, depth: f32) -> Ellipse {
   var ellipse: Ellipse;
   if (!(depth >= camera.clip.x && depth <= camera.clip.y)) { return ellipse; }
-  let compensated = camera.clip.w > 0.0;
-  let minimum = select(0.004, 0.0000152587890625, compensated);
+  let style = select(0u,u32(point.covariance1.w),chunk.identity.y != 0u);
+  let pixelArea = camera.clip.w == 2.0 && style == 0u;
+  let compensated = camera.clip.w == 1.0${ray ? ' || camera.clip.w == 5.0' : ''};
+  let minimum = select(${gaussianOpacityCutoff}, ${compensatedOpacityCutoff}, compensated || pixelArea);
   if (point.position.w < minimum) { return ellipse; }
   let viewport = camera.viewport.xy;
   let focal = camera.viewport.z;
@@ -109,7 +156,7 @@ fn project(point: Point, xyz: vec3f, depth: f32) -> Ellipse {
   let back = vec3f(camera.view[0].z, camera.view[1].z, camera.view[2].z);
   // Bound the perspective Jacobian at the screen edges while keeping the true center for culling.
   let rawSlope = xyz.xy / depth;
-  let slope = select(clamp(rawSlope, -1.3 * viewport / focal, 1.3 * viewport / focal), rawSlope, compensated ${ray ? '|| perspective' : ''});
+  let slope = select(clamp(rawSlope, -1.3 * viewport / focal, 1.3 * viewport / focal), rawSlope, (compensated || pixelArea) ${ray ? '|| perspective' : ''});
   let jx = pixelScale * (right + select(vec3f(0), back * slope.x, perspective));
   let jy = pixelScale * (up + select(vec3f(0), back * slope.y, perspective));
   let a = point.covariance0.xyz;
@@ -120,25 +167,35 @@ fn project(point: Point, xyz: vec3f, depth: f32) -> Ellipse {
   let rawXX = dot(jx, covX);
   let xy = dot(jy, covX);
   let rawYY = dot(jy, covY);
-  let variance = select(.3,camera.clip.z,camera.clip.z >= 0.0);
+  let variance = select(select(.3,camera.clip.z,camera.clip.z >= 0.0),0.0,pixelArea);
   let det = max(0.0,rawXX*rawYY - xy*xy);
   let change = variance * (max(0.0,rawXX+rawYY) + variance);
   var alpha = point.position.w;
   if (compensated && change > 0.0) { alpha *= sqrt(det/(det+change)); }
   if (!(alpha >= minimum)) { return ellipse; }
-  let style = select(0u,u32(point.covariance1.w),chunk.identity.y != 0u);
   ${contours ? 'let flags = select(u32(point.covariance1.w + 0.5),0u,chunk.identity.y != 0u);' : ''}
-  let rgb = u32(point.covariance0.w) | (style << 24u) ${contours ? '| (((flags >> 4u) & 1u) << 31u)' : ''};
+  ${shrinkOrdinary(ray, local, contours) ? 'var' : 'let'} rgb = u32(point.covariance0.w) | (style << 24u) ${contours ? '| (((flags >> 4u) & 1u) << 31u)' : ''};
   let reach = select(3.0,point.extra.x,style > 0u);
   ${ray ? `
   if (perspective && style == 0u) {
-    let basis = mat3x3f(right,up,-back);
-    return perspectiveEllipse(vec3f(xyz.xy,depth),transpose(basis)*covariance*basis,variance,rgb,alpha);
+    var useRay = camera.clip.w < 4.0;
+    if (!useRay) {
+      // Within the 3-sigma ellipsoid, perspective scales the affine
+      // offset by depth/(depth + deltaZ). Bound the resulting pixel shift.
+      let excursionSquared = 9.0*max(0.0,dot(back,covariance*back));
+      let nearest = depth - sqrt(excursionSquared);
+      useRay = nearest <= camera.clip.x || 9.0*max(0.0,rawXX+rawYY+2.0*variance)*excursionSquared >
+        ${gaussianFilter.perspectiveErrorSquared}*nearest*nearest;
+    }
+    if (useRay) {
+      let basis = mat3x3f(right,up,-back);
+      return perspectiveEllipse(vec3f(xyz.xy,depth),transpose(basis)*covariance*basis,variance,rgb,alpha);
+    }
   }` : ''}
   let xx = rawXX + variance;
   let yy = rawYY + variance;
   if (!(xx > 0.0 && yy > 0.0)) { return ellipse; }
-  let extent = reach * sqrt(vec2f(xx, yy));
+  let extent = select(reach * sqrt(vec2f(xx, yy)),5.0*sqrt(vec2f(xx, yy)) + .5,pixelArea);
   ${contours ? `
   let nativeViewport = viewport * .5;
   var nativeCenter = center * .5;
@@ -180,6 +237,16 @@ fn project(point: Point, xyz: vec3f, depth: f32) -> Ellipse {
   let slopeZ = vec2f(yy*xxz-xy*yyz,xx*yyz-xy*xxz)/(major*minor);
   let depthModel = vec4f(select(slopeZ,vec2f(0),style > 0u),3.0*sqrt(max(0.0,dot(-back,axial))),depth);
   ` : ''}
+  ${shrinkOrdinary(ray, local, contours) ? `
+  if (!pixelArea && style == 0u && alpha < minimum * exp(4.5) && minor > 4.0 / 9.0) {
+    // Keep the original axes and encode the rounded-up fraction in the style
+    // byte. A half-pixel guard leaves room for subpixel raster rounding.
+    let cutoff = sqrt(max(0.0, log(alpha / minimum) / 4.5));
+    let scale = min(1.0, cutoff + 0.5 / (3.0 * sqrt(minor)) + 0.001);
+    let steps = u32(ceil(${opacityBoundsSteps}.0 * scale));
+    if (steps < ${opacityBoundsSteps}u) { rgb |= (${opacityBoundsTag}u | steps) << 24u; }
+  }
+  ` : ''}
   return Ellipse(center, reach * sqrt(major) * axis,
     reach * sqrt(minor) * vec2f(-axis.y, axis.x), rgb, alpha${ray ? ',vec4f(0),vec4f(0),vec4f(0)' : ''}${local ? ',depthModel' : ''}${contours ? ',nativeCenter,nativeX,nativeY' : ''});
 }
@@ -191,7 +258,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
   var depth: f32;
   var ellipse: Ellipse;
   if (id.x < chunk.identity.z) {
-    var point = chunk.points[id.x];
+    var point = ${packed ? 'loadPoint(id.x)' : 'chunk.points[id.x]'};
     ${adapter ? 'point = adaptPoint(point, chunk.identity.x);' : ''}
     let xyz = (camera.view * vec4f(point.position.xyz, 1.0)).xyz;
     depth = -xyz.z;
@@ -208,21 +275,35 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
   if (ellipse.alpha > 0.0) {
     let slot = first + offset;
     ellipses[slot] = ellipse;
-    keys[slot] = vec4u(bitcast<u32>(depth), chunk.identity.x, id.x, slot);
-  }
+    keys[${radix ? 'sourceOffset.x + id.x' : 'slot'}] = vec4u(bitcast<u32>(depth), chunk.identity.x, id.x, slot);
+  }${radix ? ' else if (id.x < chunk.identity.z) { keys[sourceOffset.x + id.x] = vec4u(0u); }' : ''}
 }
 `;
 
-export const dispatchShader = /* wgsl */ `
+export const dispatchShader = (radix) => /* wgsl */ `
 @group(0) @binding(0) var<storage, read_write> draw: array<atomic<u32>, 4>;
 @group(0) @binding(1) var<storage, read_write> dispatch: array<u32>;
+${radix ? `
+struct Dispatch { x: u32, y: u32, z: u32 }
+@group(0) @binding(2) var<storage, read_write> radixDispatch: array<Dispatch, 4>;
+@group(0) @binding(3) var<uniform> radixStage: vec4u;
+` : ''}
 
 @compute @workgroup_size(1)
 fn main() {
   let count = atomicLoad(&draw[1]);
   atomicStore(&draw[0], 4u);
+  ${radix ? `
+  let useRadix = count >= ${radix.minimum}u;
+  let sourceBlocks = (radixStage.y + ${radix.rows - 1}u) / ${radix.rows}u;
+  let visibleBlocks = (count + ${radix.rows - 1}u) / ${radix.rows}u;
+  radixDispatch[0] = Dispatch(select(0u, sourceBlocks, count > 0u && !useRadix), 1u, 1u);
+  radixDispatch[1] = Dispatch(select(0u, sourceBlocks, useRadix), 1u, 1u);
+  radixDispatch[2] = Dispatch(select(0u, visibleBlocks, useRadix), 1u, 1u);
+  radixDispatch[3] = Dispatch(select(0u, ${radix.bins}u, useRadix), 1u, 1u);
+  ` : ''}
   var tiles = 0u;
-  if (count > 0u) {
+  if (count > 0u${radix ? ' && !useRadix' : ''}) {
     let required = (count + ${sortTile - 1}u) / ${sortTile}u;
     tiles = 1u << (32u - countLeadingZeros(required - 1u));
   }
@@ -234,18 +315,21 @@ fn main() {
 }
 `;
 
-export const sortingShader = /* wgsl */ `
+const depthOrder = /* wgsl */ `
+// Positive f32 depth has the same order as its unsigned bits. Chunk order
+// and source row form a unique, stable tie break across every partition.
+fn precedes(a: vec4u, b: vec4u) -> bool {
+  return a.x > b.x || (a.x == b.x && (a.y < b.y || (a.y == b.y && a.z < b.z)));
+}
+`;
+
+export const sortingShader = depthOrder + /* wgsl */ `
 struct Stage { span: u32, stride: u32, padding: vec2u }
 @group(0) @binding(0) var<storage, read_write> keys: array<vec4u>;
 @group(0) @binding(1) var<storage, read> draw: array<u32, 4>;
 @group(0) @binding(2) var<uniform> stage: Stage;
 var<workgroup> tile: array<vec4u, ${sortTile}>;
 
-// Positive f32 depth has the same order as its unsigned bits. Empty lanes
-// carry zero and sort behind every visible sample.
-fn precedes(a: vec4u, b: vec4u) -> bool {
-  return a.x > b.x || (a.x == b.x && (a.y < b.y || (a.y == b.y && a.z < b.z)));
-}
 fn firstOfPair(thread: u32, stride: u32) -> u32 {
   return (thread / stride) * (stride * 2u) + thread % stride;
 }
@@ -309,8 +393,53 @@ fn finishTile(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_ind
 }
 `;
 
-export const rasterShader = (ray = false, local = false, contours = false, art = contours) =>
-  camera(ray, local, contours, art) + (local ? captureTransparency : '') + /* wgsl */ `
+const keysPerLane = 8;
+export const mergeTile = lanes * keysPerLane;
+export const mergeDepthShader = depthOrder + /* wgsl */ `
+@group(0) @binding(0) var<storage, read> scenery: array<vec4u>;
+@group(0) @binding(1) var<storage, read> moving: array<vec4u>;
+@group(0) @binding(2) var<storage, read> sceneryDraw: array<u32, 4>;
+@group(0) @binding(3) var<storage, read> movingDraw: array<u32, 4>;
+@group(0) @binding(4) var<storage, read_write> merged: array<vec4u>;
+@group(0) @binding(5) var<storage, read_write> draw: vec4u;
+@group(0) @binding(6) var<uniform> offsets: vec4u;
+
+@compute @workgroup_size(${lanes})
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let left = sceneryDraw[1];
+  let right = movingDraw[1];
+  let total = left + right;
+  if (id.x == 0u) { draw = vec4u(4u, total, 0u, 0u); }
+  let start = id.x * ${keysPerLane}u;
+  if (start >= total) { return; }
+
+  // Find the prefix of each sorted run preceding this lane's output range.
+  // The same comparator used to sort each run assigns ties to the same row.
+  var lo = start - min(start, right);
+  var hi = min(start, left);
+  while (lo < hi) {
+    let mid = (lo + hi) / 2u;
+    if (precedes(scenery[mid], moving[start - mid - 1u])) { lo = mid + 1u; }
+    else { hi = mid; }
+  }
+  var a = lo;
+  var b = start - lo;
+  for (var outputIndex = start; outputIndex < min(start + ${keysPerLane}u, total); outputIndex++) {
+    if (b >= right || (a < left && precedes(scenery[a], moving[b]))) {
+      merged[outputIndex] = scenery[a];
+      a++;
+    } else {
+      var key = moving[b];
+      key.w += offsets.x;
+      merged[outputIndex] = key;
+      b++;
+    }
+  }
+}
+`;
+
+export const rasterShader = (ray = false, local = false, contours = false, art = contours, pixelArea = false, preview = false, visibility = false) =>
+  camera(ray, local, contours, art) + (local ? captureTransparency : '') + (pixelArea ? pixelAreaShader : '') + /* wgsl */ `
 ${contours ? 'override nativeGrid: bool = false;' : ''}
 @group(0) @binding(1) var<storage, read> ellipses: array<Ellipse>;
 @group(0) @binding(2) var<storage, read> keys: array<vec4u>;
@@ -319,6 +448,7 @@ struct Footprints {
   distance: array<f32>,
 }
 @group(0) @binding(3) var<storage, read> footprints: Footprints;
+${visibility ? '@group(0) @binding(4) var<storage, read> draw: array<u32>;' : ''}
 
 fn footprintCoverage(style: u32, p: vec2f) -> f32 {
   let slot = style - 1u;
@@ -341,10 +471,22 @@ struct Vertex {
   ${local ? '@location(3) @interpolate(flat) rank: u32,' : ''}
   @location(4) @interpolate(flat) style: u32,
   ${contours ? '@location(5) @interpolate(flat) depth: f32,' : ''}
+  ${pixelArea ? '@location(6) @interpolate(flat) area: vec4f,' : ''}
+  ${preview || visibility ? '@location(7) @interpolate(flat) seed: u32,' : ''}
+  ${visibility ? '@location(8) @interpolate(flat) owner: u32,' : ''}
 }
 
+${preview || visibility ? `
+fn hash(value: u32) -> u32 {
+  let state = value * 747796405u + 2891336453u;
+  let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+  return (word >> 22u) ^ word;
+}
+` : ''}
+
 @vertex
-fn vertex(@builtin(vertex_index) id: u32, @builtin(instance_index) instance: u32) -> Vertex {
+fn vertex(@builtin(vertex_index) id: u32, @builtin(instance_index) rank: u32) -> Vertex {
+  let instance = ${visibility ? 'draw[1] - 1u - rank' : 'rank'};
   let slot = keys[instance].w;
   let ellipse = ellipses[slot];
   let uv = vec2f(f32(id & 1u), f32(id >> 1u)) * 2.0 - 1.0;
@@ -354,10 +496,52 @@ fn vertex(@builtin(vertex_index) id: u32, @builtin(instance_index) instance: u32
   let axisY = select(ellipse.axisY, ellipse.nativeY, nativeGrid);
   let viewport = camera.viewport.xy * select(1.0, .5, nativeGrid);
   ` : 'let center = ellipse.center; let axisX = ellipse.axisX; let axisY = ellipse.axisY; let viewport = camera.viewport.xy;'}
-  let position = (center + uv.x * axisX + uv.y * axisY) / viewport;
+  ${shrinkOrdinary(ray, local, contours) ? `
+  var style = ellipse.rgb >> 24u;
+  var quad = uv;
+  if ((style & ${opacityBoundsTag}u) != 0u) {
+    quad *= f32(style & ${opacityBoundsSteps - 1}u) * (1.0 / ${opacityBoundsSteps}.0);
+    style = 0u;
+  }
+  ` : `
+  let tag = (ellipse.rgb >> 24u) ${contours ? '& 127u' : ''};
+  ${ray ? `let raySlot = select(slot, slot | ${raySlotBit}, tag == ${rayTag}u);
+  let style = select(tag,0u,tag == ${rayTag}u);` : 'let style = tag;'}
+  let quad = uv;
+  `}
   let color = unpack4x8unorm(ellipse.rgb);
-  let style = (ellipse.rgb >> 24u) ${contours ? '& 127u' : ''};
-  var sampleUV = uv;
+  var sampleUV = quad;
+  ${pixelArea ? `
+  var offset = quad.x * axisX + quad.y * axisY;
+  var area = vec4f(0);
+  var alpha = ellipse.alpha;
+  if (style == 0u) {
+    let a = axisX / 3.0;
+    let b = axisY / 3.0;
+    let variance = vec2f(dot(a,a),dot(b,b));
+    let determinant = variance.x*variance.y;
+    if (variance.y >= .25) {
+      // A box has variance 1/12. The moment-matched blur is accurate for
+      // broad footprints and keeps their existing single-sample fragment.
+      let spread = variance + vec2f(1.0/12.0);
+      let growth = sqrt(spread/variance);
+      offset = quad.x*axisX*growth.x + quad.y*axisY*growth.y;
+      alpha *= sqrt(determinant/(spread.x*spread.y));
+    } else {
+      let screen = a*a + b*b;
+      let outer = sqrt(max(screen.x,screen.y));
+      let product = sqrt(determinant);
+      area = vec4f(select(outer,-outer,screen.y > screen.x),(a.x*a.y+b.x*b.y)/outer,
+        product/outer,6.283185307179586*product);
+      let u = a/sqrt(variance.x);
+      let v = b/sqrt(variance.y);
+      let reach = 5.0*sqrt(variance)+.5*vec2f(abs(u.x)+abs(u.y),abs(v.x)+abs(v.y));
+      offset = uv.x*reach.x*u + uv.y*reach.y*v;
+      sampleUV = offset;
+    }
+  }
+  ` : ''}
+  let position = (center + ${pixelArea ? 'offset' : 'quad.x * axisX + quad.y * axisY'}) / viewport;
   if (style != 0u) {
     let parameters = footprints.parameters[(style-1u)*2u];
     let reach = footprints.parameters[(style-1u)*2u+1u].y / 1.1774100225;
@@ -368,22 +552,28 @@ fn vertex(@builtin(vertex_index) id: u32, @builtin(instance_index) instance: u32
   let depth = clamp((bitcast<f32>(keys[instance].x) - camera.art.y) / camera.art.z, 0.0, 1.0);
   let contourDepth = select(depth,-1.0,(ellipse.rgb >> 31u) != 0u);
   ` : ''}
-  return Vertex(vec4f(position, 0.0, 1.0), sampleUV, vec4f(color.rgb, ellipse.alpha)${ray || local ? ",slot" : ""}${local ? ",instance" : ""},style${contours ? ',contourDepth' : ''});
+  ${preview || visibility ? `
+  let reference = keys[instance];
+  let vertexDepth = clamp((bitcast<f32>(reference.x) - camera.clip.x) / (camera.clip.y - camera.clip.x), 0.0, 1.0);
+  let seed = hash(reference.y) ^ hash(reference.z + 0x9e3779b9u);
+  ` : ''}
+  return Vertex(vec4f(position, ${preview || visibility ? 'vertexDepth' : '0.0'}, 1.0), sampleUV, vec4f(color.rgb, ${pixelArea ? 'alpha' : 'ellipse.alpha'})${ray ? ",raySlot" : local ? ",slot" : ""}${local ? ",instance" : ""},style${contours ? ',contourDepth' : ''}${pixelArea ? ',area' : ''}${preview || visibility ? ',seed' : ''}${visibility ? ',reference.y' : ''});
 }
 
 ${contours ? 'struct Fragment { @location(0) color: vec4f, @location(1) depth: vec4f, }' : ''}
+${preview ? 'struct PreviewFragment { @location(0) color: vec4f, @builtin(sample_mask) mask: u32, }' : ''}
 @fragment
-fn fragment(input: Vertex) -> ${contours ? 'Fragment' : '@location(0) vec4f'} {
+fn fragment(input: Vertex) -> ${contours ? 'Fragment' : preview ? 'PreviewFragment' : visibility ? '@location(0) vec2u' : '@location(0) vec4f'} {
   var power = -4.5 * dot(input.uv,input.uv);
   ${local ? `
-  let sample = ellipses[input.slot];
+  let sample = ellipses[input.slot${ray ? ` & ${raySlotMask}` : ''}];
   let screenOffset = vec2f(input.position.x-camera.viewport.x,camera.viewport.y-input.position.y)-sample.center;
   var localDepth = sample.localDepth.w +
     clamp(dot(screenOffset,sample.localDepth.xy),-sample.localDepth.z,sample.localDepth.z);
   ` : ''}
   ${ray ? `
-  if (camera.viewport.w == 0.0 && input.style == 0u) {
-    let ellipse = ellipses[input.slot];
+  if ((input.slot & ${raySlotBit}) != 0u) {
+    let ellipse = ellipses[input.slot & ${raySlotMask}];
     let pixel = vec2f(input.position.x-camera.viewport.x,camera.viewport.y-input.position.y);
     let ray = vec3f(pixel/camera.viewport.z,1);
     let r = vec3f(dot(ellipse.rayX.xyz,ray),dot(ellipse.rayY.xyz,ray),dot(ellipse.rayZ.xyz,ray));
@@ -393,11 +583,15 @@ fn fragment(input: Vertex) -> ${contours ? 'Fragment' : '@location(0) vec4f'} {
     let delta = p-r*depth;
     power = -.5*dot(delta,delta);
   }` : ''}
-  let minimum = select(0.004,0.0000152587890625,camera.clip.w > 0.0);
-  var coverage = exp(power);
+  let minimum = select(${gaussianOpacityCutoff}, ${compensatedOpacityCutoff},
+    camera.clip.w == 1.0${ray ? ' || camera.clip.w == 5.0' : ''}${pixelArea ? ' || input.style == 0u' : ''});
+  var coverage: f32;
   if (input.style != 0u) {
     coverage = footprintCoverage(input.style,input.uv);
-  } else if (power < -4.5) { discard; }
+  } ${pixelArea ? 'else if (input.area.w > 0.0) { coverage = pixelCoverage(input.uv,input.area); }' : ''} else {
+    if (power < -4.5) { discard; }
+    coverage = exp(power);
+  }
   var alpha = min(0.99,input.color.a*coverage);
   ${contours ? `
   if (input.color.a >= 1.0) {
@@ -406,12 +600,29 @@ fn fragment(input: Vertex) -> ${contours ? 'Fragment' : '@location(0) vec4f'} {
   }
   ` : ''}
   if (alpha < minimum) { discard; }
+  ${preview || visibility ? `
+  let seed = input.seed ^ (u32(input.position.x) * 0x1f123bb5u) ^ (u32(input.position.y) * 0x05491333u);
+  let bits = hash(seed);
+  let noise = f32(bits >> 8u) * (1.0 / 16777216.0);
+  ${visibility ? `
+  if (noise >= alpha) { discard; }
+  return vec2u(input.owner, 1u);
+  ` : `
+  // Draw a stochastic number of covered samples with a rotated mask.
+  let hits = u32(floor(4.0 * alpha + noise));
+  if (hits == 0u) { discard; }
+  let rotation = bits & 3u;
+  let mask = (1u << hits) - 1u;
+  return PreviewFragment(vec4f(input.color.rgb, 1.0), ((mask << rotation) | (mask >> (4u - rotation))) & 15u);
+  `}
+  ` : `
   ${local ? 'captureLocal(vec2u(input.position.xy),input.rank,max(camera.clip.x,localDepth),input.color.rgb,alpha);' : ''}
   let color = vec4f(input.color.rgb * alpha, alpha);
   ${contours ? `
   let solid = select(0.0,alpha,input.color.a >= 1.0 && input.depth >= 0.0);
   return Fragment(color,vec4f(max(input.depth,0.0)*solid,0.0,0.0,solid));
   ` : 'return color;'}
+  `}
 }
 `;
 

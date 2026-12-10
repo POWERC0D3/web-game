@@ -1,3 +1,158 @@
+--- a/dist/ink-studio.bake.js
++++ b/dist/ink-studio.bake.js
+@@ -44887,6 +44887,12 @@
+   const MARG = 1.0;
+   let grid = null,
+     always = [],
++    // (isla) the same lists as indices, with each solid's centre, radius, group and blend packed flat: the field's
++    // rejection test then reads numbers instead of many-shaped objects. Same solids, same order, same result.
++    gridI = null,
++    alwaysI = new Int32Array(0),
++    PS = [],
++    PF = new Float64Array(0),
+     gmin = [0, 0, 0],
+     gdim = [1, 1, 1],
+     CS = 1.25;
+@@ -44910,10 +44916,18 @@
+       lo = [0, 0, 0];
+       hi = [1, 1, 1];
+     }
+-    CS = Math.max(0.9, Math.cbrt(((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])) / 50000));
++    CS = Math.max(0.45, Math.cbrt(((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])) / 400000)); // (isla) finer: fewer solids to reject per lookup
+     gmin = lo;
+     gdim = [0, 1, 2].map(k => Math.max(1, Math.ceil((hi[k] - lo[k]) / CS)));
+     grid = new Array(gdim[0] * gdim[1] * gdim[2]);
++    PS = pos.slice();
++    PF = new Float64Array(PS.length * 6);
++    const ids = new Map();
++    for (let i = 0; i < PS.length; i++) {
++      const p = PS[i], o = i * 6;
++      ids.set(p, i);
++      PF[o] = p.bc[0]; PF[o + 1] = p.bc[1]; PF[o + 2] = p.bc[2]; PF[o + 3] = p.br; PF[o + 4] = p.g; PF[o + 5] = p.k;
++    }
+     for (const p of pos) {
+       const inf = p.br > 1e8,
+         e = p.br + p.k + MARG,
+@@ -44926,6 +44940,9 @@
+             (grid[c] || (grid[c] = [])).push(p);
+           }
+     }
++    gridI = new Array(grid.length);
++    for (let c = 0; c < grid.length; c++) if (grid[c]) gridI[c] = Int32Array.from(grid[c], p => ids.get(p));
++    alwaysI = Int32Array.from(always, p => ids.get(p));
+   }
+   function field(x, y, z, exclude, proxyOnly, castOnly) {
+     let d = 1e9,
+@@ -44934,32 +44951,38 @@
+       gk = 0,
+       o = null,
+       go = null,
+-      list = always;
++      list = alwaysI;
+     const ix = Math.floor((x - gmin[0]) / CS),
+       iy = Math.floor((y - gmin[1]) / CS),
+       iz = Math.floor((z - gmin[2]) / CS);
+-    if (ix >= 0 && iy >= 0 && iz >= 0 && ix < gdim[0] && iy < gdim[1] && iz < gdim[2])
+-      list = grid[(ix * gdim[1] + iy) * gdim[2] + iz] || always;
++    if (gridI && ix >= 0 && iy >= 0 && iz >= 0 && ix < gdim[0] && iy < gdim[1] && iz < gdim[2])
++      list = gridI[(ix * gdim[1] + iy) * gdim[2] + iz] || alwaysI;
++    const flagged = exclude || proxyOnly || castOnly;
+     for (let i = 0; i < list.length; i++) {
+-      const p = list[i];
+-      if (p === exclude || proxyOnly && p.mat.omitFromProxy || castOnly && p.shadowCaster === false) continue;
+-      if (p.g !== cur) {
++      const j = list[i], q = j * 6;
++      if (flagged) {
++        const p = PS[j];
++        if (p === exclude || proxyOnly && p.mat.omitFromProxy || castOnly && p.shadowCaster === false) continue;
++      }
++      if (PF[q + 4] !== cur) {
+         if (gd < d) {
+           d = gd;
+           o = go;
+         }
+-        cur = p.g;
++        cur = PF[q + 4];
+         gd = 1e9;
+         go = null;
+-        gk = p.k;
++        gk = PF[q + 5];
+       }
+-      if (p.br < 1e8) {
+-        const m = (gd < d ? gd : d) + gk + p.br,
+-          dx = x - p.bc[0],
+-          dy = y - p.bc[1],
+-          dz = z - p.bc[2];
++      const br = PF[q + 3];
++      if (br < 1e8) {
++        const m = (gd < d ? gd : d) + gk + br,
++          dx = x - PF[q],
++          dy = y - PF[q + 1],
++          dz = z - PF[q + 2];
+         if (m <= 0 || dx * dx + dy * dy + dz * dz > m * m) continue;
+       }
++      const p = PS[j];
+       if (p.lowerBound) {
+         const limit = Math.min(d,gd) + gk + (p.bump ? p.bump[0] : 0) + 1e-9;
+         if (p.lowerBound(x,y,z,limit) > limit) continue;
+@@ -46510,7 +46533,8 @@
+     }
+     return plan.stats;
+   }
+-  S.bake = () => {
++  // (isla) the bake as steps (one per solid), so that S.bakeAsync can let the page breathe between them
++  function* bakeSteps() {
+     shadowMarch = bakedShadowMarch({ steps: S.shSteps, distance: S.shLen, emptySpace: S.shEmptySpace });
+     const override = typeof globalThis !== 'undefined' ? globalThis.INK_ADAPTIVE_SAMPLING : undefined;
+     const sampling = !S.capture && SculptSampling.prepare(override ?? S.adaptiveSampling);
+@@ -46523,7 +46547,11 @@
+     buildGrid();
+     const topPaint = new Map();
+     L = S.sun;
+-    for (const p of pos.concat(neg)) {
++    // (isla) S.progreso(f): how far through this bake, for a loading screen
++    const todos = pos.concat(neg);
++    let hechos = 0;
++    for (const p of todos) {
++      if (S.progreso && (hechos++ & 7) === 0) S.progreso(hechos / todos.length);
+       if (p.mat.skip) continue;
+       if (p.paintLayer) {
+         p.paintAbove = topPaint.get(p.tag);
+@@ -46543,6 +46571,7 @@
+           bakeBand(p, band, res * adaptive.fine, adaptive, probeStep, true);
+         }
+       }
++      yield;
+     }
+     if(stippleCandidates){S.stippleStats=emitStipple(stippleCandidates,stippleProfile);stippleCandidates=null;stippleProfile=null;}
+     // ghosts are drawn but take no part in shadows (things in the sky, glass, glowing shapes)
+@@ -46605,6 +46634,26 @@
+     pos.length = 0;
+     neg.length = 0;
+     ghosts.length = 0;
++  }
++  S.bake = () => {
++    for (const step of bakeSteps()) void step;
++  };
++  // (isla) the same bake, giving the page back every ~budget ms (input, a loading screen); same result
++  S.bakeAsync = async (budget = 30) => {
++    const steps = bakeSteps(),
++      pause = () =>
++        new Promise(done => {
++          if (typeof MessageChannel === 'undefined') return setTimeout(done, 0);
++          const ch = new MessageChannel();
++          ch.port1.onmessage = () => done();
++          ch.port2.postMessage(0);
++        });
++    let t0 = performance.now();
++    while (!steps.next().done)
++      if (performance.now() - t0 > budget) {
++        await pause();
++        t0 = performance.now();
++      }
+   };
+ 
+   // make the solids added so far walkable (heightAt) without drawing any of them
 --- a/src/webgl/renderer.mjs
 +++ b/src/webgl/renderer.mjs
 @@ -33,6 +33,7 @@
@@ -286,9 +441,9 @@
    if ((flags & 2) != 0 && (kind == 1 || (kind == 7 && ex != -7.0))) alpha *= 1.0 - u_emissiveWind;
    if ((flags & 32) != 0) { float gt = (u_time - u_born.x) * u_born.y; if (u_born.w > 0.0) gt = mod(gt, u_born.w); float gs = clamp((gt - ex) / u_born.z, 0.0, 1.0);   // born: not there till its time, then it grows to its size
                             if (gs <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } sc *= gs * (2.0 - gs); }
-@@ -456,6 +507,11 @@
-     variance = u_gaussianFilter.x*u_materialGridScale*u_materialGridScale;
-     if (mod(u_gaussianFilter.y,2.0)>0.5) v_gaussianGain=gaussianOpacity(vec3(c2[0][0],c2[0][1],c2[1][1]),variance);
+@@ -467,6 +518,11 @@
+     if (mod(u_gaussianFilter.y,2.0)>0.5 || u_gaussianFilter.y==4.0)
+       v_gaussianGain=gaussianOpacity(vec3(c2[0][0],c2[0][1],c2[1][1]),variance);
    }` : ''}
 +  // desenfoque por distancia (enfoque de la cámara): la mancha crece en pantalla y se aclara, como un círculo de confusión
 +  float dofK = 1.0;
@@ -298,7 +453,7 @@
    float A = c2[0][0] + variance, B = c2[0][1], C = c2[1][1] + variance;
    ${stableDetail ? `
    v_detailTexture = 1.0;
-@@ -565,7 +621,67 @@
+@@ -587,7 +643,67 @@
    v_pixelFog = fogk;` : ''}
    ${facingColors ? `facingVertex(color == colorF ? record : -1, FM, u_view,
      alpha >= 1.0 && v_depth >= 0.0, fogk);` : ''}
@@ -367,7 +522,7 @@
    v_gl = (flags & 16) != 0 ? 1.0 : 0.0;   // glass
    ${textMask}
  
-@@ -596,7 +712,7 @@
+@@ -618,7 +734,7 @@
  uniform vec4 u_fogp;
  uniform float u_near;
  uniform bool u_geometryDepth;` : ''}
@@ -375,8 +530,8 @@
 +in float v_gl; in float v_as; in float v_ast; in float v_islaHero;
  ${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard;
  flat in vec4 v_fm; flat in vec4 v_ft; flat in float v_fk; flat in float v_lit; flat in float v_ix; uniform vec3 u_fpal[${scenePaletteSize}]; uniform vec3 u_fog;
- ${materialStyles || pbr ? 'uniform float u_materialGridScale;' : ''}
-@@ -900,7 +1016,7 @@
+ ${materialStyles || pbr || gaussianFilter ? 'uniform float u_materialGridScale;' : ''}
+@@ -928,7 +1044,7 @@
      od.r = clamp((axial - u_surfaceRange.x) / (u_surfaceRange.y - u_surfaceRange.x), 0.0, 1.0) * a2;
      return;
    }` : ''}
@@ -385,7 +540,7 @@
  }`;
    return { vertex: SPLAT_VS, fragment: SPLAT_FS };
  }
-@@ -1076,6 +1192,16 @@
+@@ -1104,6 +1220,16 @@
  }`;
  }
  
@@ -402,7 +557,7 @@
  export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
    paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
    environment = false, emitterFog=false, relighting = false, packedTone = false, cutaway, facingColors = false,
-@@ -1547,7 +1673,7 @@
+@@ -1575,7 +1701,7 @@
    vec3 shifted=rear?texelFetch(u_glassBack,source,0).rgb:texelFetch(u_scene,source,0).rgb;
    return clamp(color + (shifted-texelFetch(u_glassBack,p,0).rgb)*through,0.0,1.0);
  }` : ''}
@@ -411,7 +566,7 @@
  ${marks ? markResolve : ''}
  ${paletteConstraints ? constraintGlsl(masked,marks) : ''}
  ${protectGaps ? detailFlagsGLSL : ''}
-@@ -1623,7 +1749,7 @@
+@@ -1651,7 +1777,7 @@
    ${contributions ? '' : 'else {'}
  ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, c, constrained)) { g_constrained = true; return constrained; }' : ''}
      if (u_toneOn > 0.5) return toneAt(c, artPixel);
@@ -420,7 +575,7 @@
      float th = (BAYER[(grid.x & 3) + ((grid.y & 3) << 2)] + 0.5) / 16.0 - 0.5;
      c = clamp(c + th * u_dither, 0.0, 1.0);
    ${contributions ? '' : '}'}
-@@ -1647,12 +1773,141 @@
+@@ -1675,12 +1801,141 @@
    return plainAt(p);
  }
  float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }
@@ -636,124 +791,6 @@
        for (let i = 0; i < count; i++) {
          const j = counts[keys[i]]++ * 2;
 --- /dev/null
-+++ b/src/webgl/parallel-sort.mjs
-@@ -0,0 +1,115 @@
-+// isla: la ordenación de splats repartida entre varios workers (uno por núcleo libre), fuera del hilo principal.
-+// Mismo resultado que createDepthSorter (view.mjs) para un mundo sin instancias, splats que se muevan solos ni huesos:
-+//   1. cada worker calcula la profundidad y el recorte de su trozo, y su mínimo y máximo
-+//   2. con el mínimo y el máximo de todos, cada uno cuenta cuántos de sus splats caen en cada uno de los 65.536 tramos
-+//   3. el coordinador suma los recuentos: cada worker recibe dónde empieza cada tramo para él y coloca sus splats
-+//   4. el coordinador junta el orden (order[sitio] = splat) y lo manda aquí.
-+// Las fases las lleva el coordinador (parallel-sort-coordinator.mjs) hablando con cada worker por su canal, sin pasar
-+// por aquí: el hilo principal solo manda la cámara y lo que ha cambiado, y recibe el orden hecho uno o dos fotogramas
-+// después (como ya pasaba al reutilizar el orden). Las posiciones viajan una vez al empezar; luego, solo las filas
-+// de 512 splats que el juego marca como cambiadas.
-+const ROW = 512;
-+
-+export function parallelSortWorkers() {
-+  if (typeof Worker !== 'function' || typeof MessageChannel !== 'function' || typeof navigator === 'undefined') return 0;
-+  const cores = navigator.hardwareConcurrency || 4;
-+  return Math.max(2, Math.min(12, cores - 2)); // deja libres el hilo principal y el del navegador; más de 12 no compensa
-+}
-+
-+export function createParallelSorter(count = parallelSortWorkers()) {
-+  const workers = [];
-+  let coordinator;
-+  try {
-+    coordinator = new Worker(new URL('./parallel-sort-coordinator.mjs', import.meta.url), { type: 'module' });
-+    const url = new URL('./parallel-sort-worker.mjs', import.meta.url), ports = [];
-+    for (let w = 0; w < count; w++) {
-+      const worker = new Worker(url, { type: 'module' }), ch = new MessageChannel();
-+      worker.postMessage({ type: 'port', port: ch.port2 }, [ch.port2]);
-+      ports.push(ch.port1);
-+      workers.push(worker);
-+    }
-+    coordinator.postMessage({ type: 'ports', ports }, ports);
-+  } catch (error) {
-+    coordinator?.terminate();
-+    for (const w of workers) w.terminate();
-+    return null;
-+  }
-+  let data = null, total = 0, dirty = null, anyDirty = false, job = 0, busy = false, failed = false, ready = null, started = 0;
-+  const stats = { workers: count, jobs: 0, lastMs: 0 };
-+  coordinator.onmessage = ({ data: m }) => {
-+    if (m.type !== 'done' || m.job !== job) return;
-+    ready = { order: m.order, drawn: m.drawn, job };
-+    busy = false;
-+    stats.jobs++;
-+    stats.lastMs = performance.now() - started;
-+  };
-+  const fail = () => { failed = true; busy = false; };
-+  coordinator.onerror = fail;
-+  for (const w of workers) w.onerror = fail;
-+
-+  function init(world) {
-+    data = world.data;
-+    total = world.count;
-+    const xyza = new Float32Array(total * 4);
-+    for (let i = 0, s = 0, o = 0; i < total; i++, s += 16, o += 4) {
-+      xyza[o] = data[s]; xyza[o + 1] = data[s + 1]; xyza[o + 2] = data[s + 2]; xyza[o + 3] = data[s + 3];
-+    }
-+    coordinator.postMessage({ type: 'init', total, xyza }, [xyza.buffer]);
-+    dirty = new Uint8Array(Math.ceil(total / ROW) + 1);
-+    anyDirty = false;
-+  }
-+  // las filas cambiadas, ya copiadas: [inicio, cuántos, …] y los valores x, y, z, alfa seguidos
-+  function updates() {
-+    const segs = [];
-+    let size = 0;
-+    for (let r = 0; r < dirty.length; r++) {
-+      if (!dirty[r]) continue;
-+      const s = r * ROW, e = Math.min(total, s + ROW);
-+      if (e <= s) continue;
-+      if (segs.length && segs[segs.length - 2] + segs[segs.length - 1] === s) segs[segs.length - 1] += e - s;
-+      else segs.push(s, e - s);
-+      size += e - s;
-+    }
-+    const vals = new Float32Array(size * 4);
-+    for (let k = 0, v = 0; k < segs.length; k += 2)
-+      for (let i = segs[k], end = segs[k] + segs[k + 1], s = i * 16; i < end; i++, s += 16, v += 4) {
-+        vals[v] = data[s]; vals[v + 1] = data[s + 1]; vals[v + 2] = data[s + 2]; vals[v + 3] = data[s + 3];
-+      }
-+    dirty.fill(0);
-+    anyDirty = false;
-+    return { segs: Int32Array.from(segs), vals };
-+  }
-+
-+  return {
-+    stats,
-+    get busy() { return busy; },
-+    get failed() { return failed; },
-+    // cada fotograma: qué filas han cambiado (aunque no se ordene en este)
-+    note(world, changedRows, isNew) {
-+      if (!dirty || world.data !== data || world.count !== total || isNew) {
-+        // otro mundo (o el mismo rehecho): lo que estuviera en marcha ya no vale; se empieza de cero en el siguiente start
-+        data = null; ready = null; job++; busy = false;
-+        return;
-+      }
-+      if (changedRows) for (const r of changedRows) if (r < dirty.length) { dirty[r] = 1; anyDirty = true; }
-+    },
-+    // el último orden terminado, una sola vez
-+    take() { const r = ready; ready = null; return r; },
-+    // olvidar lo que tienen los workers (y lo que esté en marcha): el siguiente start manda todo otra vez
-+    reset() { data = null; ready = null; job++; busy = false; },
-+    start(world, view, cull, useAlpha) {
-+      if (busy || failed) return false;
-+      if (world.data !== data || world.count !== total) init(world);
-+      busy = true;
-+      job++;
-+      started = performance.now();
-+      const v = [view[2], view[6], view[10], view[14], view[0], view[4], view[8], view[12], view[1], view[5], view[9], view[13]];
-+      const c = cull ? { tx: cull.tx, ty: cull.ty, mg: cull.mg, hx: cull.hx, hz: cull.hz, r2: cull.r2, ranges: cull.ranges, islets: cull.islets, main: cull.main } : null;
-+      const u = anyDirty ? updates() : null;
-+      coordinator.postMessage({ type: 'job', job, view: v, cull: c, useAlpha, segs: u?.segs, vals: u?.vals },
-+        u ? [u.segs.buffer, u.vals.buffer] : []);
-+      return true;
-+    },
-+    dispose() { coordinator.terminate(); for (const x of workers) x.terminate(); }
-+  };
-+}
---- /dev/null
 +++ b/src/webgl/parallel-sort-coordinator.mjs
 @@ -0,0 +1,86 @@
 +// isla: coordina la ordenación repartida (ver parallel-sort.mjs). Habla con cada worker por su propio canal, así las tres
@@ -948,158 +985,121 @@
 +    port.postMessage({ type: 'place', job: m.job, pos }, [pos.buffer]);
 +  }
 +}
---- a/dist/ink-studio.bake.js
-+++ b/dist/ink-studio.bake.js
-@@ -44856,6 +44856,12 @@
-   const MARG = 1.0;
-   let grid = null,
-     always = [],
-+    // (isla) the same lists as indices, with each solid's centre, radius, group and blend packed flat: the field's
-+    // rejection test then reads numbers instead of many-shaped objects. Same solids, same order, same result.
-+    gridI = null,
-+    alwaysI = new Int32Array(0),
-+    PS = [],
-+    PF = new Float64Array(0),
-     gmin = [0, 0, 0],
-     gdim = [1, 1, 1],
-     CS = 1.25;
-@@ -44879,10 +44885,18 @@
-       lo = [0, 0, 0];
-       hi = [1, 1, 1];
-     }
--    CS = Math.max(0.9, Math.cbrt(((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])) / 50000));
-+    CS = Math.max(0.45, Math.cbrt(((hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])) / 400000)); // (isla) finer: fewer solids to reject per lookup
-     gmin = lo;
-     gdim = [0, 1, 2].map(k => Math.max(1, Math.ceil((hi[k] - lo[k]) / CS)));
-     grid = new Array(gdim[0] * gdim[1] * gdim[2]);
-+    PS = pos.slice();
-+    PF = new Float64Array(PS.length * 6);
-+    const ids = new Map();
-+    for (let i = 0; i < PS.length; i++) {
-+      const p = PS[i], o = i * 6;
-+      ids.set(p, i);
-+      PF[o] = p.bc[0]; PF[o + 1] = p.bc[1]; PF[o + 2] = p.bc[2]; PF[o + 3] = p.br; PF[o + 4] = p.g; PF[o + 5] = p.k;
+--- /dev/null
++++ b/src/webgl/parallel-sort.mjs
+@@ -0,0 +1,115 @@
++// isla: la ordenación de splats repartida entre varios workers (uno por núcleo libre), fuera del hilo principal.
++// Mismo resultado que createDepthSorter (view.mjs) para un mundo sin instancias, splats que se muevan solos ni huesos:
++//   1. cada worker calcula la profundidad y el recorte de su trozo, y su mínimo y máximo
++//   2. con el mínimo y el máximo de todos, cada uno cuenta cuántos de sus splats caen en cada uno de los 65.536 tramos
++//   3. el coordinador suma los recuentos: cada worker recibe dónde empieza cada tramo para él y coloca sus splats
++//   4. el coordinador junta el orden (order[sitio] = splat) y lo manda aquí.
++// Las fases las lleva el coordinador (parallel-sort-coordinator.mjs) hablando con cada worker por su canal, sin pasar
++// por aquí: el hilo principal solo manda la cámara y lo que ha cambiado, y recibe el orden hecho uno o dos fotogramas
++// después (como ya pasaba al reutilizar el orden). Las posiciones viajan una vez al empezar; luego, solo las filas
++// de 512 splats que el juego marca como cambiadas.
++const ROW = 512;
++
++export function parallelSortWorkers() {
++  if (typeof Worker !== 'function' || typeof MessageChannel !== 'function' || typeof navigator === 'undefined') return 0;
++  const cores = navigator.hardwareConcurrency || 4;
++  return Math.max(2, Math.min(12, cores - 2)); // deja libres el hilo principal y el del navegador; más de 12 no compensa
++}
++
++export function createParallelSorter(count = parallelSortWorkers()) {
++  const workers = [];
++  let coordinator;
++  try {
++    coordinator = new Worker(new URL('./parallel-sort-coordinator.mjs', import.meta.url), { type: 'module' });
++    const url = new URL('./parallel-sort-worker.mjs', import.meta.url), ports = [];
++    for (let w = 0; w < count; w++) {
++      const worker = new Worker(url, { type: 'module' }), ch = new MessageChannel();
++      worker.postMessage({ type: 'port', port: ch.port2 }, [ch.port2]);
++      ports.push(ch.port1);
++      workers.push(worker);
 +    }
-     for (const p of pos) {
-       const inf = p.br > 1e8,
-         e = p.br + p.k + MARG,
-@@ -44895,6 +44909,9 @@
-             (grid[c] || (grid[c] = [])).push(p);
-           }
-     }
-+    gridI = new Array(grid.length);
-+    for (let c = 0; c < grid.length; c++) if (grid[c]) gridI[c] = Int32Array.from(grid[c], p => ids.get(p));
-+    alwaysI = Int32Array.from(always, p => ids.get(p));
-   }
-   function field(x, y, z, exclude, proxyOnly, castOnly) {
-     let d = 1e9,
-@@ -44903,32 +44920,38 @@
-       gk = 0,
-       o = null,
-       go = null,
--      list = always;
-+      list = alwaysI;
-     const ix = Math.floor((x - gmin[0]) / CS),
-       iy = Math.floor((y - gmin[1]) / CS),
-       iz = Math.floor((z - gmin[2]) / CS);
--    if (ix >= 0 && iy >= 0 && iz >= 0 && ix < gdim[0] && iy < gdim[1] && iz < gdim[2])
--      list = grid[(ix * gdim[1] + iy) * gdim[2] + iz] || always;
-+    if (gridI && ix >= 0 && iy >= 0 && iz >= 0 && ix < gdim[0] && iy < gdim[1] && iz < gdim[2])
-+      list = gridI[(ix * gdim[1] + iy) * gdim[2] + iz] || alwaysI;
-+    const flagged = exclude || proxyOnly || castOnly;
-     for (let i = 0; i < list.length; i++) {
--      const p = list[i];
--      if (p === exclude || proxyOnly && p.mat.omitFromProxy || castOnly && p.shadowCaster === false) continue;
--      if (p.g !== cur) {
-+      const j = list[i], q = j * 6;
-+      if (flagged) {
-+        const p = PS[j];
-+        if (p === exclude || proxyOnly && p.mat.omitFromProxy || castOnly && p.shadowCaster === false) continue;
-+      }
-+      if (PF[q + 4] !== cur) {
-         if (gd < d) {
-           d = gd;
-           o = go;
-         }
--        cur = p.g;
-+        cur = PF[q + 4];
-         gd = 1e9;
-         go = null;
--        gk = p.k;
-+        gk = PF[q + 5];
-       }
--      if (p.br < 1e8) {
--        const m = (gd < d ? gd : d) + gk + p.br,
--          dx = x - p.bc[0],
--          dy = y - p.bc[1],
--          dz = z - p.bc[2];
-+      const br = PF[q + 3];
-+      if (br < 1e8) {
-+        const m = (gd < d ? gd : d) + gk + br,
-+          dx = x - PF[q],
-+          dy = y - PF[q + 1],
-+          dz = z - PF[q + 2];
-         if (m <= 0 || dx * dx + dy * dy + dz * dz > m * m) continue;
-       }
-+      const p = PS[j];
-       if (p.lowerBound) {
-         const limit = Math.min(d,gd) + gk + (p.bump ? p.bump[0] : 0) + 1e-9;
-         if (p.lowerBound(x,y,z,limit) > limit) continue;
-@@ -46479,7 +46502,8 @@
-     }
-     return plan.stats;
-   }
--  S.bake = () => {
-+  // (isla) the bake as steps (one per solid), so that S.bakeAsync can let the page breathe between them
-+  function* bakeSteps() {
-     shadowMarch = bakedShadowMarch({ steps: S.shSteps, distance: S.shLen, emptySpace: S.shEmptySpace });
-     const override = typeof globalThis !== 'undefined' ? globalThis.INK_ADAPTIVE_SAMPLING : undefined;
-     const sampling = !S.capture && SculptSampling.prepare(override ?? S.adaptiveSampling);
-@@ -46492,7 +46516,11 @@
-     buildGrid();
-     const topPaint = new Map();
-     L = S.sun;
--    for (const p of pos.concat(neg)) {
-+    // (isla) S.progreso(f): how far through this bake, for a loading screen
-+    const todos = pos.concat(neg);
-+    let hechos = 0;
-+    for (const p of todos) {
-+      if (S.progreso && (hechos++ & 7) === 0) S.progreso(hechos / todos.length);
-       if (p.mat.skip) continue;
-       if (p.paintLayer) {
-         p.paintAbove = topPaint.get(p.tag);
-@@ -46512,6 +46540,7 @@
-           bakeBand(p, band, res * adaptive.fine, adaptive, probeStep, true);
-         }
-       }
-+      yield;
-     }
-     if(stippleCandidates){S.stippleStats=emitStipple(stippleCandidates,stippleProfile);stippleCandidates=null;stippleProfile=null;}
-     // ghosts are drawn but take no part in shadows (things in the sky, glass, glowing shapes)
-@@ -46574,6 +46603,26 @@
-     pos.length = 0;
-     neg.length = 0;
-     ghosts.length = 0;
++    coordinator.postMessage({ type: 'ports', ports }, ports);
++  } catch (error) {
++    coordinator?.terminate();
++    for (const w of workers) w.terminate();
++    return null;
 +  }
-+  S.bake = () => {
-+    for (const step of bakeSteps()) void step;
++  let data = null, total = 0, dirty = null, anyDirty = false, job = 0, busy = false, failed = false, ready = null, started = 0;
++  const stats = { workers: count, jobs: 0, lastMs: 0 };
++  coordinator.onmessage = ({ data: m }) => {
++    if (m.type !== 'done' || m.job !== job) return;
++    ready = { order: m.order, drawn: m.drawn, job };
++    busy = false;
++    stats.jobs++;
++    stats.lastMs = performance.now() - started;
 +  };
-+  // (isla) the same bake, giving the page back every ~budget ms (input, a loading screen); same result
-+  S.bakeAsync = async (budget = 30) => {
-+    const steps = bakeSteps(),
-+      pause = () =>
-+        new Promise(done => {
-+          if (typeof MessageChannel === 'undefined') return setTimeout(done, 0);
-+          const ch = new MessageChannel();
-+          ch.port1.onmessage = () => done();
-+          ch.port2.postMessage(0);
-+        });
-+    let t0 = performance.now();
-+    while (!steps.next().done)
-+      if (performance.now() - t0 > budget) {
-+        await pause();
-+        t0 = performance.now();
++  const fail = () => { failed = true; busy = false; };
++  coordinator.onerror = fail;
++  for (const w of workers) w.onerror = fail;
++
++  function init(world) {
++    data = world.data;
++    total = world.count;
++    const xyza = new Float32Array(total * 4);
++    for (let i = 0, s = 0, o = 0; i < total; i++, s += 16, o += 4) {
++      xyza[o] = data[s]; xyza[o + 1] = data[s + 1]; xyza[o + 2] = data[s + 2]; xyza[o + 3] = data[s + 3];
++    }
++    coordinator.postMessage({ type: 'init', total, xyza }, [xyza.buffer]);
++    dirty = new Uint8Array(Math.ceil(total / ROW) + 1);
++    anyDirty = false;
++  }
++  // las filas cambiadas, ya copiadas: [inicio, cuántos, …] y los valores x, y, z, alfa seguidos
++  function updates() {
++    const segs = [];
++    let size = 0;
++    for (let r = 0; r < dirty.length; r++) {
++      if (!dirty[r]) continue;
++      const s = r * ROW, e = Math.min(total, s + ROW);
++      if (e <= s) continue;
++      if (segs.length && segs[segs.length - 2] + segs[segs.length - 1] === s) segs[segs.length - 1] += e - s;
++      else segs.push(s, e - s);
++      size += e - s;
++    }
++    const vals = new Float32Array(size * 4);
++    for (let k = 0, v = 0; k < segs.length; k += 2)
++      for (let i = segs[k], end = segs[k] + segs[k + 1], s = i * 16; i < end; i++, s += 16, v += 4) {
++        vals[v] = data[s]; vals[v + 1] = data[s + 1]; vals[v + 2] = data[s + 2]; vals[v + 3] = data[s + 3];
 +      }
-   };
- 
-   // make the solids added so far walkable (heightAt) without drawing any of them
++    dirty.fill(0);
++    anyDirty = false;
++    return { segs: Int32Array.from(segs), vals };
++  }
++
++  return {
++    stats,
++    get busy() { return busy; },
++    get failed() { return failed; },
++    // cada fotograma: qué filas han cambiado (aunque no se ordene en este)
++    note(world, changedRows, isNew) {
++      if (!dirty || world.data !== data || world.count !== total || isNew) {
++        // otro mundo (o el mismo rehecho): lo que estuviera en marcha ya no vale; se empieza de cero en el siguiente start
++        data = null; ready = null; job++; busy = false;
++        return;
++      }
++      if (changedRows) for (const r of changedRows) if (r < dirty.length) { dirty[r] = 1; anyDirty = true; }
++    },
++    // el último orden terminado, una sola vez
++    take() { const r = ready; ready = null; return r; },
++    // olvidar lo que tienen los workers (y lo que esté en marcha): el siguiente start manda todo otra vez
++    reset() { data = null; ready = null; job++; busy = false; },
++    start(world, view, cull, useAlpha) {
++      if (busy || failed) return false;
++      if (world.data !== data || world.count !== total) init(world);
++      busy = true;
++      job++;
++      started = performance.now();
++      const v = [view[2], view[6], view[10], view[14], view[0], view[4], view[8], view[12], view[1], view[5], view[9], view[13]];
++      const c = cull ? { tx: cull.tx, ty: cull.ty, mg: cull.mg, hx: cull.hx, hz: cull.hz, r2: cull.r2, ranges: cull.ranges, islets: cull.islets, main: cull.main } : null;
++      const u = anyDirty ? updates() : null;
++      coordinator.postMessage({ type: 'job', job, view: v, cull: c, useAlpha, segs: u?.segs, vals: u?.vals },
++        u ? [u.segs.buffer, u.vals.buffer] : []);
++      return true;
++    },
++    dispose() { coordinator.terminate(); for (const x of workers) x.terminate(); }
++  };
++}

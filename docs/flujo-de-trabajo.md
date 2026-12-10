@@ -63,6 +63,15 @@ Allí el motor está en la raíz (`src/`, `dist/`, `webgl.mjs`…) en vez de en 
 
 ## Motor
 
-`engine/` es una copia de la parte de Ink Studio que usamos (licencia MIT en `engine/LICENSE`), con tres
-archivos modificados por nosotros (`src/webgl/renderer.mjs`, `shaders.mjs`, `view.mjs`). El diff exacto está
-en `engine/cambios-nuestros.patch`, por si algún día hay que actualizar el motor y volver a aplicarlo.
+`engine/` es una copia de la parte de Ink Studio que usamos (MIT, `engine/LICENSE`), sacada de
+https://github.com/siliconjungle/shapeshift-labs-ink-studio. **Versión: commit `b58fc745` (10/12/2026).**
+Nuestros cambios están en `src/webgl/renderer.mjs`, `shaders.mjs`, `view.mjs` y `dist/ink-studio.bake.js`, y
+añadimos `src/webgl/parallel-sort*.mjs`. El diff exacto respecto a esa versión está en `engine/cambios-nuestros.patch`.
+
+Para actualizarlo:
+1. Bajar dos versiones del repositorio: la nuestra (el commit de arriba) y la nueva. En cada una, construir el motor
+   con `node scripts/build.js bake` (crea `dist/ink-studio.bake.js`).
+2. Fusionar a tres bandas cada archivo de `engine/` (`git merge-file nuestro base nueva`). Copiar de la nueva los
+   módulos que pidan sus `import` y no tengamos.
+3. Rehacer `cambios-nuestros.patch` contra la versión nueva y comprobar que, aplicado sobre ella, da nuestros archivos.
+4. Comparar con capturas fijas y `/ruta` antes y después. Apuntar aquí el commit nuevo.
