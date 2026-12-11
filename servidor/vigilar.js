@@ -81,6 +81,29 @@ export function vigilarCielo(client, m, climas) {
   return c;
 }
 
+const habilidades = new WeakMap();
+/**
+ * Una habilidad: como mucho 12 por segundo, un id corto, una fase conocida y lanzada cerca de donde está (≤ 8 m de su
+ * última posición). Devuelve solo lo que vale, o null.
+ * @param {object} client @param {any} m @param {{ x: number, y: number, z: number } | undefined} pose
+ */
+export function vigilarHab(client, m, pose) {
+  const ahora = Date.now(),
+    L = (habilidades.get(client) ?? []).filter(t => ahora - t < 1000);
+  if (L.length >= 12 || !m || typeof m.h !== 'string' || !/^[a-z]{1,20}$/i.test(m.h)) return null;
+  if (m.f !== undefined && !['mantener', 'soltar', 'fuerte'].includes(m.f)) return null;
+  const n = ['x', 'y', 'z', 'a', 't'].map(k => Number(m[k]));
+  if (!n.every(Number.isFinite)) return null;
+  if (pose && Math.hypot(n[0] - pose.x, n[2] - pose.z) > 8) return null;
+  L.push(ahora);
+  habilidades.set(client, L);
+  /** @type {{ h: string, x: number, y: number, z: number, a: number, t: number, f?: string, d?: number[] }} */
+  const h = { h: m.h, x: n[0], y: n[1], z: n[2], a: n[3], t: n[4] };
+  if (m.f) h.f = m.f;
+  if (Array.isArray(m.d) && m.d.length === 2 && m.d.every(Number.isFinite)) h.d = [Number(m.d[0]), Number(m.d[1])];
+  return h;
+}
+
 export const TP_CADA = 2000; // ms mínimos entre dos saltos de sitio (portal, traspaso)
 
 /**

@@ -190,3 +190,25 @@ test('servidor: la hora y el clima son de la sala', async () => {
   assert.equal(b.state.clima, '');
   await Promise.all([a.leave(), b.leave()]);
 });
+test('servidor: habilidades (a los demás, vigiladas)', async () => {
+  const a = await entrar({ nombre: 'Lanza' }, 'habs'),
+    b = await entrar({ nombre: 'Mirando' }, 'habs'),
+    vistas = [];
+  b.onMessage(TXT.hab, m => vistas.push(m));
+  a.sendBytes(BYTES.estado, codificarEstado(0, { x: 1, y: 0, z: 1, giro: 0, estado: 0, fase: 0 }, Date.now()));
+  await espera(150);
+  a.send(TXT.hab, { h: 'bolt', x: 1, y: 0, z: 1, a: 0.5, t: Date.now() });
+  a.send(TXT.hab, { h: 'meteor', x: 50, y: 0, z: 1, a: 0, t: Date.now() }); // (lejos de donde está: no)
+  a.send(TXT.hab, { h: 'barrier', f: 'mantener', x: 1, y: 0, z: 1, a: 0, t: Date.now() });
+  a.send(TXT.hab, { h: '<b>', x: 1, y: 0, z: 1, a: 0, t: Date.now() });
+  await espera(250);
+  const idA = a.state.jugadores.get(a.sessionId).id;
+  assert.deepEqual(
+    vistas.map(v => [v.id, v.h, v.f]),
+    [
+      [idA, 'bolt', undefined],
+      [idA, 'barrier', 'mantener']
+    ]
+  );
+  await Promise.all([a.leave(), b.leave()]);
+});

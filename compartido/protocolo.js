@@ -7,7 +7,7 @@
 import { cuantPos, descuantPos } from './cuantizar.js';
 import { CLIMA_PESOS } from './reloj.js';
 
-export const PROTO = 5;
+export const PROTO = 6;
 export const MSG = { ESTADO: 1, FOTO: 2 };
 export const TXT = {
   hora: 'hora',
@@ -16,7 +16,8 @@ export const TXT = {
   puerta: 'puerta',
   cofre: 'cofre',
   donde: 'donde',
-  cielo: 'cielo'
+  cielo: 'cielo',
+  hab: 'hab'
 };
 export const BYTES = { estado: 'e', foto: 'f' }; // (los tipos con los que viajan los mensajes binarios)
 export const CLIMAS = Object.keys(CLIMA_PESOS); // los climas que se pueden fijar en una sala

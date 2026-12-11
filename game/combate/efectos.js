@@ -211,6 +211,7 @@ function cdOk(id, t) {
     return false;
   }
   ABX.cd[id] = G.now + t;
+  habAviso(id); // (a los demás del online: así toda habilidad con recarga se ve sola en red/habilidades-red.js)
   return true;
 }
 function stOk(n) {

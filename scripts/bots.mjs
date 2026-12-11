@@ -1,9 +1,9 @@
 // Bots del online: clientes de Colyseus en Node, sin navegador. Uso:
 //   node scripts/bots.mjs [cuántos=3] [--mapa prueba] [--url ws://localhost:2567] [--segundos 0 (= sin fin)]
-//                         [--centro x,y,z (=0,0,0)] [--radio 6] [--quietos] [--hablar]
+//                         [--centro x,y,z (=0,0,0)] [--radio 6] [--quietos] [--hablar] [--habilidades]
 // Cada bot entra en la sala de su mapa con su nombre, pone en hora su reloj común y anda en corro alrededor del centro
 // (uno de cada tres salta, uno de cada cinco planea en el aire), mandando su estado 20 veces por segundo. Con --hablar,
-// cada uno dice algo en el chat de vez en cuando.
+// cada uno dice algo en el chat de vez en cuando; con --habilidades, lanza alguna cada pocos segundos.
 import { Client } from '@colyseus/sdk';
 import { PROTO, TXT, BYTES, HZ, codificarEstado, decodificarFoto } from '../compartido/protocolo.js';
 import { cuantGiro, cuantFase, cuantEstado } from '../compartido/cuantizar.js';
@@ -28,6 +28,8 @@ export async function botEntrar(
   sala.onMessage(TXT.chat, m => bot.oido.push(m));
   sala.onMessage(TXT.aviso, m => bot.oido.push({ aviso: m.txt }));
   sala.onMessage(TXT.puerta, m => (bot.puerta = m));
+  sala.onMessage(TXT.hab, () => {}); // (lo que lanzan los demás y los cambios de hora: los bots no lo usan)
+  sala.onMessage(TXT.cielo, () => {});
   sala.onMessage(TXT.hora, m => reloj.muestra(m.t, m.s, Date.now()));
   sala.onMessage(BYTES.foto, b => {
     const f = decodificarFoto(b);
@@ -48,6 +50,31 @@ export async function botEntrar(
 }
 
 export const botDecir = (bot, txt) => bot.sala.send(TXT.chat, { txt });
+// de vez en cuando (cada 2–5 s), una habilidad desde donde está (como las del juego: TXT.hab)
+const HABS = ['bolt', 'stars', 'arcane', 'meteor', 'fireball', 'frostnova', 'geyser', 'blink', 'slash', 'storm'];
+export function botHabilidades(bot) {
+  const otra = () => {
+    const id = setTimeout(
+      () => {
+        if (bot.pos) {
+          const [x, y, z, a] = bot.pos;
+          bot.sala.send(TXT.hab, {
+            h: HABS[Math.floor(Math.random() * HABS.length)],
+            x,
+            y,
+            z,
+            a,
+            t: bot.reloj.ahora()
+          });
+        }
+        otra();
+      },
+      2000 + Math.random() * 3000
+    );
+    bot.intervalos.push(id);
+  };
+  otra();
+}
 const FRASES = [
   '¡Hola!',
   '¿Alguien ha visto una llave?',
@@ -95,6 +122,7 @@ export function botMover(bot, { centro = [0, 0, 0], r = 3, v = 1.6, modo = 'anda
         giro = Math.atan2(-Math.sin(ang) * Math.sign(w), Math.cos(ang) * Math.sign(w)),
         anim = quieto ? 'quieto' : modo === 'planea' ? 'planea' : salto > 0 ? (vy > 0 ? 'salta' : 'cae') : 'anda',
         estado = cuantEstado(anim, { suelo: modo !== 'planea' && salto === 0 });
+      bot.pos = [x, centro[1] + alto, z, giro];
       bot.sala.sendBytes(
         BYTES.estado,
         codificarEstado(
@@ -135,6 +163,7 @@ if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('scripts/bot
         quieto: args.includes('--quietos')
       });
       if (args.includes('--hablar')) botHablar(b);
+      if (args.includes('--habilidades')) botHabilidades(b);
       bots.push(b);
     } catch (e) {
       console.error(`Bot_${k} no ha podido entrar: ${e.message}`);

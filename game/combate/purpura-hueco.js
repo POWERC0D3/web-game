@@ -84,6 +84,7 @@ function fireRed() {
   ST.wait = 0.5;
   const f = [Math.sin(hero.face), Math.cos(hero.face)];
   HOL.red = { p: handPt(-1, f), d: f, t: 0, boom: -1 };
+  habAviso('red');
   Snd.burst(700, 0.18, 0.12, 'bandpass');
   Snd.tone(500, 900, 0.15, 0.03, 'square');
 }
@@ -94,6 +95,7 @@ function fireBlue() {
   ST.wait = 0.5;
   const f = [Math.sin(hero.face), Math.cos(hero.face)];
   HOL.blue = { p: [hero.x + f[0] * 2.3, hero.y + 0.55, hero.z + f[1] * 2.3], t: 0 };
+  habAviso('blue');
   Snd.tone(900, 180, 0.6, 0.04, 'sine');
   Snd.burst(300, 0.7, 0.12, 'lowpass');
 }
@@ -113,6 +115,7 @@ function purpleStart() {
   HOL.cd = G.now + HP_CH + HP_GO + 1.5;
   HOL.dir = [Math.sin(hero.face), Math.cos(hero.face)];
   HOL.q = HOL.e = false;
+  habAviso('purple');
   HOL.red = HOL.blue = null;
   ST.wait = 0.8;
   Snd.tone(160, 900, 0.6, 0.06, 'sawtooth');

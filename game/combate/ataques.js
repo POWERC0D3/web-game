@@ -26,6 +26,7 @@ function attackDown(btn) {
   if (btn === 2 && EQUIP.RMB) {
     if (EQUIP.RMB === 'vortex') {
       ATK.rDown = true;
+      habAviso('vortex', 'mantener');
       Snd.vortexOn?.(true);
     } else holdStart(EQUIP.RMB);
   }
@@ -38,6 +39,7 @@ function attackUp(btn) {
     if (ATK.lT > 0.45) {
       ATK.lunge = 0.5;
       ATK.lungeDir = f;
+      habAviso('slash', 'fuerte');
       ATK.tunnel = 0;
       hero.vx = f[0] * 12 + hero.vx * 0.2;
       hero.vz = f[1] * 12 + hero.vz * 0.2;
@@ -46,6 +48,7 @@ function attackUp(btn) {
     } else {
       ATK.slash = G.now;
       ATK.slashDir = f;
+      habAviso('slash');
       ATK.slashSide = (ATK.slashSide || 1) * -1;
       Snd.burst(2600, 0.16, 0.18, 'bandpass');
       Snd.tone(900, 300, 0.12, 0.03, 'triangle');
@@ -54,6 +57,7 @@ function attackUp(btn) {
   if (btn === 2) {
     if (ATK.rDown) {
       ATK.rDown = false;
+      habAviso('vortex', 'soltar');
       Snd.vortexOn?.(false);
     }
     if (ABX.hold) holdEnd();

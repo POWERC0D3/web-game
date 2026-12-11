@@ -171,12 +171,14 @@ function castBasic(id) {
 /* --- clic derecho (mantener) --- */
 function holdStart(id) {
   ABX.hold = id;
+  habAviso(id, 'mantener');
   ABX.holdT = 0;
   if (id === 'dragon') Snd.burst(400, 0.6, 0.18, 'lowpass');
   if (id === 'barrier') Snd.tone(220, 440, 0.4, 0.04, 'sine');
   if (id === 'frost') Snd.burst(5000, 0.5, 0.1, 'highpass');
 }
 function holdEnd() {
+  if (ABX.hold) habAviso(ABX.hold, 'soltar');
   if (ABX.hold === 'barrier') Snd.tone(440, 220, 0.25, 0.03, 'sine');
   ABX.hold = null;
 }

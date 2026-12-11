@@ -260,6 +260,7 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
     }
     hero.dashT = MV.dashCD;
     hero.dashFx = 0.25;
+    habAviso('dash', 'ya', [dx, dz]);
     Snd.dash();
   }
   O.dash = false;
@@ -275,6 +276,7 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
     hero.rollDir = [dx, dz];
     hero.roll = 0.45;
     hero.rollCD = 0.65;
+    habAviso('roll', 'ya', [dx, dz]);
     ST.v -= 10;
     ST.wait = 0.35;
     hero.face = Math.atan2(dx, dz);

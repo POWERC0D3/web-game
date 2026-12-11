@@ -15,6 +15,7 @@
      la pone en puertas (todos la ven abierta); responde { id, nueva } a quien la abrió. Se cierra al vaciarse.
    - Cielo: { dia?, parada?, clima? } → cambia la hora o el clima de toda la sala (en el estado) y se avisa a los
      demás { id, … } (vigilarCielo: dos por segundo).
+   - Habilidad: { h, f?, x, y, z, a, d?, t } → a los demás con el id de quien la lanzó (vigilarHab).
    - Si alguien se cae, se le guarda el sitio 20 s (allowReconnection). */
 import { Room, ServerError, matchMaker } from '@colyseus/core';
 import { schema, t, MapSchema } from '@colyseus/schema';
@@ -32,7 +33,15 @@ import {
 } from '../../compartido/protocolo.js';
 import { BIT } from '../../compartido/cuantizar.js';
 import { sorteoPuerta } from '../../compartido/instancias.js';
-import { vigilarHora, vigilarPose, vigilarChat, vigilarPuerta, vigilarDonde, vigilarCielo } from '../vigilar.js';
+import {
+  vigilarHora,
+  vigilarPose,
+  vigilarChat,
+  vigilarPuerta,
+  vigilarDonde,
+  vigilarCielo,
+  vigilarHab
+} from '../vigilar.js';
 import { diaEn } from '../../compartido/reloj.js';
 import { instanciaAlCerrar } from '../instancias.js';
 import { ESTADISTICAS } from '../estadisticas.js';
@@ -118,6 +127,12 @@ export class SalaMundo extends Room {
     });
     Object.assign(this.state, { horaDesfase: 0, horaParada: false, horaDia: 0, clima: '', cieloVez: 0 });
     this.onMessage(TXT.cielo, (client, m) => this.cambiarCielo(client, m));
+    // una habilidad: a los demás de la sala, con quién la lanzó (vigilada: ritmo y que sea donde está)
+    this.onMessage(TXT.hab, (client, m) => {
+      const j = this.state.jugadores.get(client.sessionId),
+        h = j && vigilarHab(client, m, this.poses.get(client.sessionId));
+      if (h) this.broadcast(TXT.hab, { id: j.id, ...h }, { except: client });
+    });
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
     // 20 fotos por segundo de media: con un temporizador más fino y la hora de la siguiente (en Windows los
     // temporizadores van a saltos de 15,6 ms y uno de 50 ms da solo 16 por segundo)
