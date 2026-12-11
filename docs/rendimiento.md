@@ -434,3 +434,22 @@ cerca de los mobs, lanzando habilidades. Servidor y bots en el mismo PC, 15 s po
 - En el navegador (`herramientas-claude/c6-mobs.mjs`), el paso por fotograma de un mob interpolado: medio 0,003 m,
   máximo 0,017 m en 900 fotogramas (sin saltos).
 - Por cliente, con la sala llena y 60 mobs a la vista: ~10 KB/s de bajada en total.
+
+## Mapas de arte (11 de diciembre de 2026)
+
+Arnés CDP (`herramientas-claude/d1-arte.mjs`, `d2-vuelta.mjs`), Chrome de pruebas en el PC del usuario, 1280 × 800.
+«Llegar» es de `zonaIr` a estar quieto con todas las celdas puestas, la primera vez (con los prototipos sin construir)
+y la segunda.
+
+| Mapa | Llegar (1.ª / 2.ª) | Prototipo más caro | Splats del terreno | Splats en pantalla | Fotogramas |
+|---|---|---|---|---|---|
+| El castillo del alba | ~6–10 s / — | castillo: 140 k, 3 s | 543 k | 160–765 k | 60 (tope del arnés) |
+| Campo de amapolas | ~8–10 s / — | casa: 75 k, 1,6 s | 429 k | 300–615 k | 60 |
+| Templo colgante | ~12–13 s / 6,7 s | templo: 84 k, 3,9 s | 589 k | 125–890 k | 60 |
+
+- Ninguno deja celdas sin espacio (`huecos` 0); el espacio libre con el templo, el más lleno: 464 k de 1,32 M.
+- Ir y volver entre los tres y la isla devuelve el espacio entero (1.306.858 libres en la isla antes y después).
+- Lo que cuesta la primera vez son las esculturas (castillo, templo, casa, pinos, puente). Lo crudo (panzas, nubes,
+  niebla, cascadas, la piel de la columna) sale en 1–70 ms.
+- Antes de aligerarlo, el templo era de 199 k splats y 22,7 s (tejado con unión suave y resoluciones finas), y las
+  columnas flotantes con su panza llenaban el espacio (hasta 9 celdas sin sitio).

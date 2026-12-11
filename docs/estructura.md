@@ -100,6 +100,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Portal de viaje (prototipo `portal`: uno en tu isla, `MAPAS.isla.entidades`, y otro junto a la aparición de cada mundo): F junto a él abre el menú de destinos; la pantalla de viaje (cielo de noche en pixel art, nubes, destino y barra de carga) | `game/ui/viaje.js` |
 | Instancias (`INST`, `INST_TIPOS`): salas temporales que se generan al entrar y se borran al quedar vacías, cada una en un hueco lejos de todo (z 6000 + hueco × 1000). Crear (`instCrear(tipo, semilla)`: su plan), abrir (`instAbrir`: su terreno por celdas con la fuente del tipo y sus entidades, sin guardar), entrar y salir por la luz sin pantalla de carga (`instEntrar`, `instSalir`, `instViajePaso`; `instPreparar` la genera antes alrededor de la entrada), quién está dentro (`I.dentro`, `instDejar`), cofres (`plan.cofres`, ocultos o no) y premios, la ficha para el online (`instFicha`, `instDesdeFicha`) y la huella de lo generado (`instHuella`, `/instance same`). Caerte o morir dentro te saca (`instMorir`) | `game/mundo/instancias.js` |
 | Tipos de instancia: «Cañones» (salas y pasillos en una rejilla, cristales, slimes, la llave en la sala final), «Flores gigantes» (prado con colinas, flores enormes, conejos, cofres) y «Orbes en el cielo» (minijuego de plataformas sin terreno, con tiempo; ganar saca el cofre de la llave) | `game/mundo/instancia-canones.js`, `instancia-flores.js`, `instancia-orbes.js` |
+| Mapas de arte (`mapaArte(clave, def)`, `ARTE`): islas flotantes fijas hechas a partir de una imagen de referencia, cada una una zona (`/tp world castillo`, `amapolas` o `templo`) con su terreno por celdas (fuente `arteCelda`: altura, material y agua de la def, en coordenadas de la isla), sus piezas, sus entidades sin guardar y su dirección de arte (paleta, cielo, estilo, radio de vista), que `artePaso` pone al entrar y quita al salir. Ayudas: contorno con ruido, panza de roca, cúmulos y estrellas (prototipos crudos) | `game/mundo/mapas-arte.js` |
+| «El castillo del alba», «Campo de amapolas» y «Templo colgante» | `game/mundo/mapa-castillo.js`, `mapa-amapolas.js`, `mapa-templo.js` |
 | Puertas de instancia (prototipo `puerta_instancia`: el marco es una entidad; hojas, candado, llave y luz se ponen a su lado sin guardar, `PUERTAS`) y las llaves (`LLAVES`, guardadas en `isla-llaves`, arriba a la derecha). Con llave, F: animación y se crea la instancia (tipo y semilla con azar propio de la puerta: `puertaSorteo`, o del servidor con el online); abierta mientras viva, cruzarla te mete. En un mundo: `meta.puertas` (`mundo.json`); en el mapa de prueba, en `ENT_PRUEBA` | `game/mundo/puertas.js` (prototipos de las instancias: `prototipos-instancias.js`) |
 | `/world`: lista, `new <nombre> [lado] [receta] [param=valor]`, `go`, `save`, `gen param=valor`, `recipes` | `game/ui/comandos-mundo.js` |
 | Banco de terreno (`BANCO`): un terreno de pruebas con el generador base (receta «banco»), de 64 m a 2 km. Su espacio (lo que cabe en los anillos) solo se suma a `ESPACIO` si se pide (`/stream bench <lado>`, guardado en `isla-banco`, recarga) | `game/mundo/banco-terreno.js` |
@@ -182,6 +184,23 @@ generan al cargar cada celda. Cosas a saber:
   de viento (campo 14) basta; en el campo 15 lleva la altura de su pie menos 0,15 (para apartarse solo si vas por el suelo).
 - Las listas fijas del shader (12 luces) eligen lo más cercano de todo lo que hay: da igual cuántas luces tenga el
   mundo.
+
+## Mapas de arte
+
+Islas flotantes de prueba con su propia dirección de arte (`game/mundo/mapas-arte.js`). Cosas a saber:
+- La paleta: los colores de arte (`PAL_ARTE`, con nombre) van detrás de los 64 de siempre en `PAL_TODO` (`PA.nombre` es
+  su índice, `PACK_TODO` sus colores empaquetados). El constructor de prototipos, los hilos del terreno y los efectos
+  usan `PAL_TODO`. Lo que se pinta sigue siendo de 64 colores: cada mapa elige los suyos (`arte.paleta`, más los del
+  personaje) y `arteAplicar` los pone en `G.world.pal` al entrar; al salir vuelve la de antes.
+- Cielo, estilo y vista por zona: `SKY_ZONA` sustituye la tabla del cielo (`SKY_BASE`), `ESTILO.pal`/`luz`/`bruma` se
+  mezclan con los del mapa y `ZONA_VISTA.radio` (999) hace que se cargue la isla entera, sin bruma.
+- El borde: donde la altura es null va el material «vacío» (`TER_VACIO`, de `TER_NADA`): no se dibuja y
+  `terrenoAltura` da null (te caes). Una celda sin splats queda lista sin pedir espacio.
+- Un terreno pequeño que cabe entero en el espacio reservado se carga entero (`terAnillo`, `T.limites`), y cada
+  terreno puede tener su separación de splats (`terrenoNuevo(…, { lat, hierba })`).
+- Lo grande (castillo, templo) es escultura y cuesta segundos la primera vez; lo enorme o lejano (la panza de la isla,
+  nubes, niebla, cascadas, la piel de la columna del templo) es crudo (splats calculados a mano), que sale en
+  milisegundos. Los materiales nuevos se registran con `terMaterial(def)`.
 
 ## Instancias
 
