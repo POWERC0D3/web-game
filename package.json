@@ -8,14 +8,22 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
     "serve": "node scripts/servir.mjs",
-    "check": "node scripts/build.mjs && eslint game-app.mjs compartido tests/*.mjs && prettier --check \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido tests/*.mjs && node --test \"tests/*.test.mjs\"",
+    "check": "node scripts/build.mjs && eslint game-app.mjs compartido servidor scripts/bots.mjs tests/*.mjs && prettier --check \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido servidor tests/*.mjs && node --test \"tests/*.test.mjs\"",
     "test": "node --test \"tests/*.test.mjs\"",
     "humo": "python3 tests/humo.py",
     "publicar": "node scripts/publicar.mjs",
-    "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido tests/*.mjs"
+    "online": "node servidor/index.js",
+    "bots": "node scripts/bots.mjs",
+    "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido servidor tests/*.mjs"
   },
   "devDependencies": {
     "eslint": "^9.0.0",
     "prettier": "^3.0.0"
+  },
+  "dependencies": {
+    "@colyseus/core": "^0.18.30",
+    "@colyseus/schema": "^5.0.53",
+    "@colyseus/sdk": "^0.18.10",
+    "@colyseus/ws-transport": "^0.18.5"
   }
 }

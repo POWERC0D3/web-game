@@ -74,6 +74,7 @@
 //@include ui/comandos.js
 //@include ui/medir-mundo.js
 //@include ui/comandos-mundo.js
+//@include red/red.js
 //@include ui/mapa-mundo.js
 //@include ui/viaje.js
 //@include editor/editor.js

@@ -42,7 +42,10 @@ function comandoEjecutar(linea) {
   if (!c) return chatLinea(`No conozco «/${cab}». Escribe /help para ver la lista.`, 'error');
   try {
     const r = c.fn(args.filter(Boolean));
-    if (r) chatLinea(r, 'sis');
+    // (un comando puede esperar algo, como el online: entonces responde al acabar)
+    if (r instanceof Promise)
+      r.then(x => x && chatLinea(x, 'sis')).catch(err => chatLinea(err.message || String(err), 'error'));
+    else if (r) chatLinea(r, 'sis');
   } catch (err) {
     chatLinea(err.message || String(err), 'error');
   }

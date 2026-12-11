@@ -27,6 +27,7 @@ const navegador = [
   'OffscreenCanvas',
   'Image',
   'URL',
+  'URLSearchParams',
   'Blob',
   'fetch',
   'globalThis',
@@ -38,13 +39,25 @@ const navegador = [
 const motor = ['KIT', 'PixelLook', 'makeBuilder', 'makeSculpt']; // los define engine/dist/ink-studio.bake.js
 export default [
   { ignores: ['engine/**', 'tests/antiguos/**', 'tests/*.py', 'node_modules/**', 'publicar/**'] },
-  // lo compartido con el servidor y sus pruebas: módulos ES sin navegador
+  // lo compartido, el servidor, los bots y las pruebas: módulos ES de Node (compartido/ tampoco usa nada de Node)
   {
-    files: ['compartido/**/*.js', 'tests/*.mjs'],
+    files: ['compartido/**/*.js', 'servidor/**/*.js', 'scripts/bots.mjs', 'tests/*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      globals: { console: 'readonly', Date: 'readonly', performance: 'readonly' }
+      globals: Object.fromEntries(
+        [
+          'console',
+          'performance',
+          'process',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'fetch',
+          'Buffer'
+        ].map(n => [n, 'readonly'])
+      )
     },
     rules: {
       'no-undef': 'error',

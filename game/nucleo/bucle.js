@@ -151,6 +151,7 @@ function frame(now) {
   perfMark('jugador');
   stepWeather(dt);
   perfMark('m:clima');
+  redPaso(dt);
   titeresPaso(t, dt);
   perfMark('titeres');
   updateWorld(t, dt, sp);
@@ -413,6 +414,7 @@ function frame(now) {
     await setup();
     vbCargar(); // vuelve a donde lo dejaste
     zonasArrancar(); // (tus entidades sobre la isla)
+    redArrancar(); // (el online, si hay a dónde conectar)
     started = true;
     requestAnimationFrame(frame);
     globalThis.__ok = 'ok';

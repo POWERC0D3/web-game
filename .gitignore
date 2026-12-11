@@ -8,3 +8,5 @@ carga/novedades.json
 tests/capturas/
 *.png
 publicar/
+# copiado de node_modules por scripts/build.mjs
+vendor/

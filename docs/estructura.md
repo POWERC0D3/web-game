@@ -9,11 +9,15 @@ styles/
   texturas-pixel.js        genera por código las texturas de madera/cuero/pergamino de la interfaz
 game/                      el juego, repartido por temas (ver abajo)
 engine/                    la parte del motor Ink Studio que usamos (MIT) + cambios-nuestros.patch
+servidor/                  el servidor del online (Node + Colyseus): npm run online [puerto]. arrancar.js (salas y /salud),
+                           salas/mundo.js (la sala de un mapa), vigilar.js (límites), estadisticas.js
+vendor/                    el cliente de Colyseus para el navegador (generado: lo copia scripts/build.mjs de node_modules)
+scripts/bots.mjs           bots del online: clientes de Colyseus en Node (npm run bots -- 5 --mapa prueba)
 compartido/                módulos ES puros (sin DOM ni motor) que usan el juego y el servidor: azar con semilla, reloj
                            común (hora y clima), cuantización y protocolo de red. Los importa game/nucleo/utilidades.js
 scripts/build.mjs          junta game/ en game-app.mjs (lo que carga index.html) y llama a novedades.mjs
 scripts/novedades.mjs      saca las novedades de los commits y del CHANGELOG → carga/novedades.json (generado)
-tests/compartido.test.mjs  pruebas de compartido/ con node --test (npm test; también en npm run check)
+tests/*.test.mjs           pruebas con node --test (npm test; también en npm run check): compartido/ y el servidor
 tests/humo.py              prueba de humo con capturas (npm run humo, necesita Python); tests/antiguos/ = scripts sueltos de antes
 docs/                      esta documentación
 ```
@@ -112,6 +116,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Menús de ajustes, admin y música | `game/ui/menus.js`, `game/ui/ajustes-graficos.js` |
 | Lo guardado (el único sitio que toca `localStorage`): dos grupos con su versión, **equipo** (gráficos, sonido, música, voz, estilo, chat, depurar, banco: se queda en el navegador) y **progreso** (personaje, grimorio, llaves, isla propia, entidades de cada mapa, posición: irá al servidor). Cada clave va como `isla-<grupo>.<clave>`; al arrancar se lee todo a memoria (`GUARDADO`) y se pasan a su grupo las claves sueltas de antes. `guardadoLeer`, `guardadoJSON`, `guardadoPoner`, `guardadoQuitar`, `guardadoClaves`, `guardadoGrupo` (un grupo entero como objeto). Una clave nueva de progreso: añadirla a `GUARDADO_PROGRESO` | `game/nucleo/guardar.js` |
 | Arranque, estado global, bucle principal | `game/nucleo/` |
+| La red (la única parte del juego que conoce Colyseus): sin servidor, en solitario (`RED.estado` `solo`); conecta con `/online on` (el servidor de este equipo, :2567), `/online ws://…`, `?servidor=…` en la dirección o, sin pedirlo, en la web del juego (`RED_POR_DEFECTO`). Entra en la sala `mundo` de su mapa con su nombre (`/nombre`, guardado en el progreso), su personaje y la versión del protocolo; pone en hora el reloj común cada 10 s; si se cae, Colyseus reintenta y, si no, se sigue en solitario. El resto del juego usa `redEnviar`, `redBytes`, `redAlRecibir`, `redJugadores`. `/ping` | `game/red/red.js` |
 
 ## Rendimiento
 

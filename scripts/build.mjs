@@ -4,7 +4,7 @@
 // Uso: node scripts/build.mjs          → genera una vez
 //      node scripts/build.mjs --watch  → vuelve a generar al guardar cualquier archivo de game/
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync, watch } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, watch } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { novedades } from './novedades.mjs';
@@ -81,6 +81,12 @@ export function build({ quiet = false } = {}) {
     ].join('\n')
   );
   writeFileSync(OUT + '.map', JSON.stringify(map));
+  // el cliente de Colyseus para el navegador (lo carga game/red/red.js al conectar): de node_modules a vendor/
+  const sdk = join(ROOT, 'node_modules', '@colyseus', 'sdk', 'dist', 'colyseus.js');
+  if (existsSync(sdk)) {
+    mkdirSync(join(ROOT, 'vendor'), { recursive: true });
+    copyFileSync(sdk, join(ROOT, 'vendor', 'colyseus.js'));
+  }
   novedades({ quiet });
   if (!quiet) console.log(`game-app.mjs generado (${lines.length} líneas de ${sources.length} archivos)`);
   return lines;
