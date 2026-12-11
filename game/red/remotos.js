@@ -109,7 +109,12 @@ function remFoto(b) {
 }
 redAlRecibir(PROTOCOLO.BYTES.foto, remFoto);
 
-// dónde se ve un remoto en la hora rt: entre las dos fotos que la rodean (o un poco más allá de la última)
+// dónde se ve un remoto en la hora rt: entre las dos fotos que la rodean (o un poco más allá de la última); con su
+// velocidad en ese tramo (v, m/s), para la animación
+const remVel = (a, b) => {
+  const s = (b.t - a.t) / 1000 || 1;
+  return [(b.x - a.x) / s, (b.y - a.y) / s, (b.z - a.z) / s];
+};
 function remDonde(buf, rt) {
   let i = buf.length - 1;
   while (i > 0 && buf[i].t > rt) i--;
@@ -117,12 +122,15 @@ function remDonde(buf, rt) {
     b = buf[i + 1];
   if (!b) {
     const p = buf[i - 1];
-    if (!p || a.salto || rt <= a.t) return { ...a };
+    if (!p || a.salto) return { ...a, v: [0, 0, 0] };
+    const v = remVel(p, a);
+    if (rt <= a.t) return { ...a, v };
     const k = Math.min(rt - a.t, REM_EXTRA) / (a.t - p.t || 1);
-    return { ...a, x: a.x + (a.x - p.x) * k, y: a.y + (a.y - p.y) * k, z: a.z + (a.z - p.z) * k };
+    if (rt - a.t > REM_EXTRA) v.fill(0); // (ya no se sigue: quieto)
+    return { ...a, x: a.x + (a.x - p.x) * k, y: a.y + (a.y - p.y) * k, z: a.z + (a.z - p.z) * k, v };
   }
-  if (rt <= a.t) return { ...a };
-  if (b.salto) return { ...a };
+  if (rt <= a.t) return { ...a, v: i > 0 && !a.salto ? remVel(buf[i - 1], a) : [0, 0, 0] };
+  if (b.salto) return { ...a, v: [0, 0, 0] };
   const k = (rt - a.t) / (b.t - a.t || 1),
     dg = ((((b.face - a.face + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
   return {
@@ -130,7 +138,8 @@ function remDonde(buf, rt) {
     x: lerp(a.x, b.x, k),
     y: lerp(a.y, b.y, k),
     z: lerp(a.z, b.z, k),
-    face: a.face + dg * k
+    face: a.face + dg * k,
+    v: remVel(a, b)
   };
 }
 function remQuitar(r) {
@@ -185,6 +194,7 @@ function remotosPaso(dt) {
     if (Math.hypot(pos[0] - t.pos[0], pos[2] - t.pos[2]) > PROTOCOLO.LIMITES.saltoMax) t.prev = [...pos];
     t.pos = pos;
     t.faceObj = d.face;
+    t.velObj = d.v;
     t.suelo = d.suelo;
     t.planea = d.anim === 'planea';
     r.obj.x = pos[0];

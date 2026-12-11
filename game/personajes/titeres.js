@@ -5,7 +5,8 @@
    fotograma con su matriz, con la misma cuenta que la animación de tu personaje (actualizar/16-personaje.part.js),
    más sencilla: andar, saltar, caer y planear, sin gestos ni muelles de verdad.
    Quien lo mueve solo pone t.pos, t.face (o nada: mira hacia donde va), t.suelo y t.planea; la velocidad sale sola
-   de cómo cambia la posición. titereCrear, titereBorrar, titeresPaso (cada fotograma, desde bucle.js). */
+   de cómo cambia la posición, o de t.velObj si la sabe (los remotos: la de su tramo entre dos posiciones, sin el
+   temblor de los fotogramas). titereCrear, titereBorrar, titeresPaso (cada fotograma, desde bucle.js). */
 const TIT_PIEZAS = [
   // pieza, partes del rig, articulación (en el personaje, en reposo)
   ['cuerpo', ['hero', 'face'], [0, 0, 0]],
@@ -111,10 +112,10 @@ function titeresPaso(time, dt) {
       titereBorrar(t);
       continue;
     }
-    // la velocidad, de cómo ha cambiado la posición (suavizada: quien lo mueve puede ir a saltos)
-    const kv = 1 - Math.exp(-12 * dt);
+    // la velocidad, la que digan o de cómo ha cambiado la posición (suavizada: quien lo mueve puede ir a saltos)
+    const kv = 1 - Math.exp(-(t.velObj ? 8 : 12) * dt);
     for (let a = 0; a < 3; a++) {
-      t.vel[a] = lerp(t.vel[a], dt > 0 ? (t.pos[a] - t.prev[a]) / dt : 0, kv);
+      t.vel[a] = lerp(t.vel[a], t.velObj ? t.velObj[a] : dt > 0 ? (t.pos[a] - t.prev[a]) / dt : 0, kv);
       t.prev[a] = t.pos[a];
     }
     t.sp = Math.hypot(t.vel[0], t.vel[2]);
