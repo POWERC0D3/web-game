@@ -73,3 +73,126 @@ const AGUA_DIA = [0x2f5566, 0x3f6e80, 0x5a8c9a, 0x79a9b2, 0x9cc3c7, 0xc4dcdc, 0x
 );
 const PACK = PAL.map(h => ((h >> 16) & 255) + ((h >> 8) & 255) * 256 + (h & 255) * 65536);
 const DR = [40, 40, 41, 41, 43, 44, 45, 46, 47, 48, 49, 38, 39, 39];
+
+/* ---- colores de los mapas de arte (mundo/mapas-arte.js) ----
+   Van detrás de los 64 de siempre: PA.nombre es su índice en PAL_TODO (64, 65…), y se usan igual que los de PAL en
+   las rampas de los prototipos y de los materiales del terreno. El juego no los ve tal cual: cada píxel acaba en el
+   color más cercano de la paleta con la que se dibuja (64 colores); la de cada mapa de arte la elige el mapa
+   (arte.paleta, en mapas-arte.js). Los nuevos, siempre al final (no se mueven los índices de los que ya hay). */
+const PAL_ARTE = {
+  // cielo del alba: azules hondos, nubes azuladas y rosas
+  cieloNoche: 0x101a3e,
+  cieloHondo: 0x2c3c8e,
+  cieloAzul: 0x3e55b4,
+  cieloMedio: 0x5671cc,
+  cieloClaro: 0x7e98de,
+  nubeAzul: 0xa9b8ea,
+  nubeRosa: 0xf2a6ba,
+  nubeRosaClara: 0xf9cfd6,
+  nubeRosaHonda: 0xd97f9c,
+  // castillo: piedra blanca y crema con sombra rosada, tejados azules, ventanas y banderín
+  muroLuz: 0xfffaf2,
+  muro: 0xf6e6dc,
+  muroSombra: 0xe4c6c0,
+  muroHondo: 0xc19aa6,
+  muroOscuro: 0x8e6f86,
+  tejado1: 0x1e2266,
+  tejado2: 0x2f3590,
+  tejado3: 0x4a50b8,
+  tejado4: 0x7276d6,
+  ventana: 0x9c3e3a,
+  ventanaLuz: 0xffc46a,
+  banderin: 0xf07a92,
+  // peñasco y agujas rosas
+  rocaRosaLuz: 0xfbdcd2,
+  rocaRosa: 0xefbcb6,
+  rocaRosaMedia: 0xdc9ea2,
+  rocaRosaSombra: 0xb87c8c,
+  rocaRosaHonda: 0x8a5872,
+  // prado del castillo: verdes vivos, musgo, arbustos oscuros, camino claro y flores
+  cesped1: 0x1c4a34,
+  cesped2: 0x2b6a3a,
+  cesped3: 0x438c3c,
+  cesped4: 0x67ac42,
+  cesped5: 0x94c84e,
+  cesped6: 0xc2e06a,
+  musgo1: 0x7fb63a,
+  musgo2: 0xb4d852,
+  arbusto1: 0x12302c,
+  arbusto2: 0x1d4436,
+  arbusto3: 0x2d5c42,
+  arbusto4: 0x4a7a4a,
+  camino1: 0xf4ead4,
+  camino2: 0xe0cfb2,
+  camino3: 0xc4ae94,
+  florAmarilla: 0xf8cc3a,
+  florAmarillaLuz: 0xffe68a,
+  florBlanca: 0xfff8ee,
+  florAzul: 0x9ec4f4,
+  florRojo: 0xd8343a,
+  // amapolas: rojos, tallos, cielo de verano, cúmulos y la casita
+  amapola1: 0x6e0812,
+  amapola2: 0xa80e1c,
+  amapola3: 0xd81c26,
+  amapola4: 0xf4422e,
+  amapola5: 0xff7a5a,
+  tallo1: 0x1a3018,
+  tallo2: 0x2c4a22,
+  tallo3: 0x48682c,
+  tallo4: 0x6e8a36,
+  veranoHondo: 0x1e4f78,
+  veranoAzul: 0x2f6c98,
+  veranoMedio: 0x4a8ab4,
+  veranoClaro: 0x78acd0,
+  cumulo1: 0xffffff,
+  cumulo2: 0xeef2f8,
+  cumulo3: 0xd2dcea,
+  cumulo4: 0xa9b8cc,
+  cumulo5: 0x7e90aa,
+  casaLuz: 0xfbf7f0,
+  casa: 0xe8e0d6,
+  casaSombra: 0xb8aea6,
+  tejaGris1: 0x6c6a6c,
+  tejaGris2: 0x98969a,
+  tejaGris3: 0xc6c4c6,
+  // templo colgante: roca parda, musgo, laca roja, tejas de pizarra, piedra gris, cascadas y niebla del abismo
+  pardo1: 0x2a2224,
+  pardo2: 0x44342e,
+  pardo3: 0x64503f,
+  pardo4: 0x8a6e54,
+  pardo5: 0xb09272,
+  liquen1: 0x3c6a2a,
+  liquen2: 0x5e9630,
+  liquen3: 0x8cbe3e,
+  liquen4: 0xc4e060,
+  laca1: 0x5a1416,
+  laca2: 0x8e2420,
+  laca3: 0xbc3a2c,
+  laca4: 0xe0644a,
+  pizarra1: 0x1a1e28,
+  pizarra2: 0x2c3240,
+  pizarra3: 0x48505e,
+  losa1: 0x5e5c58,
+  losa2: 0x86847c,
+  losa3: 0xaeaaa0,
+  losa4: 0xd4d0c4,
+  niebla1: 0x16243a,
+  niebla2: 0x2a3e5a,
+  niebla3: 0x4a6684,
+  niebla4: 0x7c98b4,
+  niebla5: 0xb4c8da,
+  espuma: 0xeef6fa,
+  oroTemplo: 0xe8b84a,
+  estanque1: 0x1e4e5a,
+  estanque2: 0x2f7280,
+  estanque3: 0x58a0a8,
+  nenufar: 0x4e9640,
+  florRosa: 0xf08cc0
+};
+const PA = {};
+const PAL_TODO = PAL.slice();
+for (const [k, h] of Object.entries(PAL_ARTE)) {
+  PA[k] = PAL_TODO.length;
+  PAL_TODO.push(h);
+}
+const PACK_TODO = PAL_TODO.map(h => ((h >> 16) & 255) + ((h >> 8) & 255) * 256 + (h & 255) * 65536);

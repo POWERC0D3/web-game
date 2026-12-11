@@ -37,15 +37,18 @@ function terAnillo(T) {
   // (πr² + 4·16·r + 16²) / 16²): con radios de vista grandes, lo más lejano se queda sin splats, sin cargar y quitar sin fin
   const rv = T.radio ?? terRadioVisto(), // (T.radio: uno más corto, al preparar una zona antes de llegar: instancias)
     rmax = (Math.sqrt(4096 + 4 * Math.PI * 256 * (A.celdas - 1)) - 64) / (2 * Math.PI),
-    rc = Math.min(rv + A.margen, rmax - A.histeresis),
+    // (un terreno pequeño que cabe entero en el espacio, como una isla de arte: todas sus celdas, siempre)
+    entero = T.limites && (T.limites[2] - T.limites[0]) * (T.limites[3] - T.limites[1]) <= A.celdas,
+    rc = entero ? 1e5 : Math.min(rv + A.margen, rmax - A.histeresis),
     rd = rc + A.histeresis;
   T.rc = rc;
   T.rd = rd;
   // las celdas del cuadrado que rodea el círculo de quitar
-  const cx0 = Math.floor((x - rd - T.x) / TER_CELDA),
-    cx1 = Math.floor((x + rd - T.x) / TER_CELDA),
-    cz0 = Math.floor((z - rd - T.z) / TER_CELDA),
-    cz1 = Math.floor((z + rd - T.z) / TER_CELDA),
+  const L = T.limites || [-1e9, -1e9, 1e9, 1e9],
+    cx0 = Math.max(L[0], Math.floor((x - rd - T.x) / TER_CELDA)),
+    cx1 = Math.min(L[2] - 1, Math.floor((x + rd - T.x) / TER_CELDA)),
+    cz0 = Math.max(L[1], Math.floor((z - rd - T.z) / TER_CELDA)),
+    cz1 = Math.min(L[3] - 1, Math.floor((z + rd - T.z) / TER_CELDA)),
     quiere = [];
   let huecos = 0;
   for (let cz = cz0; cz <= cz1; cz++)

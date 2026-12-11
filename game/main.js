@@ -32,6 +32,8 @@
 //@include mundo/instancia-canones.js
 //@include mundo/instancia-flores.js
 //@include mundo/instancia-orbes.js
+//@include mundo/mapas-arte.js
+//@include mundo/mapa-castillo.js
 //@include mundo/puertas.js
 //@include mundo/pincel.js
 //@include mundo/vidriera.js

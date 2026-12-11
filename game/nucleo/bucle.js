@@ -134,6 +134,7 @@ function frame(now) {
   mapHover();
   mapaMundoPaso(); // (en un mundo, el mapa es una imagen 2D: ui/mapa-mundo.js)
   zonaPaso(dtR); // (cambiar de zona: mundo/zonas.js)
+  artePaso(dtR); // (la dirección de arte de los mapas de arte: mundo/mapas-arte.js)
   viajePaso();
   {
     const show =

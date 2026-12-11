@@ -191,8 +191,9 @@ function tpCelda(e) {
         u = (x - x0) / paso,
         v = (z - z0) / paso,
         [h, nx, ny, nz] = sitio(u, v),
-        m = materialEn(u, v, gi, gj),
-        l =
+        m = materialEn(u, v, gi, gj);
+      if (m.nada) continue; // (vacío: el borde de una isla flotante, sin suelo)
+      const l =
           0.25 +
           0.45 * luz(nx, ny, nz) +
           (tpMancha(x, z, 0.7, 3) - 0.5) * 0.3 +
@@ -275,7 +276,7 @@ function tpCelda(e) {
         u = (x - x0) / paso,
         v = (z - z0) / paso,
         m = materialEn(u, v, gi, gj);
-      if (!m.hierba) continue;
+      if (!m.hierba || m.nada) continue;
       const [h, , ny] = sitio(u, v);
       if (aguaEn(u, v) > h - 0.02) continue; // (no bajo el agua)
       if (tpAzar(gi, gj, 23) > m.hierba * Math.min(1, Math.max(0, (ny - 0.6) * 4))) continue;
@@ -290,7 +291,8 @@ function tpCelda(e) {
           ci = Math.min(rampa.length - 1, Math.floor(f * 3.2 + tpAzar(gi + s, gj, 27) * 1.4)),
           color =
             arriba && flor ? pal[m.florRampa[Math.floor(tpAzar(gi, gj, 28) * m.florRampa.length)]] : pal[rampa[ci]],
-          rr = arriba && flor ? 0.034 * 0.034 : 0.03 * 0.03;
+          rf = 0.034 * (m.florTam || 1),
+          rr = arriba && flor ? rf * rf : 0.03 * 0.03;
         splat(
           x + (tpAzar(gi, gj, 30 + s) - 0.5) * 0.02 * f,
           h - 0.02 + alto * f,
@@ -298,7 +300,7 @@ function tpCelda(e) {
           rr,
           0,
           0,
-          rr,
+          arriba && flor && m.florTam ? rr * 0.3 : rr, // (las flores grandes, como copas: más anchas que altas)
           0,
           rr,
           color,

@@ -52,13 +52,31 @@ const TER_MATS = [
   { nombre: 'arenisca', suelo: [18, 19, 59, 60], hierba: 0.02, hierbaRampa: [16, 17, 18], florRampa: [59] }
 ];
 const TER_MAT = Object.fromEntries(TER_MATS.map((m, k) => [m.nombre, k]));
+// los materiales sin suelo (nada: true): ni se dibujan ni se pisan (los añade mundo/mapas-arte.js)
+const TER_NADA = new Set();
+// añadir materiales (al final, para no mover los números de los que ya hay): devuelve su número
+function terMaterial(def) {
+  if (TER_MAT[def.nombre] !== undefined) return TER_MAT[def.nombre];
+  TER_MATS.push(def);
+  TER_MAT[def.nombre] = TER_MATS.length - 1;
+  if (def.nada) TER_NADA.add(TER_MATS.length - 1);
+  return TER_MATS.length - 1;
+}
 const TERRENOS = [];
 const terClave = (cx, cz) => cx + ',' + cz;
 const terCuantizar = h => Math.round(h * 100) / 100; // las alturas van en cm (así el archivo las guarda exactas)
 
-function terrenoNuevo(nombre, x, z, { fuente = null, limites = null, listo = null, alEditar = null } = {}) {
+// (lat, hierba: otra separación de los splats del suelo y de las matas, si este terreno la quiere: TER_LAT, TER_HIERBA)
+function terrenoNuevo(
+  nombre,
+  x,
+  z,
+  { fuente = null, limites = null, listo = null, alEditar = null, lat = 0, hierba = 0 } = {}
+) {
   const T = {
     nombre,
+    lat: lat || TER_LAT,
+    hierba: hierba || TER_HIERBA,
     x,
     z,
     fuente,
@@ -156,6 +174,8 @@ function terrenoAltura(T, x, z) {
     M = TER_N + 1,
     k = i + j * M,
     A = c.alt;
+  // (en el vacío no hay suelo: el borde de una isla flotante. Cuenta el punto más cercano)
+  if (TER_NADA.size && TER_NADA.has(c.mat[k + (fu > 0.5 ? 1 : 0) + (fv > 0.5 ? M : 0)])) return null;
   return (A[k] * (1 - fu) + A[k + 1] * fu) * (1 - fv) + (A[k + M] * (1 - fu) + A[k + M + 1] * fu) * fv;
 }
 
@@ -258,7 +278,7 @@ function terHilos() {
         TER_HILOS.enCurso.clear();
         terRepartir();
       };
-      w.postMessage({ tipo: 'config', mats: TER_MATS, pal: PACK, sol: SOL_MAPA });
+      w.postMessage({ tipo: 'config', mats: TER_MATS, pal: PACK_TODO, sol: SOL_MAPA });
       TER_HILOS.lista.push(h);
     }
   } catch (err) {
@@ -296,8 +316,8 @@ function terrenoEntrada(T, c) {
       alt[a + b * M] = v.alt[k];
       mat[a + b * M] = v.mat[k];
     }
-  const K = Math.round(TER_CELDA / TER_LAT),
-    KH = Math.round(TER_CELDA / TER_HIERBA);
+  const K = Math.round(TER_CELDA / T.lat),
+    KH = Math.round(TER_CELDA / T.hierba);
   return {
     x0: T.x + c.cx * TER_CELDA,
     z0: T.z + c.cz * TER_CELDA,
@@ -305,10 +325,10 @@ function terrenoEntrada(T, c) {
     paso: TER_PASO,
     alt,
     mat,
-    lat: TER_LAT,
+    lat: T.lat,
     ix0: c.cx * K,
     iz0: c.cz * K,
-    hierba: TER_HIERBA,
+    hierba: T.hierba,
     hx0: c.cx * KH,
     hz0: c.cz * KH,
     agua: c.agua ? c.agua.slice() : null,
@@ -353,7 +373,7 @@ function terRepartir() {
         const pd = protoDatos(p.proto);
         p.d = pd.datos;
       }
-      const r = tpCelda(Object.assign(e, { mats: TER_MATS, pal: PACK, sol: SOL_MAPA }));
+      const r = tpCelda(Object.assign(e, { mats: TER_MATS, pal: PACK_TODO, sol: SOL_MAPA }));
       terCeldaHecha(tarea, r, performance.now() - t0);
       continue;
     }
@@ -424,7 +444,9 @@ function terrenoPaso() {
       }
       T.pendientes--;
       if (c.vez !== vez || c.estado !== 'generando') continue;
-      let i0 = espacioPedir(r.n, { fila: true });
+      // (una celda sin nada que dibujar, como una de vacío alrededor de una isla de arte: lista, sin tramo)
+      let i0 = r.n ? espacioPedir(r.n, { fila: true }) : -1;
+      if (!r.n) i0 = 0;
       // sin sitio: fuera la celda con splats más lejana (si está más lejos que esta) y otra vez
       while (i0 < 0) {
         const lejos = terMasLejana(T, terDistancia(T, c));
@@ -437,8 +459,10 @@ function terrenoPaso() {
         continue;
       }
       const tc = performance.now();
-      G.D.set(r.datos, i0 * 16);
-      espacioMarcar(i0, r.n);
+      if (r.n) {
+        G.D.set(r.datos, i0 * 16);
+        espacioMarcar(i0, r.n);
+      } else i0 = -1;
       Object.assign(c, {
         i0,
         n: r.n,

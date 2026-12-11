@@ -118,8 +118,10 @@ const TIEMPO = { escala: 1, pausa: false, reloj: 0 };
 // aparecer poco a poco: el mundo sale a tu alrededor hasta este radio (999 = apagado, todo entero). /renderdistance on|off
 // (durante la entrada al mundo crece desde 1: ver ENTRADA en nucleo/carga.js)
 // (entero: sin lo de la entrada; así el terreno por celdas tiene ya cargado lo que se irá viendo)
+// (un mapa de arte puede pedir su propio radio mientras estás en él: ZONA_VISTA.radio, de mundo/mapas-arte.js)
+const ZONA_VISTA = { radio: 0 };
 const radioCarga = (entero = false) => {
-  const r = GFX.gradual === false || GFX.radius >= 99 ? 999 : GFX.radius;
+  const r = ZONA_VISTA.radio || (GFX.gradual === false || GFX.radius >= 99 ? 999 : GFX.radius);
   return ENTRADA.fase && r < 999 && !entero ? Math.min(r, ENTRADA.r) : r;
 };
 if (!(GFX.outline >= 14 && GFX.outline <= 120)) GFX.outline = 60;

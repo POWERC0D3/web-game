@@ -67,7 +67,7 @@ function stepDia(dt, base) {
   WX.ultDia = WX.day;
   WX.ultBase = base;
 }
-const SKY = [
+const SKY_BASE = [
   // [fase, multiplicar(tinte), fondo(cielo), brillo]
   [0.0, [150, 160, 210], [6, 6, 18], 0.82],
   [0.08, [255, 196, 120], [120, 60, 30], 0.95],
@@ -80,7 +80,10 @@ const SKY = [
   [0.68, [150, 160, 210], [6, 6, 18], 0.82],
   [1.0, [150, 160, 210], [6, 6, 18], 0.82]
 ];
+// (un mapa de arte puede traer su propio cielo, con las mismas columnas: SKY_ZONA, de mundo/mapas-arte.js)
+let SKY_ZONA = null;
 function skyAt(d) {
+  const SKY = SKY_ZONA || SKY_BASE;
   for (let k = 0; k < SKY.length - 1; k++) {
     const [a, m0, b0, l0] = SKY[k],
       [b, m1, b1, l1] = SKY[k + 1];
