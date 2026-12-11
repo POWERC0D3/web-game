@@ -49,7 +49,8 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Ciclo de día y clima | `game/mundo/dia-y-clima.js` |
 | Cómo aparece el mundo: «aparecer poco a poco» es el efecto general (todo, también los mapas nuevos; radio `radioCarga()`, `/radio on|off`); «subir de golpe» solo lo tienen las islitas de `ISLETS` y se aplica a mano, cuando se pida (distancia `GFX.pop`) | `game/mundo/carga-de-islas.js` (efecto en el shader: `u_isle`, `u_islets`, `u_main`) |
 | Personajes (datos), paletas del parapente | `game/personajes/` |
-| Movimiento, salto, parapente (física), cámara del jugador | `game/jugador/jugador.js` |
+| Movimiento, salto, parapente (física), cámara del jugador. La física (`stepHero`) no lee las teclas: lee la orden del fotograma (`ordenDeTeclas()`: `{ ix, iz, giro, salto, saltoYa, bajar, dash, voltereta }`), que puede dar también un bot o, con el online, el servidor | `game/jugador/jugador.js` |
+| Los jugadores de la zona (`jugadores`, por id; tú eres `yo`, el mismo objeto que `hero`) y el más cercano a un punto (`jugadorCerca`). Lo que tiene que ver con varios jugadores lo usa: los mobs se mueven si hay alguien a menos de `MOB_LEJOS`, los slimes van a por el más cercano, los animales huyen de él, y `I.dentro` de las instancias usa `yo` | `game/nucleo/estado.js` |
 | Volver a base (B, canalizando) y guardar la última posición | `game/jugador/volver-a-base.js` |
 | Personalidad: saludo al acercar la cámara, aburrimiento tras 20 s quieto, rastro y huellas de cada uno | `game/personajes/personalidad.js` |
 | Pantalla de carga (en un Worker) y sus avisos; la entrada al mundo al acabar (caes del cielo y el mundo se genera desde ahí: `ENTRADA`) | `carga/carga.js`, `game/nucleo/carga.js` |

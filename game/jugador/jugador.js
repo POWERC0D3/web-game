@@ -123,23 +123,35 @@ function respawn() {
   cam.tz = hero.z;
   Snd.chime();
 }
-function stepHero(dt, t) {
-  let ix = 0,
-    iz = 0;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
-  ix += jx;
-  iz += jy;
+/* La orden de cada fotograma: lo que quiere hacer el jugador, sacado de las teclas, el mando táctil y la cámara. La
+   física (stepHero) solo lee la orden: así la puede dar un bot, una repetición o, con el online, el servidor. Lo que
+   va en cola (saltar, dash, voltereta) se gasta aquí. */
+function ordenDeTeclas() {
+  const k = (...c) => (c.some(x => keys.has(x)) ? 1 : 0),
+    O = {
+      ix: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + jx, // (sin normalizar: el mando táctil da menos de 1)
+      iz: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + jy,
+      giro: cam.yaw, // (desde dónde mira la cámara: delante es hacia allí)
+      salto: jumpHeld,
+      saltoYa: jumpQ,
+      bajar: keys.has('KeyC'),
+      dash: dashQ,
+      voltereta: rollQ
+    };
+  jumpQ = dashQ = rollQ = false;
+  return O;
+}
+function stepHero(dt, t, O = ordenDeTeclas()) {
+  let ix = O.ix,
+    iz = O.iz;
   const il = Math.min(1, Math.hypot(ix, iz));
   if (il > 0) {
     const l = Math.hypot(ix, iz);
     ix /= l;
     iz /= l;
   }
-  const sy = Math.sin(cam.yaw),
-    cy = Math.cos(cam.yaw);
+  const sy = Math.sin(O.giro),
+    cy = Math.cos(O.giro);
   const wx = ix * cy - iz * sy,
     wz = -ix * sy - iz * cy;
   const pvx = hero.vx,
@@ -164,7 +176,7 @@ function stepHero(dt, t) {
   const wish = mx * il;
   // salto (mantener = bhop): se salta ANTES de aplicar fricción
   let jumped = false;
-  if ((jumpHeld || jumpQ) && hero.ground && ST.v >= ST.jump) {
+  if ((O.salto || O.saltoYa) && hero.ground && ST.v >= ST.jump) {
     ST.v -= ST.jump;
     ST.wait = 0.35;
     hero.vy = wet ? 2.6 : MV.jump;
@@ -176,7 +188,7 @@ function stepHero(dt, t) {
     jumped = true;
     Snd.jump();
   }
-  if (jumpQ && !jumped && !hero.ground) {
+  if (O.saltoYa && !jumped && !hero.ground) {
     hero.jbuf = G.now;
     hero.jbufF = G.fr;
   }
@@ -198,7 +210,6 @@ function stepHero(dt, t) {
     Snd.jump();
     Snd.burst(900, 0.12, 0.2);
   }
-  jumpQ = false;
   if (hero.ground) {
     const spd = Math.hypot(hero.vx, hero.vz);
     if (spd > 0) {
@@ -224,9 +235,9 @@ function stepHero(dt, t) {
       accelerate((ix * cy - giz * sy) / gil, (-ix * sy - giz * cy) / gil, mx * Math.min(1, gil), MV.air, MV.airCap, dt);
   } else if (il > 0) accelerate(wx, wz, wish, MV.air, MV.airCap, dt);
   // dash (o la técnica que haya en Shift)
-  if (dashQ && EQUIP.Shift && EQUIP.Shift !== 'dash') {
+  if (O.dash && EQUIP.Shift && EQUIP.Shift !== 'dash') {
     castDash(EQUIP.Shift, il > 0 ? [wx, wz] : null);
-    dashQ = false;
+    O.dash = false;
   }
   if (ABX.comet > 0) {
     ABX.comet -= dt;
@@ -234,7 +245,7 @@ function stepHero(dt, t) {
     hero.vz = ABX.cdir[1] * 13;
     if (!hero.ground) hero.vy = Math.max(hero.vy, 0);
   }
-  if (dashQ && hero.dashT <= 0 && (hero.ground || !hero.airDashed)) {
+  if (O.dash && hero.dashT <= 0 && (hero.ground || !hero.airDashed)) {
     let dx = wx,
       dz = wz;
     if (il === 0) {
@@ -251,10 +262,10 @@ function stepHero(dt, t) {
     hero.dashFx = 0.25;
     Snd.dash();
   }
-  dashQ = false;
+  O.dash = false;
   // voltereta (Ctrl): rueda hacia donde vas, rápida y corta
   hero.rollCD = Math.max(0, (hero.rollCD || 0) - dt);
-  if (rollQ && hero.ground && !(hero.roll > 0) && hero.rollCD <= 0 && ST.v >= 10) {
+  if (O.voltereta && hero.ground && !(hero.roll > 0) && hero.rollCD <= 0 && ST.v >= 10) {
     let dx = wx,
       dz = wz;
     if (il === 0) {
@@ -270,11 +281,11 @@ function stepHero(dt, t) {
     Snd.swish();
     Snd.burst(300, 0.18, 0.1, 'lowpass');
   }
-  if (rollQ && EQUIP.Shift && EQUIP.Shift !== 'roll') {
+  if (O.voltereta && EQUIP.Shift && EQUIP.Shift !== 'roll') {
     castDodge(EQUIP.Shift, il > 0 ? [wx, wz] : null);
-    rollQ = false;
+    O.voltereta = false;
   }
-  rollQ = false;
+  O.voltereta = false;
   if (hero.roll > 0) {
     hero.roll -= dt;
     if (hero.ground) {
@@ -332,7 +343,7 @@ function stepHero(dt, t) {
       !ADM.fly &&
       !(ABX.phoenix > 0) &&
       !hero.gliding &&
-      jumpHeld &&
+      O.salto &&
       (below > 2 * JH || (overFire && below > 0.3)) &&
       hero.vy < 0.6 &&
       ST.v > 5
@@ -345,7 +356,7 @@ function stepHero(dt, t) {
       ST.v -= ST.glide * dt;
       ST.wait = 0.35;
     }
-    if (hero.gliding && (below < 0.2 || (!hero.planeoAuto && (!jumpHeld || ST.v <= 0)))) hero.gliding = false;
+    if (hero.gliding && (below < 0.2 || (!hero.planeoAuto && (!O.salto || ST.v <= 0)))) hero.gliding = false;
     // hoguera: el aire caliente solo te sube si llevas el planeador abierto encima
     hero.inGeyserNow = overFire && hero.gliding;
     for (const [k, [gx, gz, gy]] of GEYSERS.entries()) {
@@ -362,11 +373,7 @@ function stepHero(dt, t) {
       }
     }
     if (hero.gliding) {
-      const pin = clamp(
-          (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) + jy,
-          -1,
-          1
-        ),
+      const pin = clamp(O.iz, -1, 1),
         gs0 = Math.hypot(hero.vx, hero.vz),
         // atrás (S) no da la vuelta: levanta el morro como un ala delta, cambia velocidad por algo de altura y frena;
         // ya lento, cae despacio (casi en pérdida)
@@ -410,7 +417,7 @@ function stepHero(dt, t) {
         hero.vz *= k;
       }
     } else if (ABX.phoenix > 0) {
-      const up = (jumpHeld ? 1 : 0) - (keys.has('KeyC') ? 1 : 0);
+      const up = (O.salto ? 1 : 0) - (O.bajar ? 1 : 0);
       hero.vy += ((up ? up * 5 : 0.6) - hero.vy) * (1 - Math.exp(-4 * dt));
       if (il > 0) accelerate(wx, wz, 7.5, 6, 99, dt);
       const fs = Math.hypot(hero.vx, hero.vz);
@@ -419,7 +426,7 @@ function stepHero(dt, t) {
         hero.vz *= 7.5 / fs;
       }
     } else if (ADM.fly) {
-      hero.vy = ((jumpHeld ? 1 : 0) - (keys.has('KeyC') ? 1 : 0)) * 4.5;
+      hero.vy = ((O.salto ? 1 : 0) - (O.bajar ? 1 : 0)) * 4.5;
       if (il > 0) accelerate(wx, wz, mx * 1.6, MV.accel, 99, dt);
       const fs = Math.hypot(hero.vx, hero.vz);
       if (fs > 0) {
@@ -442,7 +449,7 @@ function stepHero(dt, t) {
       hero.wallJumped = false;
       hero.land = Math.min(1, -hero.vy / 5);
       hero.vy = 0;
-      if (!jumpHeld) Snd.land();
+      if (!O.salto) Snd.land();
     }
     if (hero.y < -14 && !bajadaActiva()) respawn();
   } else hero.y = lerp(hero.y, fy, 1 - Math.exp(-20 * dt));

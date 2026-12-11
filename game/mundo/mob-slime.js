@@ -173,11 +173,12 @@ mobTipo('slime', {
       else if ((m.t -= dt) <= 0) {
         m.est = 'carga';
         m.t = 0.22;
-        const dx = hero.x - p[0],
-          dz = hero.z - p[2],
-          d = Math.hypot(dx, dz);
+        const J = jugadorCerca(p[0], p[2], m.mapa), // (va a por el jugador más cercano)
+          dx = J ? J.j.x - p[0] : 0,
+          dz = J ? J.j.z - p[2] : 0,
+          d = J ? J.d : Infinity;
         let ox, oz;
-        if (d < SLIME_VE && mapaEn(hero.x, hero.z) === m.mapa) {
+        if (d < SLIME_VE) {
           // hacia ti (si ya está encima, un saltito en el sitio)
           const paso = Math.min(Math.max(0, d - T.r - 0.35), 1.6);
           ox = p[0] + (dx / (d || 1)) * paso;

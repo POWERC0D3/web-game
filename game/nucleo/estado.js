@@ -29,6 +29,20 @@ const hero = {
   bob: 0,
   lastStep: 0
 };
+/* Los jugadores de la zona, por id: tú (yo, que es el mismo objeto que hero) y, con el online, los demás (con x, y, z,
+   como hero). El código nuevo que tenga que ver con varios jugadores usa jugadores; el de siempre sigue con hero. */
+const yo = 'yo',
+  jugadores = new Map([[yo, hero]]);
+// el jugador más cercano a (x, z) en horizontal, en el mismo mapa si se dice: { j, id, d } (o null si no hay ninguno)
+function jugadorCerca(x, z, mapa = null) {
+  let mejor = null;
+  for (const [id, j] of jugadores) {
+    if (mapa && mapaEn(j.x, j.z) !== mapa) continue;
+    const d = Math.hypot(j.x - x, j.z - z);
+    if (!mejor || d < mejor.d) mejor = { j, id, d };
+  }
+  return mejor;
+}
 const ZMIN = 0.3,
   ZMAX = 1.5,
   ZFOCUS = ZMAX * 0.8, // el zoom empieza un 20 % por debajo del máximo alejamiento

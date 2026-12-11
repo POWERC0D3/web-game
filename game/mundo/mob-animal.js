@@ -65,11 +65,11 @@ mobTipo('animal', {
     const A = ANIMALES[m.especie],
       p = m.pos,
       suelo = groundAt(p[0], p[2], p[1] + 0.3) ?? p[1],
-      dh = Math.hypot(hero.x - p[0], hero.z - p[2]),
-      cerca = dh < ANIMAL_HUYE && mapaEn(hero.x, hero.z) === m.mapa;
-    // el cerebro: quieto un rato → va a otro sitio de su zona; si te acercas, se aleja de ti deprisa
+      J = jugadorCerca(p[0], p[2], m.mapa), // (huye del jugador más cercano)
+      cerca = J && J.d < ANIMAL_HUYE;
+    // el cerebro: quieto un rato → va a otro sitio de su zona; si alguien se acerca, se aleja deprisa
     if (cerca && m.est !== 'huye') {
-      const a = Math.atan2(p[0] - hero.x, p[2] - hero.z) + animalAzar(-0.5, 0.5);
+      const a = Math.atan2(p[0] - J.j.x, p[2] - J.j.z) + animalAzar(-0.5, 0.5);
       m.destino = [p[0] + Math.sin(a) * 2, p[2] + Math.cos(a) * 2];
       m.est = 'huye';
       m.t = 1.6;

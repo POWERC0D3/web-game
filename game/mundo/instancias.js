@@ -17,7 +17,6 @@
    entidades(I) → [{ id, proto, pos, giro, escala }], sitios(I) → { nombre: [x, y, z] }, y para precalentarlas:
    protos (los de sus entidades y mobs) y piezas (los de las piezas de sus celdas) }). */
 const INST = { lista: new Map(), sig: 1, huecos: 8, ultima: null, invitados: 0 };
-const INST_YO = 'yo'; // (tú en I.dentro; los demás, con el online, por su nombre)
 const INST_Z0 = 6000,
   INST_PASO = 1000;
 const INST_TIPOS = {};
@@ -94,7 +93,7 @@ function instCrear(tipo, semilla = instSemilla()) {
       vuelta: null, // { zona, pos: [x, y, z] }: a dónde vuelves al salir
       abiertos: new Set(), // los cofres ya abiertos (por su número en plan.cofres)
       vistos: new Set(), // los cofres ocultos que ya han salido
-      dentro: new Set(), // quién está dentro (INST_YO y, con el online, los demás)
+      dentro: new Set(), // quién está dentro (yo, de nucleo/estado.js, y con el online los demás)
       anim: [], // lo que se está moviendo (la tapa de un cofre al abrirse…)
       creada: performance.now(),
       ms: { plan: 0 }
@@ -154,7 +153,7 @@ function instCerrar(I) {
 function instDejar(id) {
   const I = INST.lista.get(id);
   if (!I) return;
-  I.dentro.delete(INST_YO);
+  I.dentro.delete(yo);
   if (!I.dentro.size) return instOlvidar(id);
   if (I.abierta) instCerrar(I);
   const D = INST_TIPOS[I.tipo];
@@ -163,7 +162,7 @@ function instDejar(id) {
 // otros dentro, de mentira (para probar sin online: /instancia gente +n|-n). Si se van todos y tú no estás, se borra
 function instGente(I, n) {
   if (n > 0) for (let k = 0; k < n; k++) I.dentro.add(`invitado-${++INST.invitados}`);
-  else for (const q of [...I.dentro].filter(q => q !== INST_YO).slice(0, -n)) I.dentro.delete(q);
+  else for (const q of [...I.dentro].filter(q => q !== yo).slice(0, -n)) I.dentro.delete(q);
   if (!I.dentro.size) instOlvidar(I.id);
 }
 // borrarla del todo
@@ -253,7 +252,7 @@ function instViajePaso(dt) {
     instSinFoco(V.destino);
     const I = instAqui();
     if (I) {
-      I.dentro.add(INST_YO);
+      I.dentro.add(yo);
       if (I.dentro.size > 1)
         toast(I.dentro.size === 2 ? 'Hay alguien más dentro.' : `Hay ${I.dentro.size - 1} más dentro.`);
     }
@@ -477,7 +476,7 @@ function instDesdeFicha(f) {
   I.puerta = f.puerta;
   for (const k of f.abiertos) I.abiertos.add(k);
   for (const k of f.vistos) I.vistos.add(k);
-  for (const q of f.dentro) if (q !== INST_YO) I.dentro.add(q);
+  for (const q of f.dentro) if (q !== yo) I.dentro.add(q);
   return I;
 }
 // un resumen de todo lo que sale de la semilla: el plan y los datos de cada celda (alturas, materiales, piezas, cosas),
