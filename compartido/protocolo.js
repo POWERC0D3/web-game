@@ -6,9 +6,9 @@
    Si cambia algo de aquí, se sube PROTO: el servidor echa a los clientes con otra versión («recarga la página»). */
 import { cuantPos, descuantPos } from './cuantizar.js';
 
-export const PROTO = 1;
+export const PROTO = 2;
 export const MSG = { ESTADO: 1, FOTO: 2 };
-export const TXT = { hora: 'hora', chat: 'chat', aviso: 'aviso' };
+export const TXT = { hora: 'hora', chat: 'chat', aviso: 'aviso', puerta: 'puerta', cofre: 'cofre' };
 export const BYTES = { estado: 'e', foto: 'f' }; // (los tipos con los que viajan los mensajes binarios)
 export const HZ = 20; // posiciones por segundo, en los dos sentidos
 
@@ -20,6 +20,7 @@ export const LIMITES = {
   velMax: 18, // m/s en horizontal (lo más rápido del juego, el cometa, va a 13), con margen
   saltoMax: 5, // m de una posición a la siguiente sin traspaso ni portal
   jugadoresSala: 50,
+  jugadoresInstancia: 20,
   cercanos: 15, // títeres dibujados como mucho
   radioCeldas: 3 // celdas de 16 m alrededor de las que llegan los demás
 };

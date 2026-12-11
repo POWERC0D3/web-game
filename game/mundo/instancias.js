@@ -206,6 +206,7 @@ function instViajar(destino, pos) {
   vbCancelar(true);
   keys.clear();
   instPreparar(destino, pos[0], pos[2]);
+  redPreparar(destino); // (y la sala del online a la que vas, si tiene)
   INST.viaje = { destino, pos, fase: 'tapa', t: 0, desde: [hero.x, hero.y, hero.z], listos: 0 };
   Snd.tone(300, 1200, 0.5, 0.03, 'sine');
   return true;
@@ -354,10 +355,12 @@ function instCofreMostrar(I, k) {
       1.2
     );
 }
-function instCofreAbrir(I, k) {
+// (mio: lo abres tú y te llevas el premio; si no, lo ha abierto otro del online y solo se ve abrirse)
+function instCofreAbrir(I, k, mio = true) {
   if (I.abiertos.has(k)) return;
   I.abiertos.add(k);
-  I.anim.push({ tipo: 'cofre', k, t: 0 });
+  if (mio) redCofre(I, k);
+  I.anim.push({ tipo: 'cofre', k, t: 0, mio });
   Snd.tone(220, 330, 0.35, 0.04, 'triangle');
 }
 // lo que da un cofre al acabar de abrirse
@@ -401,7 +404,7 @@ function instPaso(dt) {
       }
       if (f >= 1) {
         a.fin = true;
-        instPremio(I, a.k);
+        if (a.mio) instPremio(I, a.k);
       }
     }
   }

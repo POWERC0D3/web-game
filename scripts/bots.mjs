@@ -15,13 +15,19 @@ const args = process.argv.slice(2),
     return i >= 0 ? args[i + 1] : d;
   };
 
-export async function botEntrar(k, { url = 'ws://localhost:2567', mapa = 'prueba', nombre = `Bot_${k}` } = {}) {
+// (sala: el id de una sala concreta, como la de una instancia; si no, la del mapa)
+export async function botEntrar(
+  k,
+  { url = 'ws://localhost:2567', mapa = 'prueba', nombre = `Bot_${k}`, sala: id = null } = {}
+) {
   const cliente = new Client(url),
-    sala = await cliente.joinOrCreate('mundo', { mapa, nombre, proto: PROTO, pj: k % 8 }),
+    opc = { mapa, nombre, proto: PROTO, pj: k % 8 },
+    sala = await (id ? cliente.joinById(id, opc) : cliente.joinOrCreate('mundo', opc)),
     reloj = crearReloj(),
     bot = { k, sala, reloj, fotos: 0, vistos: 0, sec: 0, oido: [], intervalos: [] };
   sala.onMessage(TXT.chat, m => bot.oido.push(m));
   sala.onMessage(TXT.aviso, m => bot.oido.push({ aviso: m.txt }));
+  sala.onMessage(TXT.puerta, m => (bot.puerta = m));
   sala.onMessage(TXT.hora, m => reloj.muestra(m.t, m.s, Date.now()));
   sala.onMessage(BYTES.foto, b => {
     const f = decodificarFoto(b);

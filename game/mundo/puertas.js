@@ -119,13 +119,12 @@ function puertasBuscar() {
 
 /* ---------------- abrir, entrar, cerrar ---------------- */
 // el tipo de instancia de una puerta y su semilla: con azar propio de la puerta (por su id, el tramo de 10 minutos del
-// reloj común y cuántas veces se ha abierto), así sale igual para todos los que la vean. Con el online lo decidirá el
-// servidor (más adelante, que lo pueda decir la puerta)
-const PUERTA_TIPOS = ['canones', 'flores', 'orbes'];
+// reloj común y cuántas veces se ha abierto; compartido/instancias.js). Con el online lo sortea el servidor con la
+// misma cuenta (red/instancias-red.js); más adelante, que lo pueda decir la puerta
+const PUERTA_TIPOS = TIPOS_PUERTA;
 function puertaSorteo(P) {
   P.veces = (P.veces || 0) + 1;
-  const r = azar(MUNDO_SEMILLA, 'puerta', P.id, Math.floor(ahoraComun() / 600000), P.veces);
-  return { tipo: azarElegir(r, PUERTA_TIPOS), semilla: Math.floor(r() * 2147483647) };
+  return sorteoPuerta(MUNDO_SEMILLA, P.id, ahoraComun(), P.veces);
 }
 function puertaAbrir(P) {
   if (P.estado !== 'cerrada') return;
@@ -136,15 +135,31 @@ function puertaAbrir(P) {
   }
   llavesCambiar(-1);
   Object.assign(P, { estado: 'abriendo', t: 0, fase: 'llave', desde: [hero.x, hero.y + 0.55, hero.z] });
-  const { tipo, semilla } = puertaSorteo(P),
-    I = instCrear(tipo, semilla);
+  // con el online la instancia la sortea y la crea el servidor (llega por el estado: puertasRed); sin él, aquí
+  if (!redPuertaAbrir(P)) {
+    const { tipo, semilla } = puertaSorteo(P);
+    puertaInstancia(P, tipo, semilla);
+  }
+  puertaPoner(P, 'llave', 'llave', P.desde, P.e.giro + Math.PI / 2, { choca: false });
+  Snd.tone(600, 900, 0.25, 0.03, 'triangle');
+}
+// la instancia de una puerta (sala: la del online, si la tiene)
+function puertaInstancia(P, tipo, semilla, sala = null) {
+  const I = instCrear(tipo, semilla);
   I.puerta = P.id;
+  I.sala = sala;
   P.inst = I.id;
   // (se empieza a generar ya, alrededor de su entrada: al cruzar, casi todo está hecho)
   const [ex, ez] = INST_TIPOS[I.tipo].entrada(I);
   instPreparar(I.id, ex, ez);
-  puertaPoner(P, 'llave', 'llave', P.desde, P.e.giro + Math.PI / 2, { choca: false });
-  Snd.tone(600, 900, 0.25, 0.03, 'triangle');
+  return I;
+}
+// la abre otro (llega por el online): sin llave, el candado cae y las hojas se abren
+function puertaAbrirOtro(P) {
+  if (P.estado === 'cerrada')
+    Object.assign(P, { estado: 'abriendo', t: PUERTA_T.llave + PUERTA_T.gira + PUERTA_T.cae });
+  else if (P.estado === 'cerrando') puertaAbierta(P);
+  P.t = Math.max(P.t, 0);
 }
 // el sitio delante de la puerta, mirando a ella (donde vuelves al salir)
 const puertaDelante = P => {
@@ -160,6 +175,7 @@ function puertaEntrar(P) {
 
 /* ---------------- cada fotograma ---------------- */
 function puertasPaso(dt) {
+  puertasRed();
   puertasT -= dt;
   if (puertasT <= 0) {
     puertasT = 0.5;

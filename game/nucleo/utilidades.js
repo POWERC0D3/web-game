@@ -4,6 +4,7 @@ import { azar, azarHash, azarElegir, azarPesos } from './compartido/azar.js';
 import { crearReloj, diaEn, climaEn, EPOCA, DIA_MS, CLIMA_MS } from './compartido/reloj.js';
 import * as CUANT from './compartido/cuantizar.js';
 import * as PROTOCOLO from './compartido/protocolo.js';
+import { TIPOS_PUERTA, sorteoPuerta } from './compartido/instancias.js';
 
 /* Isla flotante: demo jugable sobre Ink Studio (MIT, Silicon Jungle).
    Mundo esculpido con SDF + splats, luces de paleta (K.light), viento, lluvia, nubes,

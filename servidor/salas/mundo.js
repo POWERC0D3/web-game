@@ -9,8 +9,10 @@
    - Posiciones (lo rápido, en binario: compartido/protocolo.js): cada cliente manda su ESTADO ~20 veces por segundo
      (se vigila: vigilarPose) y recibe 20 veces por segundo una FOTO con los jugadores cercanos (a ≤ radioCeldas celdas
      de 16 m, los LIMITES.cercanos más cercanos), sin él mismo.
+   - Puertas: { id } → el servidor sortea tipo y semilla (compartido/instancias.js), crea la sala de la instancia y
+     la pone en puertas (todos la ven abierta); responde { id, nueva } a quien la abrió. Se cierra al vaciarse.
    - Si alguien se cae, se le guarda el sitio 20 s (allowReconnection). */
-import { Room, ServerError } from '@colyseus/core';
+import { Room, ServerError, matchMaker } from '@colyseus/core';
 import { schema, t, MapSchema } from '@colyseus/schema';
 import {
   PROTO,
@@ -23,7 +25,9 @@ import {
   codificarFoto
 } from '../../compartido/protocolo.js';
 import { BIT } from '../../compartido/cuantizar.js';
-import { vigilarHora, vigilarPose, vigilarChat } from '../vigilar.js';
+import { sorteoPuerta } from '../../compartido/instancias.js';
+import { vigilarHora, vigilarPose, vigilarChat, vigilarPuerta } from '../vigilar.js';
+import { instanciaAlCerrar } from '../instancias.js';
 import { ESTADISTICAS } from '../estadisticas.js';
 
 export const Jugador = schema(
@@ -35,13 +39,24 @@ export const Jugador = schema(
   },
   'Jugador'
 );
+// una puerta de instancia abierta: lo que el servidor sorteó y la sala de su instancia
+export const Puerta = schema(
+  {
+    tipo: t.string(),
+    semilla: t.uint32(),
+    sala: t.string() // (el roomId de su sala «instancia»)
+  },
+  'Puerta'
+);
 export const EstadoMundo = schema(
   {
     mapa: t.string(),
-    jugadores: t.map(Jugador) // por sessionId
+    jugadores: t.map(Jugador), // por sessionId
+    puertas: t.map(Puerta) // las abiertas, por id de la puerta (el id de su marco en el mapa)
   },
   'EstadoMundo'
 );
+export const SEMILLA_MUNDO = 1; // (la misma que MUNDO_SEMILLA en el juego)
 
 export class SalaMundo extends Room {
   maxClients = LIMITES.jugadoresSala;
@@ -51,6 +66,10 @@ export class SalaMundo extends Room {
   sigId = 1;
   /** @type {Map<string, { x: number, y: number, z: number, giro: number, estado: number, fase: number, t: number, tpT?: number, malas: number, avisoT: number }>} */
   poses = new Map(); // por sessionId (no va en el estado de Colyseus: es lo rápido)
+  /** @type {Map<string, number>} */
+  veces = new Map(); // cuántas veces se ha abierto cada puerta (para el sorteo)
+  /** @type {Set<string>} */
+  abriendo = new Set(); // (puertas cuya sala se está creando)
 
   /** @param {{ mapa?: string }} opc */
   onCreate(opc) {
@@ -70,6 +89,11 @@ export class SalaMundo extends Room {
       if (r.aviso) return client.send(TXT.aviso, { txt: r.aviso });
       this.broadcast(TXT.chat, { id: j.id, txt: r.txt }, { except: client });
     });
+    if ('puertas' in this.state) {
+      // (las salas de instancia no tienen puertas)
+      this.state.puertas = new MapSchema();
+      this.onMessage(TXT.puerta, (client, m) => this.abrirPuerta(client, m));
+    }
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
     this.clock.setInterval(() => this.mandarFotos(), 1000 / HZ);
   }
@@ -156,6 +180,37 @@ export class SalaMundo extends Room {
       cerca.sort((a, b) => a.d - b.d);
       const lista = cerca.slice(0, LIMITES.cercanos).map(({ o }) => ({ id: o.id, ...o.p }));
       client.sendBytes(BYTES.foto, codificarFoto(t, lista));
+    }
+  }
+
+  /**
+   * Alguien abre una puerta con su llave: si ya está abierta, se le dice (y recupera la llave); si no, el servidor sortea
+   * tipo y semilla, crea su sala de instancia y la pone en el estado (todos la ven abierta). Al vaciarse la instancia,
+   * la puerta se cierra.
+   * @param {any} client @param {{ id?: string }} m
+   */
+  async abrirPuerta(client, m) {
+    const id = vigilarPuerta(client, m?.id);
+    if (!id || !this.state.jugadores.get(client.sessionId)) return;
+    if (this.state.puertas.has(id) || this.abriendo.has(id)) return client.send(TXT.puerta, { id, nueva: false });
+    this.abriendo.add(id);
+    try {
+      const veces = (this.veces.get(id) ?? 0) + 1;
+      this.veces.set(id, veces);
+      const { tipo, semilla } = sorteoPuerta(SEMILLA_MUNDO, id, Date.now(), veces),
+        sala = await matchMaker.createRoom('instancia', { tipo, semilla, puerta: id, mapa: this.state.mapa }),
+        P = new Puerta();
+      Object.assign(P, { tipo, semilla, sala: sala.roomId });
+      this.state.puertas.set(id, P);
+      instanciaAlCerrar(sala.roomId, () => {
+        if (this.state.puertas.get(id)?.sala === sala.roomId) this.state.puertas.delete(id);
+      });
+      client.send(TXT.puerta, { id, nueva: true });
+      console.log(`[${this.state.mapa}] puerta ${id} abierta: ${tipo} ${semilla} (sala ${sala.roomId})`);
+    } catch (e) {
+      console.error('no se pudo abrir la puerta', e);
+    } finally {
+      this.abriendo.delete(id);
     }
   }
 

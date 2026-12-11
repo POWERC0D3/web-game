@@ -1,11 +1,13 @@
 // @ts-check
 /* Monta el servidor del online (Colyseus sobre WebSocket) en un puerto. Lo usan servidor/index.js y las pruebas.
-   - Salas: «mundo» (un mapa del mundo compartido, hasta 50; se filtra por mapa).
+   - Salas: «mundo» (un mapa del mundo compartido, hasta 50; se filtra por mapa) e «instancia» (una por puerta
+     abierta: la crea la sala del mundo y se entra por su id).
    - GET /salud: { ok, proto, salas, jugadores, segundos } (para comprobar que está vivo). */
 import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { PROTO } from '../compartido/protocolo.js';
 import { SalaMundo } from './salas/mundo.js';
+import { SalaInstancia } from './salas/instancia.js';
 import { ESTADISTICAS } from './estadisticas.js';
 
 /** @param {number} puerto */
@@ -27,6 +29,7 @@ export async function arrancarServidor(puerto) {
     }
   });
   servidor.define('mundo', SalaMundo).filterBy(['mapa']);
+  servidor.define('instancia', SalaInstancia);
   await servidor.listen(puerto);
   return servidor;
 }

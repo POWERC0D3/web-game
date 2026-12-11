@@ -5,6 +5,7 @@ import { Client } from '@colyseus/sdk';
 import { arrancarServidor } from '../servidor/arrancar.js';
 import { PROTO, TXT, BYTES, codificarEstado, decodificarFoto } from '../compartido/protocolo.js';
 import { cuantEstado, BIT } from '../compartido/cuantizar.js';
+import { TIPOS_PUERTA } from '../compartido/instancias.js';
 
 const PUERTO = 25670,
   URL = `ws://localhost:${PUERTO}`;
@@ -101,5 +102,37 @@ test('servidor: chat (a los demás, como texto, una línea por segundo)', async 
   assert.ok(oidos[0].txt.startsWith('hola  <b>mundo</b>'));
   assert.equal(oidos[0].txt.length, 200);
   assert.equal(avisos.length, 1);
+  await Promise.all([a.leave(), b.leave()]);
+});
+test('servidor: puertas e instancias (sorteo, sala por id, cofres, se cierra al vaciarse)', async () => {
+  const a = await entrar({ nombre: 'Abre' }),
+    b = await entrar({ nombre: 'Mira' }),
+    resp = [];
+  a.onMessage(TXT.puerta, m => resp.push(m));
+  b.onMessage(TXT.puerta, m => resp.push({ ...m, b: true }));
+  a.send(TXT.puerta, { id: 'puerta-1' });
+  await espera(400);
+  assert.deepEqual(resp, [{ id: 'puerta-1', nueva: true }]);
+  const P = b.state.puertas.get('puerta-1');
+  assert.ok(P && TIPOS_PUERTA.includes(P.tipo) && P.semilla > 0 && P.sala);
+  b.send(TXT.puerta, { id: 'puerta-1' });
+  await espera(200);
+  assert.deepEqual(resp[1], { id: 'puerta-1', nueva: false, b: true });
+  // los dos entran en la instancia por su id
+  const ia = await new Client(URL).joinById(P.sala, { nombre: 'Abre', proto: PROTO, pj: 0 }),
+    ib = await new Client(URL).joinById(P.sala, { nombre: 'Mira', proto: PROTO, pj: 1 });
+  await espera(200);
+  assert.equal(ia.state.tipo, P.tipo);
+  assert.equal(ia.state.semilla, P.semilla);
+  assert.equal(ib.state.jugadores.size, 2);
+  ia.send(TXT.cofre, { k: 2 });
+  ia.send(TXT.cofre, { k: 2 });
+  await espera(200);
+  assert.deepEqual([...ib.state.abiertos], [2]);
+  // se van: la instancia se cierra y la puerta también
+  await ia.leave();
+  await ib.leave();
+  await espera(2600);
+  assert.equal(b.state.puertas.has('puerta-1'), false);
   await Promise.all([a.leave(), b.leave()]);
 });

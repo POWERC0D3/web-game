@@ -77,6 +77,7 @@
 //@include red/red.js
 //@include red/remotos.js
 //@include red/chat-red.js
+//@include red/instancias-red.js
 //@include ui/mapa-mundo.js
 //@include ui/viaje.js
 //@include editor/editor.js

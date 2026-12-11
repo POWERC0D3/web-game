@@ -41,8 +41,15 @@ function redNombre() {
   }
   return n;
 }
-// la sala de cada zona: tu isla y lo de pruebas (el banco de terreno) no tienen; las instancias, aún no (B5)
-const redSalaDe = mapa => (!mapa || mapa === 'isla' || mapa === 'banco' || MAPAS[mapa]?.temporal ? null : mapa);
+// la sala de cada zona: un mapa del mundo, su nombre; una instancia abierta con el online, «inst:<id de su sala>»; tu
+// isla, lo de pruebas (el banco de terreno) y las instancias solo tuyas (sin online o de /instancia), ninguna
+function redSalaDe(mapa) {
+  const m = mapa && MAPAS[mapa];
+  if (!m || mapa === 'isla' || mapa === 'banco') return null;
+  if (m.temporal) return m.inst?.sala ? 'inst:' + m.inst.sala : null;
+  return mapa;
+}
+const redNombreSala = clave => (clave.startsWith('inst:') ? MAPAS[ZONA.actual]?.nombre : MAPAS[clave]?.nombre) ?? clave;
 async function redSdk() {
   if (globalThis.Colyseus) return globalThis.Colyseus;
   await new Promise((ok, mal) => {
@@ -56,14 +63,15 @@ async function redSdk() {
 }
 const redConTiempo = (p, ms) =>
   Promise.race([p, new Promise((_, mal) => setTimeout(() => mal(new Error('no responde')), ms))]);
-async function redUnirse(mapa) {
+async function redUnirse(clave) {
   const { Client } = await redSdk();
   if (!RED.cliente || RED.clienteUrl !== RED.url) {
     RED.cliente = new Client(RED.url);
     RED.clienteUrl = RED.url;
   }
+  const opc = { mapa: clave, nombre: redNombre(), proto: PROTOCOLO.PROTO, pj: CHI };
   return redConTiempo(
-    RED.cliente.joinOrCreate('mundo', { mapa, nombre: redNombre(), proto: PROTOCOLO.PROTO, pj: CHI }),
+    clave.startsWith('inst:') ? RED.cliente.joinById(clave.slice(5), opc) : RED.cliente.joinOrCreate('mundo', opc),
     8000
   );
 }
@@ -99,7 +107,7 @@ async function redConectar(mapa) {
     redSala(sala, mapa);
     RED.fallo = null;
     const n = sala.state?.jugadores?.size ?? 1;
-    chatLinea(`Online: en «${MAPAS[mapa]?.nombre ?? mapa}»${n > 1 ? ` con ${n - 1} más` : ''}.`, 'sis');
+    chatLinea(`Online: en «${redNombreSala(mapa)}»${n > 1 ? ` con ${n - 1} más` : ''}.`, 'sis');
     return true;
   } catch (e) {
     RED.estado = 'solo';
@@ -200,8 +208,17 @@ function redArrancar() {
 }
 
 /* ---------------- lo que usa el resto del juego ---------------- */
-const redEnviar = (tipo, datos) => RED.estado === 'conectado' && RED.sala.send(tipo, datos);
-const redBytes = (tipo, bytes) => RED.estado === 'conectado' && RED.sala.sendBytes(tipo, bytes);
+// (true si se ha mandado)
+function redEnviar(tipo, datos) {
+  if (RED.estado !== 'conectado') return false;
+  RED.sala.send(tipo, datos);
+  return true;
+}
+function redBytes(tipo, bytes) {
+  if (RED.estado !== 'conectado') return false;
+  RED.sala.sendBytes(tipo, bytes);
+  return true;
+}
 function redAlRecibir(tipo, fn) {
   if (!RED.oyentes.has(tipo)) RED.oyentes.set(tipo, []);
   RED.oyentes.get(tipo).push(fn);

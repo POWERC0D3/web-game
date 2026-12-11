@@ -21,10 +21,11 @@ function remPoseMia() {
     anim = hero.gliding ? 'planea' : !hero.ground ? (hero.vy > 0 ? 'salta' : 'cae') : sp > 0.3 ? 'anda' : 'quieto',
     tp = REM.ult && Math.hypot(hero.x - REM.ult[0], hero.z - REM.ult[2]) > PROTOCOLO.LIMITES.saltoMax;
   REM.ult = [hero.x, hero.y, hero.z];
+  const o = redOrigen(); // (dentro de una instancia, respecto a su centro)
   return {
-    x: hero.x,
+    x: hero.x - o[0],
     y: hero.y,
-    z: hero.z,
+    z: hero.z - o[1],
     giro: CUANT.cuantGiro(hero.face),
     estado: CUANT.cuantEstado(anim, { suelo: hero.ground, tp }),
     fase: CUANT.cuantFase(hero.phase || 0)
@@ -45,8 +46,11 @@ function remFoto(b) {
   REM.bytes += bytes.byteLength;
   const ahora = ahoraComun(),
     t = PROTOCOLO.horaFoto(f.t32, ahora),
-    porId = new Map(redJugadores().map(([, j]) => [j.id, j]));
+    porId = new Map(redJugadores().map(([, j]) => [j.id, j])),
+    o = redOrigen();
   for (const p of f.lista) {
+    p.x += o[0];
+    p.z += o[1];
     const jug = porId.get(p.id);
     if (!jug) continue; // (aún no ha llegado al estado de la sala)
     let r = REMOTOS.get(p.id);

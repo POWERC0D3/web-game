@@ -37,6 +37,21 @@ export function vigilarChat(client, txt) {
   return { txt: limpio };
 }
 
+/** @type {WeakMap<object, number>} */
+const ultimaPuerta = new WeakMap();
+/**
+ * Abrir una puerta: un id corto de texto y como mucho una vez por segundo. Devuelve el id o null.
+ * @param {object} client
+ * @param {unknown} id
+ */
+export function vigilarPuerta(client, id) {
+  if (typeof id !== 'string' || !id || id.length > 80) return null;
+  const ahora = Date.now();
+  if (ahora - (ultimaPuerta.get(client) ?? -Infinity) < 1000) return null;
+  ultimaPuerta.set(client, ahora);
+  return id;
+}
+
 export const TP_CADA = 2000; // ms mínimos entre dos saltos de sitio (portal, traspaso)
 
 /**
