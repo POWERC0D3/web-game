@@ -34,7 +34,8 @@ function instAzar(semilla) {
 }
 // piezas (prototipos) repartidas por casillas de un lado fijo, contadas desde la esquina de la instancia: como mucho
 // una por casilla, en un sitio al azar de ella (fijo para la semilla). Cada celda se queda con las que caen dentro
-function instPiezas(I, c, x0, z0, { casilla, prob, protos, escala = [0.8, 1.3], ok = () => true, sal = 0 }) {
+// (cosa: 'nombre' → van como cosas de la celda, entidades con su id, para lo que da luz o se mueve)
+function instPiezas(I, c, x0, z0, { casilla, prob, protos, escala = [0.8, 1.3], ok = () => true, sal = 0, cosa = '' }) {
   const X = I.x - I.lado / 2,
     Z = I.z - I.lado / 2,
     k = I.semilla * 31 + sal * 977,
@@ -48,7 +49,8 @@ function instPiezas(I, c, x0, z0, { casilla, prob, protos, escala = [0.8, 1.3], 
       const x = X + (i + 0.15 + 0.7 * tpAzar(i, j, k + 1)) * casilla,
         z = Z + (j + 0.15 + 0.7 * tpAzar(i, j, k + 2)) * casilla;
       if (x < x0 || x >= x0 + TER_CELDA || z < z0 || z >= z0 + TER_CELDA || !ok(x, z)) continue;
-      c.piezas.push({
+      (cosa ? c.cosas : c.piezas).push({
+        ...(cosa ? { tipo: 'ent', id: `${cosa}-${i}-${j}` } : {}),
         proto: protos[Math.floor(tpAzar(i, j, k + 3) * protos.length)],
         x,
         z,
@@ -80,6 +82,8 @@ function instCrear(tipo, semilla = instSemilla()) {
       T: null,
       plan: null,
       vuelta: null, // { zona, pos: [x, y, z] }: a dónde vuelves al salir
+      abiertos: new Set(), // los cofres ya abiertos (por su número en plan.cofres)
+      anim: [], // lo que se está moviendo (la tapa de un cofre al abrirse…)
       creada: performance.now(),
       ms: { plan: 0 }
     };
@@ -120,7 +124,7 @@ function instAbrir(I) {
   I.T.inst = I;
   entCargar(I.id, {
     version: ENT_VERSION,
-    entidades: MAPAS[I.id].entidades().map(d => ({ ...d, guardar: false }))
+    entidades: [...MAPAS[I.id].entidades(), ...instCofresEnts(I)].map(d => ({ ...d, guardar: false }))
   });
   I.ms.abrir = Math.round((performance.now() - t0) * 10) / 10;
 }
@@ -162,9 +166,95 @@ function instMorir() {
   return true;
 }
 
-/* ---------------- F dentro: la salida ---------------- */
+/* ---------------- cofres ----------------
+   Los pone el plan de cada tipo (plan.cofres: [{ x, z, giro, premio }]): una caja y su tapa, que se abre con F. */
+const INST_COFRE_ABRE = 0.7, // s en abrirse
+  INST_COFRE_ANG = -1.95; // lo que gira la tapa (hacia atrás)
+// dónde va la tapa de un cofre: en la bisagra, arriba y detrás de la caja
+function instTapaPos(I, k) {
+  const C = I.plan.cofres[k],
+    y = instAltura(I, C.x, C.z);
+  return [C.x - Math.sin(C.giro) * COFRE.fondo, y + COFRE.alto, C.z - Math.cos(C.giro) * COFRE.fondo];
+}
+function instCofresEnts(I) {
+  const L = [];
+  for (const [k, C] of ((I.plan && I.plan.cofres) || []).entries()) {
+    const abierto = I.abiertos.has(k);
+    L.push(
+      { id: `${I.id}-cofre-${k}`, proto: 'cofre', pos: instSitio(I, C.x, C.z), giro: C.giro, escala: 1 },
+      {
+        id: `${I.id}-cofre-${k}-tapa`,
+        proto: 'cofre_tapa',
+        pos: instTapaPos(I, k),
+        giro: C.giro,
+        giroX: abierto ? INST_COFRE_ANG : 0,
+        escala: 1
+      }
+    );
+  }
+  return L;
+}
+function instCofreCerca(I) {
+  const L = (I.plan && I.plan.cofres) || [];
+  for (let k = 0; k < L.length; k++)
+    if (!I.abiertos.has(k) && Math.hypot(hero.x - L[k].x, hero.z - L[k].z) < 1.4) return k;
+  return -1;
+}
+function instCofreAbrir(I, k) {
+  if (I.abiertos.has(k)) return;
+  I.abiertos.add(k);
+  I.anim.push({ tipo: 'cofre', k, t: 0 });
+  Snd.tone(220, 330, 0.35, 0.04, 'triangle');
+}
+// lo que da un cofre al acabar de abrirse
+function instPremio(I, k) {
+  const C = I.plan.cofres[k],
+    p = [C.x, instAltura(I, C.x, C.z) + 0.45, C.z];
+  for (let q = 0; q < 26; q++)
+    fx(
+      p,
+      [(Math.random() - 0.5) * 2, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 2],
+      1.1,
+      [38, 48, 49],
+      0,
+      -5,
+      0.5,
+      2.4,
+      FXM.TITILA,
+      1.2
+    );
+  Snd.chime();
+  toast(C.premio === 'llave' ? '¡Una llave!' : '¡Un puñado de cristales brillantes!');
+}
+// cada fotograma: lo que se mueve dentro (tapas que se abren)
+function instPaso(dt) {
+  const I = instAqui();
+  if (!I || !I.anim.length) return;
+  for (const a of I.anim) {
+    a.t += dt;
+    if (a.tipo === 'cofre') {
+      const e = ENTS.get(`${I.id}-cofre-${a.k}-tapa`),
+        f = Math.min(1, a.t / INST_COFRE_ABRE),
+        u = 1 - (1 - f) ** 3;
+      if (e) {
+        e.giroX = INST_COFRE_ANG * u;
+        entEstampar(e);
+      }
+      if (f >= 1) {
+        a.fin = true;
+        instPremio(I, a.k);
+      }
+    }
+  }
+  I.anim = I.anim.filter(a => !a.fin);
+}
+
+/* ---------------- F dentro: la salida y los cofres ---------------- */
 function instZona() {
-  if (ZONA.viaje || ED.on || !instAqui()) return null;
+  const I = instAqui();
+  if (ZONA.viaje || ED.on || !I) return null;
+  const k = instCofreCerca(I);
+  if (k >= 0) return 'inst:cofre:' + k;
   for (const e of ENTS.values())
     if (
       e.mapa === ZONA.actual &&
@@ -175,9 +265,12 @@ function instZona() {
       return 'inst:salir';
   return null;
 }
-const instTexto = z => (z === 'inst:salir' ? '<kbd>F</kbd> Salir de aquí' : '');
+const instTexto = z =>
+  z === 'inst:salir' ? '<kbd>F</kbd> Salir de aquí' : z.startsWith('inst:cofre:') ? '<kbd>F</kbd> Abrir el cofre' : '';
 function instUsar(z) {
+  const I = instAqui();
   if (z === 'inst:salir') instSalir();
+  else if (I && z.startsWith('inst:cofre:')) instCofreAbrir(I, +z.split(':')[2]);
 }
 
 /* ---------------- para medir (/instancia estado) ---------------- */

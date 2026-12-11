@@ -179,7 +179,24 @@ function canPlan(I) {
       zs = f.tipo === 'sala' ? [f.z] : [f.a[1], f.m[1], f.b[1]];
     f.caja = [Math.min(...xs) - M, Math.max(...xs) + M, Math.min(...zs) - M, Math.max(...zs) + M];
   }
-  return { salas, pasillos, formas, inicio, final, pasos: dist[final.n] };
+  // cofres: uno en cada sala sin salida (al fondo, mirando a su pasillo) y el de la final, que tiene la llave
+  const cofres = [];
+  for (const S of salas) {
+    if (S === inicio || (!S.final && S.vecinas.length !== 1)) continue;
+    const V = salas[S.vecinas[0]],
+      dx = V.x - S.x,
+      dz = V.z - S.z,
+      l = Math.hypot(dx, dz) || 1,
+      fondo = S.final ? 5.2 : S.r * 0.45;
+    cofres.push({
+      x: S.x - (dx / l) * fondo,
+      z: S.z - (dz / l) * fondo,
+      giro: Math.atan2(dx / l, dz / l),
+      premio: S.final ? 'llave' : 'cristales',
+      sala: S.n
+    });
+  }
+  return { salas, pasillos, formas, inicio, final, pasos: dist[final.n], cofres };
 }
 
 // los datos de una celda: alturas, materiales y, en las mesetas, rocas
@@ -204,6 +221,49 @@ function canCelda(I, T, c) {
       c.mat[a + b * P] =
         s > 0.6 || ny < 0.8 ? TER_MAT.arenisca : forma && forma.tipo === 'sala' ? TER_MAT[forma.suelo] : TER_MAT.tierra;
     }
+  const sal = (x, z) => canCampo(I, x, z);
+  // cristales al pie de las paredes (dan luz: van como cosas de la celda, no como piezas)
+  instPiezas(I, c, x0, z0, {
+    casilla: 4,
+    prob: 0.75,
+    protos: ['cristal_1', 'cristal_2', 'cristal_3'],
+    escala: [1.1, 2.1],
+    cosa: 'cristal',
+    sal: 1,
+    ok: (x, z) => {
+      const { s } = sal(x, z);
+      return s > 0 && s < 1.6;
+    }
+  });
+  // pinos en las salas de hierba (no en medio ni en la final)
+  instPiezas(I, c, x0, z0, {
+    casilla: 6,
+    prob: 0.45,
+    protos: ['pino_1', 'pino_2', 'pino_3', 'pino_4', 'pino_5'],
+    escala: [0.7, 1.1],
+    sal: 2,
+    ok: (x, z) => {
+      const { s, forma: f } = sal(x, z);
+      return s < -1.5 && f.tipo === 'sala' && !f.final && f.suelo !== 'tierra' && Math.hypot(x - f.x, z - f.z) > 3.5;
+    }
+  });
+  // slimes: en algunas salas (no en la de entrada) y más en la final
+  const colores = Object.keys(SLIME_COL);
+  for (const S of I.plan.salas) {
+    if (S === I.plan.inicio || S.x < x0 || S.x >= x0 + TER_CELDA || S.z < z0 || S.z >= z0 + TER_CELDA) continue;
+    if (!S.final && tpAzar(S.n, 7, I.semilla) > 0.55) continue;
+    c.cosas.push({
+      tipo: 'mobs',
+      id: `slimes-${S.n}`,
+      mob: 'slime',
+      x: S.x,
+      z: S.z,
+      r: S.r * 0.5,
+      max: S.final ? 5 : 3,
+      cada: 9999,
+      opc: { color: colores[Math.floor(tpAzar(S.n, 8, I.semilla) * colores.length)], tam: S.final ? 'g' : 'm' }
+    });
+  }
   // rocas en las mesetas (una casilla de 7 m cada una como mucho) y alguna en el borde de las salas
   instPiezas(I, c, x0, z0, {
     casilla: 7,

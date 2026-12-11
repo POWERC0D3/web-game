@@ -75,6 +75,7 @@ function frame(now) {
     entradaPaso(dt);
     bajadaPaso(dt); // (entre tu isla y el mundo principal, por las nubes: mundo/bajada.js)
     calorPaso(dt); // (el mapa de calor de splats, si está puesto: visual/calor.js)
+    instPaso(dt); // (lo que se mueve dentro de una instancia: mundo/instancias.js)
     persPaso(dt, sp);
     rinconPaso(t, dt);
   }
