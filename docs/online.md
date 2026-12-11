@@ -54,6 +54,9 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
   `%USERPROFILE%\.cloudflared\config.yml` (y su clave, junto a ella: no se sube). Para que entre gente de fuera:
   `npm run online` y `npm run tunel`; se comprueba en https://ws-game.alvaro.cloud/salud. Es un nombre de un solo nivel
   (`ws-game`, no `ws.game`) porque el certificado gratis de Cloudflare cubre solo `*.alvaro.cloud`.
+- **La web** (ya montada): bucket `game-alvaro-cloud` (eu-north-1, sin acceso público) y CloudFront `E258LGCNS6X4ZM`
+  (`d2zt6fxqzzb626.cloudfront.net`) con el certificado `*.alvaro.cloud`; en Cloudflare, `game` es un CNAME a ese
+  dominio, sin proxy (nube gris). Subir una versión nueva: `npm run web` (publicar + sincronizar + vaciar la caché).
 - El juego se conecta solo al servidor en `game.alvaro.cloud` (`RED_POR_DEFECTO` en `game/red/red.js`).
 - La demo de claude.ai (artifact) sigue siendo en solitario: no puede abrir un WebSocket a un servidor de fuera.
 - El túnel evita abrir puertos y gestionar certificados, y oculta la IP. Cloudflare corta los WebSocket callados: el

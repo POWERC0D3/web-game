@@ -15,6 +15,7 @@ servidor/                  el servidor del online (Node + Colyseus): npm run onl
 vendor/                    el cliente de Colyseus para el navegador (generado: lo copia scripts/build.mjs de node_modules)
 scripts/bots.mjs           bots del online: clientes de Colyseus en Node que andan en corro y hablan (npm run bots -- 5 --mapa prueba
                            --centro x,y,z --hablar)
+scripts/subir-web.mjs      sube el juego a game.alvaro.cloud (S3 + CloudFront, con la consola de AWS): npm run web
 scripts/carga.mjs          prueba de carga del online: N bots a la vista de todos, mide el servidor (/salud) y la bajada
                            (npm run carga -- 50)
 compartido/                módulos ES puros (sin DOM ni motor) que usan el juego y el servidor: azar con semilla, reloj
