@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.5 — 11 de diciembre de 2026 (multijugador lite)
+
+- New: online: servidor propio (Colyseus) y salas por mapa de hasta 50 jugadores
+- New: ves a los demás jugadores moverse, con su personaje y su nombre encima
+- New: chat compartido con bocadillo y voz sobre quien habla (/mute para silenciar)
+- New: instancias compartidas: si alguien abre una puerta, los demás entran en la misma
+- New: hora y clima comunes; si alguien los cambia, cambian para toda la sala
+- New: ventana para elegir tu nombre la primera vez (/name)
+- New: /tp world, /tp player y /tp x z; ping, paquetes y posición arriba a la izquierda
+- New: aviso en la carga de si entras online u offline
+- New: el juego en game.alvaro.cloud y el servidor en ws-game.alvaro.cloud
+- Change: los comandos se llaman en inglés (los textos siguen en español)
+- Fix: los demás jugadores se mueven suaves aunque el ping varíe
+
 ## 0.4 — 11 de diciembre de 2026
 
 - New: terreno por celdas, generado en otros hilos y cargado alrededor tuyo
