@@ -35,7 +35,7 @@ function terAnillo(T) {
   T.centro = [x, z];
   // el radio de quitar no pasa de lo que cabe en el espacio (las celdas que toca un círculo de radio r son unas
   // (πr² + 4·16·r + 16²) / 16²): con radios de vista grandes, lo más lejano se queda sin splats, sin cargar y quitar sin fin
-  const rv = terRadioVisto(),
+  const rv = T.radio ?? terRadioVisto(), // (T.radio: uno más corto, al preparar una zona antes de llegar: instancias)
     rmax = (Math.sqrt(4096 + 4 * Math.PI * 256 * (A.celdas - 1)) - 64) / (2 * Math.PI),
     rc = Math.min(rv + A.margen, rmax - A.histeresis),
     rd = rc + A.histeresis;

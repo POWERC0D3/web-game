@@ -132,6 +132,9 @@ function puertaAbrir(P) {
   const I = instCrear(puertaTipo(P));
   I.puerta = P.id;
   P.inst = I.id;
+  // (se empieza a generar ya, alrededor de su entrada: al cruzar, casi todo está hecho)
+  const [ex, ez] = INST_TIPOS[I.tipo].entrada(I);
+  instPreparar(I.id, ex, ez);
   puertaPoner(P, 'llave', 'llave', P.desde, P.e.giro + Math.PI / 2, { choca: false });
   Snd.tone(600, 900, 0.25, 0.03, 'triangle');
 }

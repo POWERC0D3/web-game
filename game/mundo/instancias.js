@@ -143,24 +143,109 @@ function instOlvidar(id) {
   INST.ultima = { id, tipo: I.tipo, semilla: I.semilla, s: Math.round((performance.now() - I.creada) / 100) / 10 };
 }
 
-/* ---------------- entrar y salir ---------------- */
+/* ---------------- entrar y salir: sin pantalla de carga, por la luz ----------------
+   La instancia se empieza a generar antes de entrar (instPreparar: al meter la llave en la puerta), alrededor de su
+   entrada. Al cruzar, la pantalla se llena de luz (INST_LUZ.tapa), se cambia de zona, se espera a que lo de alrededor
+   esté (normalmente ya está) y la luz se va. Salir es igual, hacia delante de la puerta. */
+const INST_LUZ = { tapa: 0.35, destapa: 0.7, espera: 12, el: null };
+// generar ya una zona alrededor del sitio al que vas (si otro terreno está cargado, solo lo de muy cerca: no se
+// quitan sitio el uno al otro)
+function instPreparar(nombre, x, z) {
+  const m = MAPAS[nombre];
+  if (!m) return;
+  if (m.generar && !m.cargado()) m.generar();
+  const T = (m.inst && m.inst.T) || (m.mundo && m.mundo.T);
+  if (!T) return;
+  T.foco = [x, z];
+  T.radio = TERRENOS.some(o => o !== T) ? 4 : undefined;
+}
+function instSinFoco(nombre) {
+  const m = MAPAS[nombre],
+    T = m && ((m.inst && m.inst.T) || (m.mundo && m.mundo.T));
+  if (T) (delete T.foco, delete T.radio);
+}
+function instViajar(destino, pos) {
+  if (INST.viaje || ZONA.viaje || !MAPAS[destino]) return false;
+  if (ED.on) edCerrar();
+  if (MAP.on) mapaSalir(performance.now() + 1e4);
+  closeMenu(false);
+  vbCancelar(true);
+  keys.clear();
+  instPreparar(destino, pos[0], pos[2]);
+  INST.viaje = { destino, pos, fase: 'tapa', t: 0, desde: [hero.x, hero.y, hero.z], listos: 0 };
+  Snd.tone(300, 1200, 0.5, 0.03, 'sine');
+  return true;
+}
 // (vuelta: a dónde se vuelve al salir; si no, adonde estás ahora o, desde otra instancia, a donde se entró a la primera)
 function instEntrar(I, vuelta = null) {
-  if (ZONA.viaje) return false;
+  if (ZONA.viaje || INST.viaje) return false;
   const aqui = instAqui();
   I.vuelta = vuelta || (aqui ? aqui.vuelta : { zona: ZONA.actual, pos: [hero.x, hero.y, hero.z] });
-  return zonaIr(I.id);
+  return instViajar(I.id, instSitio(I, ...INST_TIPOS[I.tipo].entrada(I)));
 }
 function instSalir() {
   const I = instAqui();
-  if (!I || ZONA.viaje) return false;
+  if (!I || ZONA.viaje || INST.viaje) return false;
   const v = I.vuelta || { zona: 'isla', pos: null };
   if (!MAPAS[v.zona]) v.zona = 'isla';
-  return zonaIr(v.zona, v.pos);
+  return instViajar(v.zona, v.pos || MAPAS[v.zona].aparicion());
+}
+function instLuz(k) {
+  if (!INST_LUZ.el) {
+    INST_LUZ.el = document.createElement('div');
+    INST_LUZ.el.id = 'instLuz';
+    document.body.appendChild(INST_LUZ.el);
+  }
+  INST_LUZ.el.style.opacity = k;
+  INST_LUZ.el.style.display = k > 0 ? 'block' : 'none';
+}
+function instViajePaso(dt) {
+  const V = INST.viaje;
+  V.t += dt;
+  // quieto mientras tanto
+  if (V.fase !== 'destapa') {
+    const [x, y, z] = V.fase === 'tapa' ? V.desde : V.llegada;
+    Object.assign(hero, { x, y, z, vx: 0, vy: 0, vz: 0, gliding: false });
+  }
+  if (V.fase === 'tapa') {
+    const k = Math.min(1, V.t / INST_LUZ.tapa);
+    instLuz(k * k);
+    if (k < 1) return;
+    // todo luz: se cambia de zona (la de antes se quita; si era una instancia, se borra)
+    const antes = ZONA.actual;
+    ZONA.actual = V.destino;
+    zonaQuitar(antes);
+    instSinFoco(V.destino);
+    const [x, y, z] = V.pos;
+    irA(x, (groundAt(x, z, y + 2) ?? y) - 0.4, z);
+    cam.ty = hero.y;
+    V.llegada = [hero.x, hero.y, hero.z];
+    Object.assign(V, { fase: 'espera', t: 0 });
+    return;
+  }
+  if (V.fase === 'espera') {
+    const T = TERRENOS.find(
+        T => T.limites && terDentro(T, Math.floor((hero.x - T.x) / TER_CELDA), Math.floor((hero.z - T.z) / TER_CELDA))
+      ),
+      listo = !T || (T.anillado && T.huecos === 0 && !terrenoEsperando(hero.x, hero.z));
+    V.listos = listo ? V.listos + 1 : 0;
+    if ((V.listos < 3 || V.t < 0.08) && V.t < INST_LUZ.espera) return;
+    const g = groundAt(hero.x, hero.z, hero.y + 2);
+    if (g !== null) hero.y = g;
+    V.ms = Math.round(V.t * 1000);
+    INST.msUltima = V.ms;
+    Object.assign(V, { fase: 'destapa', t: 0 });
+    Snd.chime();
+    return;
+  }
+  const k = 1 - Math.min(1, V.t / INST_LUZ.destapa);
+  instLuz(k * k);
+  if (k <= 0) INST.viaje = null;
 }
 // caerte (o morir) dentro te saca (jugador/jugador.js: respawn)
 function instMorir() {
   if (!instAqui()) return false;
+  if (INST.viaje) return true;
   hero.vx = hero.vy = hero.vz = 0;
   instSalir();
   return true;
@@ -229,6 +314,7 @@ function instPremio(I, k) {
 }
 // cada fotograma: lo que se mueve dentro (tapas que se abren)
 function instPaso(dt) {
+  if (INST.viaje) instViajePaso(dt);
   const I = instAqui();
   if (!I || !I.anim.length) return;
   for (const a of I.anim) {

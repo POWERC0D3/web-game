@@ -228,3 +228,6 @@ body.editando :is(#stam, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, 
 #llaves i{width:18px;height:10px;background:linear-gradient(90deg,transparent 0 3px,#ffc94a 3px 100%);mask:radial-gradient(circle at 4px 5px,transparent 2px,#000 2.5px) left/7px 10px no-repeat,linear-gradient(#000,#000) 7px 4px/11px 2px no-repeat,linear-gradient(#000,#000) 14px 6px/2px 3px no-repeat,linear-gradient(#000,#000) 16px 6px/2px 2px no-repeat;-webkit-mask:radial-gradient(circle at 4px 5px,transparent 2px,#000 2.5px) left/7px 10px no-repeat,linear-gradient(#000,#000) 7px 4px/11px 2px no-repeat,linear-gradient(#000,#000) 14px 6px/2px 3px no-repeat,linear-gradient(#000,#000) 16px 6px/2px 2px no-repeat}
 #llaves.brilla{animation:llavesBrilla .7s}
 @keyframes llavesBrilla{0%{transform:scale(1.35);background:rgba(120,90,30,.9)}100%{transform:scale(1)}}
+
+/* la luz al entrar o salir de una instancia (game/mundo/instancias.js) */
+#instLuz{position:fixed;inset:0;z-index:40;display:none;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fffdf6 0%,#fff3e0 35%,#e9dcff 70%,#b89ae8 100%)}
