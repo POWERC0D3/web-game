@@ -28,6 +28,7 @@
 //@include mundo/mob-slime.js
 //@include mundo/mob-animal.js
 //@include mundo/instancias.js
+//@include mundo/instancia-canones.js
 //@include mundo/pincel.js
 //@include mundo/vidriera.js
 //@include mundo/construir-mundo.js

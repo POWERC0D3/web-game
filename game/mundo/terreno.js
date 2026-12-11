@@ -47,7 +47,9 @@ const TER_MATS = [
   },
   { nombre: 'tierra', suelo: [16, 17, 18, 19], hierba: 0.05, hierbaRampa: [10, 11, 12, 13, 14], florRampa: [58] },
   { nombre: 'roca', suelo: [2, 3, 4, 5, 6], hierba: 0, hierbaRampa: [10], florRampa: [58] },
-  { nombre: 'camino', suelo: [1, 2, 3, 4, 5], hierba: 0, luz: 0.08, hierbaRampa: [10], florRampa: [58] }
+  { nombre: 'camino', suelo: [1, 2, 3, 4, 5], hierba: 0, luz: 0.08, hierbaRampa: [10], florRampa: [58] },
+  // (los nuevos, siempre al final: el número de cada material va en los archivos de las celdas)
+  { nombre: 'arenisca', suelo: [18, 19, 59, 60], hierba: 0.02, hierbaRampa: [16, 17, 18], florRampa: [59] }
 ];
 const TER_MAT = Object.fromEntries(TER_MATS.map((m, k) => [m.nombre, k]));
 const TERRENOS = [];

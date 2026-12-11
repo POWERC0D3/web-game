@@ -21,6 +21,44 @@ const instSemilla = () => 1 + Math.floor(Math.random() * 99998);
 // la instancia en la que estás (o null)
 const instAqui = () => (MAPAS[ZONA.actual] && MAPAS[ZONA.actual].inst) || null;
 
+/* ---------------- ayudas para los tipos ---------------- */
+// azar con semilla (mulberry32): para el plan, que se hace de una vez y siempre en el mismo orden
+function instAzar(semilla) {
+  let s = (semilla | 0) * 2654435761;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// piezas (prototipos) repartidas por casillas de un lado fijo, contadas desde la esquina de la instancia: como mucho
+// una por casilla, en un sitio al azar de ella (fijo para la semilla). Cada celda se queda con las que caen dentro
+function instPiezas(I, c, x0, z0, { casilla, prob, protos, escala = [0.8, 1.3], ok = () => true, sal = 0 }) {
+  const X = I.x - I.lado / 2,
+    Z = I.z - I.lado / 2,
+    k = I.semilla * 31 + sal * 977,
+    i0 = Math.floor((x0 - X) / casilla),
+    i1 = Math.floor((x0 + TER_CELDA - X) / casilla),
+    j0 = Math.floor((z0 - Z) / casilla),
+    j1 = Math.floor((z0 + TER_CELDA - Z) / casilla);
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      if (tpAzar(i, j, k) > prob) continue;
+      const x = X + (i + 0.15 + 0.7 * tpAzar(i, j, k + 1)) * casilla,
+        z = Z + (j + 0.15 + 0.7 * tpAzar(i, j, k + 2)) * casilla;
+      if (x < x0 || x >= x0 + TER_CELDA || z < z0 || z >= z0 + TER_CELDA || !ok(x, z)) continue;
+      c.piezas.push({
+        proto: protos[Math.floor(tpAzar(i, j, k + 3) * protos.length)],
+        x,
+        z,
+        dy: -0.02,
+        giro: Math.round(tpAzar(i, j, k + 4) * TAU * 1000) / 1000,
+        escala: Math.round((escala[0] + (escala[1] - escala[0]) * tpAzar(i, j, k + 5)) * 1000) / 1000
+      });
+    }
+}
+
 /* ---------------- crear y borrar ---------------- */
 function instCrear(tipo, semilla = instSemilla()) {
   const D = INST_TIPOS[tipo];
