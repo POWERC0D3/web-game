@@ -310,3 +310,29 @@ Lo que sale de aquí:
    | Del cambio a lo de abajo listo | 143 / 56 / 49 ms | 1 / 0 / 0 ms |
 3. **La reserva fija se paga siempre**: ~1 s más de arranque, ~220 MB más de memoria y ~5 ms más por orden. Si pesa,
    se puede pedir el espacio al entrar en las nubes (el búfer crecería ahí, donde no se ve nada).
+
+### Instancias
+
+Salas temporales (`game/mundo/instancias.js`): se generan al meter la llave en la puerta y se borran al quedar vacías.
+Medido el 11 de diciembre de 2026 entrando y saliendo de cada tipo desde el mundo principal, con 1,5 s entre crear
+(meter la llave) y cruzar:
+
+| | Cañones (160 m) | Flores gigantes (128 m) | Orbes en el cielo (sin terreno) |
+|---|---|---|---|
+| Plan (lo que decide la semilla) | 0,2–1,2 ms | 0,1 ms | 0,3–0,7 ms |
+| Preparar al meter la llave (abrir + entidades) | 10–15 ms | 3 ms | 9–11 ms |
+| Una celda en el generador | ~2 ms | ~0,6 ms | — |
+| Peor fotograma al entrar / al salir | 20–41 / 13–20 ms | 21 / 24 ms | 18–23 / 13–14 ms |
+| Espera tapado de luz (el mínimo es 80 ms) | 82 ms | 82 ms | 82 ms |
+
+Lo que sale de aquí:
+1. **No hace falta pantalla de carga**: al cruzar, lo de alrededor de la entrada ya está hecho; la luz solo dura su
+   mínimo.
+2. **La primera vez tiraba**: hornear los prototipos (cristales, slimes, flores, plataformas…) costaba 70 ms (cañones)
+   y 188 ms (orbes) al meter la llave, y un fotograma de 83 ms al entrar en las flores. Ahora se hornean al arrancar
+   (`instPrecalentar`, bajo la pantalla de carga): **~0,39 s más de arranque**. Si pesa, se puede hacer a trozos
+   después de arrancar.
+3. **No se pierde nada**: tras 6 entradas y salidas seguidas (los tres tipos) el espacio libre y las entidades
+   vuelven a lo de antes.
+4. **La misma semilla da lo mismo en cualquier hueco** (`/instancia igual`: huella de todo lo generado, 0,2 s en
+   cañones): comprobado con tres semillas por tipo.

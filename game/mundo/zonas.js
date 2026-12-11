@@ -36,6 +36,7 @@ function zonasArrancar() {
   }
   ZONA.actual = mapaEn(hero.x, hero.z);
   bajadaPrecalentar(); // (aún bajo la pantalla de carga: lo que el mundo de abajo hace solo la primera vez)
+  instPrecalentar(); // (y lo de las instancias)
 }
 
 // quitar una zona entera (la isla no: es la plantilla, siempre está)

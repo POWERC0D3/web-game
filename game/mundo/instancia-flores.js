@@ -111,6 +111,8 @@ function floPaso(I, dt) {
 }
 
 instTipo('flores', {
+  protos: ['inst_salida', 'cofre', 'cofre_tapa', 'animal_conejo', 'sombra'],
+  piezas: ['flor_gigante_1', 'flor_gigante_2', 'flor_gigante_3', 'roca_1', 'roca_2', 'roca_3'],
   nombre: 'Flores gigantes',
   lado: FLO.lado,
   plan: floPlan,

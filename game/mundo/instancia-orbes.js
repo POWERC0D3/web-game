@@ -155,6 +155,7 @@ function orbReloj(I) {
 }
 
 instTipo('orbes', {
+  protos: ['inst_salida', 'plataforma', 'orbe', 'cofre', 'cofre_tapa'],
   nombre: 'Orbes en el cielo',
   lado: 160,
   sinTerreno: true,

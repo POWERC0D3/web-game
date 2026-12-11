@@ -14,7 +14,8 @@
    instancia (instMancha), no del hueco. instHuella(I) resume lo generado para comprobarlo (/instancia igual).
    Un tipo: instTipo(clave, { nombre, lado (m, múltiplo de 16), plan(I) → lo que decide la semilla, fuente(I, T, c) →
    los datos de una celda (como genCelda), altura(I, x, z) (antes de que haya celdas), entrada(I) → [x, z],
-   entidades(I) → [{ id, proto, pos, giro, escala }], sitios(I) → { nombre: [x, y, z] } }). */
+   entidades(I) → [{ id, proto, pos, giro, escala }], sitios(I) → { nombre: [x, y, z] }, y para precalentarlas:
+   protos (los de sus entidades y mobs) y piezas (los de las piezas de sus celdas) }). */
 const INST = { lista: new Map(), sig: 1, huecos: 8, ultima: null, invitados: 0 };
 const INST_YO = 'yo'; // (tú en I.dentro; los demás, con el online, por su nombre)
 const INST_Z0 = 6000,
@@ -441,6 +442,22 @@ function instUsar(z) {
     const P = PUERTAS.get(z.split(':').slice(2).join(':'));
     if (P) puertaAbrir(P);
   }
+}
+
+/* ---------------- precalentar ---------------- */
+// lo que una instancia hace solo la primera vez (hornear sus prototipos: protos en el principal, piezas en los hilos)
+// se hace al arrancar, bajo la pantalla de carga (desde zonasArrancar). «nombre_*»: todos los que empiezan así
+function instPrecalentar() {
+  const t0 = performance.now(),
+    D = Object.values(INST_TIPOS),
+    nombres = L =>
+      L.flatMap(n => (n.endsWith('*') ? Object.keys(PROTOS).filter(p => p.startsWith(n.slice(0, -1))) : [n])).filter(
+        n => PROTOS[n]
+      );
+  for (const n of nombres([...D.flatMap(d => d.protos || []), 'llave', 'puerta_luz'])) protoDatos(n);
+  const H = terHilos();
+  if (H) for (const h of H) for (const n of nombres(D.flatMap(d => d.piezas || []))) terHiloProto(h, n);
+  INST.msPrecalentar = Math.round(performance.now() - t0);
 }
 
 /* ---------------- para el online ---------------- */

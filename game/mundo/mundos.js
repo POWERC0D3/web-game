@@ -5,8 +5,9 @@
      mundos/<nombre>/mundo.json         { version, nombre, x, z (el centro), y, lado (m), gen (parámetros del
                                           generador), regiones (las que tienen archivo: "rx,rz"); y si se
                                           quiere: titulo (el nombre que se ve), aterrizaje { x, z, r } (donde se
-                                          cae al bajar de la isla) y corrientes [[dx, dz], …] (las de subida,
-                                          respecto al centro): ver mundo/bajada.js }
+                                          cae al bajar de la isla), corrientes [[dx, dz], …] (las de subida,
+                                          respecto al centro): ver mundo/bajada.js) y puertas [[dx, dz, giro], …]
+                                          (de instancia: mundo/puertas.js) }
      mundos/<nombre>/r<rx>_<rz>.icr     'ICR1', cuántas (uint32) y cada celda editada: largo (uint32) + celda ICE2
                                           (ver celdaABinario en mundo/terreno.js)
    Al jugar, una celda sale de su región si está editada y si no del generador; las regiones se leen al acercarse
@@ -63,7 +64,7 @@ function mundoRegistrar(meta) {
       ].map(([dx, dz]) => [meta.x + dx, meta.z + dz]);
     },
     // un portal junto a la aparición, mirando hacia ella (para volver a tu isla o ir a otro continente: mundo/zonas.js),
-    // y las corrientes de subida que tenga (mundo/bajada.js)
+    // las corrientes de subida que tenga (mundo/bajada.js) y sus puertas de instancia (mundo/puertas.js)
     entidades: () => [
       {
         id: `${meta.nombre}-portal`,
@@ -77,6 +78,13 @@ function mundoRegistrar(meta) {
         proto: 'corriente',
         pos: [meta.x + dx, alt(meta.x + dx, meta.z + dz), meta.z + dz],
         giro: 0,
+        escala: 1
+      })),
+      ...(meta.puertas || []).map(([dx, dz, giro = 0], k) => ({
+        id: `${meta.nombre}-puerta-${k + 1}`,
+        proto: 'puerta_instancia',
+        pos: [meta.x + dx, alt(meta.x + dx, meta.z + dz), meta.z + dz],
+        giro,
         escala: 1
       }))
     ],

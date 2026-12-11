@@ -275,6 +275,8 @@ function canCelda(I, T, c) {
 }
 
 instTipo('canones', {
+  protos: ['inst_salida', 'cristal_1', 'cristal_2', 'cristal_3', 'cofre', 'cofre_tapa', 'slime_*', 'sombra'],
+  piezas: ['pino_1', 'pino_2', 'pino_3', 'pino_4', 'pino_5', 'roca_1', 'roca_2', 'roca_3'],
   nombre: 'Cañones',
   lado: CAN.lado,
   plan: canPlan,
