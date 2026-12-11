@@ -15,6 +15,28 @@ export function vigilarHora(client) {
   return true;
 }
 
+/** @type {WeakMap<object, number>} */
+const ultimoChat = new WeakMap();
+/**
+ * Una línea de chat: texto sin caracteres de control, recortado a LIMITES.chatMax, y como mucho una cada
+ * LIMITES.chatCada ms. Devuelve { txt } si vale, { aviso } si va demasiado deprisa, o null si no hay nada que decir.
+ * @param {object} client
+ * @param {unknown} txt
+ */
+export function vigilarChat(client, txt) {
+  if (typeof txt !== 'string') return null;
+  const limpio = txt
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, LIMITES.chatMax);
+  if (!limpio) return null;
+  const ahora = Date.now();
+  if (ahora - (ultimoChat.get(client) ?? -Infinity) < LIMITES.chatCada)
+    return { aviso: 'Más despacio: una línea por segundo.' };
+  ultimoChat.set(client, ahora);
+  return { txt: limpio };
+}
+
 export const TP_CADA = 2000; // ms mínimos entre dos saltos de sitio (portal, traspaso)
 
 /**

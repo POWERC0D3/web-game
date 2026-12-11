@@ -627,15 +627,16 @@ const Snd = {
   },
   // voz al hablar en el chat (al estilo de los juegos de animalitos): un «bip» por letra con el tono y el timbre del
   // personaje; cada vocal abre el filtro de otra manera, como una boca, y cada consonante suena algo distinta
-  voz(letra) {
+  // (los demás jugadores del online, con su personaje, su tono y más bajito si están lejos)
+  voz(letra, pj = CH.id, tono = VOZ.tono, vol = 1) {
     if (!this.on || !this.ctx) return;
-    const V = VOCES[CH.id] || VOCES.mago,
+    const V = VOCES[pj] || VOCES.mago,
       c = this.ctx,
       t = c.currentTime,
       l = letra.toLowerCase().normalize('NFD')[0],
       vo = 'aeiou'.indexOf(l),
       cod = l.charCodeAt(0),
-      f = V.f * VOZ.tono * (vo >= 0 ? [1, 1.12, 1.25, 0.94, 0.86][vo] : 0.9 + (cod % 7) * 0.035),
+      f = V.f * tono * (vo >= 0 ? [1, 1.12, 1.25, 0.94, 0.86][vo] : 0.9 + (cod % 7) * 0.035),
       dur = vo >= 0 ? 0.085 : 0.055,
       o = c.createOscillator(),
       fl = c.createBiquadFilter(),
@@ -647,7 +648,7 @@ const Snd = {
     fl.frequency.value = (vo >= 0 ? [1300, 1900, 2400, 900, 700][vo] : 1500) * V.b;
     fl.Q.value = 5;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(V.v, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, V.v * vol), t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(fl);
     fl.connect(g);

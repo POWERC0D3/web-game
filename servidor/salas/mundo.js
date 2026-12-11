@@ -4,6 +4,7 @@
    - Entrar: { nombre, proto, pj }. Con otra versión del protocolo se rechaza («recarga la página»); el nombre se
      comprueba y, si ya hay otro igual en la sala, se le añade #1234.
    - Estado (lo lento, por diferencias): los jugadores { id corto, nombre, personaje }.
+   - Chat: { txt } → a los demás { id, txt } (vigilarChat: una línea por segundo, sin caracteres de control).
    - Hora: el cliente manda { t } y recibe { t, s } (su hora y la del servidor), para su reloj común.
    - Posiciones (lo rápido, en binario: compartido/protocolo.js): cada cliente manda su ESTADO ~20 veces por segundo
      (se vigila: vigilarPose) y recibe 20 veces por segundo una FOTO con los jugadores cercanos (a ≤ radioCeldas celdas
@@ -22,7 +23,7 @@ import {
   codificarFoto
 } from '../../compartido/protocolo.js';
 import { BIT } from '../../compartido/cuantizar.js';
-import { vigilarHora, vigilarPose } from '../vigilar.js';
+import { vigilarHora, vigilarPose, vigilarChat } from '../vigilar.js';
 import { ESTADISTICAS } from '../estadisticas.js';
 
 export const Jugador = schema(
@@ -60,6 +61,14 @@ export class SalaMundo extends Room {
     this.onMessage(TXT.hora, (client, m) => {
       if (!vigilarHora(client)) return;
       client.send(TXT.hora, { t: Number(m?.t) || 0, s: Date.now() });
+    });
+    // chat: vigilado, a todos los demás de la sala con el id corto de quien habla
+    this.onMessage(TXT.chat, (client, m) => {
+      const j = this.state.jugadores.get(client.sessionId),
+        r = j && vigilarChat(client, m?.txt);
+      if (!r) return;
+      if (r.aviso) return client.send(TXT.aviso, { txt: r.aviso });
+      this.broadcast(TXT.chat, { id: j.id, txt: r.txt }, { except: client });
     });
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
     this.clock.setInterval(() => this.mandarFotos(), 1000 / HZ);

@@ -101,6 +101,7 @@ function chatEnviar() {
     chatLinea(v, 'yo', CH.name + ':');
     chatCerrar();
     chatDecir(v);
+    redChat(v); // (con el online, también a los demás)
   }
 }
 // ↑/↓: lo último que escribiste (con lo que estabas escribiendo guardado como borrador)

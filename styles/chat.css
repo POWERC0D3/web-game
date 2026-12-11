@@ -33,6 +33,9 @@
   color: var(--gold);
   font-weight: 700;
 }
+#chatLog .cl.otro b {
+  color: #9fe0b4;
+}
 #chatLog .cl.cmd {
   color: #a99bc7;
 }
@@ -98,7 +101,8 @@
 #chat.on #chatSug:not(:empty) {
   display: block;
 }
-#bocadillo {
+#bocadillo,
+.boca {
   position: fixed;
   z-index: 4;
   max-width: 240px;
@@ -119,15 +123,19 @@
   word-break: break-word;
   text-align: center;
 }
-#bocadillo.on {
+#bocadillo.on,
+.boca.on {
   opacity: 1;
 }
-#bocadillo:empty {
+#bocadillo:empty,
+.boca:empty {
   padding: 0;
   border: 0;
 }
 #bocadillo:before,
-#bocadillo:after {
+.boca:before,
+#bocadillo:after,
+.boca:after {
   content: '';
   position: absolute;
   left: 50%;
@@ -136,12 +144,15 @@
   border: 8px solid transparent;
   border-top-color: var(--ink2);
 }
-#bocadillo:after {
+#bocadillo:after,
+.boca:after {
   border-width: 5px;
   border-top-color: var(--cream);
 }
 #bocadillo:empty:before,
-#bocadillo:empty:after {
+#bocadillo:empty:after,
+.boca:empty:before,
+.boca:empty:after {
   display: none;
 }
 
@@ -197,6 +208,9 @@
     -1px 0 0 #1a0e08,
     0 1px 0 #1a0e08,
     0 -1px 0 #1a0e08;
+}
+.titNombre.habla {
+  visibility: hidden;
 }
 .titNombre.gris {
   color: #9a9088;

@@ -84,3 +84,22 @@ test('servidor: posiciones (fotos con los cercanos) y vigilancia', async () => {
   assert.ok(ult().lista[0].estado & BIT.tp);
   await Promise.all([a.leave(), b.leave(), c.leave()]);
 });
+test('servidor: chat (a los demás, como texto, una línea por segundo)', async () => {
+  const a = await entrar({ nombre: 'Habla' }),
+    b = await entrar({ nombre: 'Oye' }),
+    oidos = [],
+    avisos = [];
+  b.onMessage(TXT.chat, m => oidos.push(m));
+  a.onMessage(TXT.chat, m => oidos.push({ ...m, mio: true }));
+  a.onMessage(TXT.aviso, m => avisos.push(m));
+  await espera(100);
+  a.send(TXT.chat, { txt: '  hola\u0007 <b>mundo</b>  ' + 'x'.repeat(300) });
+  a.send(TXT.chat, { txt: 'otra' });
+  await espera(300);
+  assert.equal(oidos.length, 1);
+  assert.equal(oidos[0].id, a.state.jugadores.get(a.sessionId).id);
+  assert.ok(oidos[0].txt.startsWith('hola  <b>mundo</b>'));
+  assert.equal(oidos[0].txt.length, 200);
+  assert.equal(avisos.length, 1);
+  await Promise.all([a.leave(), b.leave()]);
+});

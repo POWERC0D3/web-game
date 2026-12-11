@@ -99,6 +99,7 @@ function remDonde(buf, rt) {
   };
 }
 function remQuitar(r) {
+  chatRedQuitar(r);
   if (r.tit && TITERES.has(r.tit.id)) titereBorrar(r.tit);
   jugadores.delete('r' + r.id);
   REMOTOS.delete(r.id);
@@ -144,5 +145,6 @@ function remotosPaso(dt) {
       t.el.classList.toggle('gris', gris);
     }
     if (t.nombre !== r.jug.nombre) t.el.textContent = t.nombre = r.jug.nombre;
+    chatRedPaso(r, dt);
   }
 }
