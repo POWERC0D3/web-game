@@ -48,6 +48,7 @@
 //@include combate/ataques.js
 //@include combate/purpura-hueco.js
 //@include personajes/cambiar-personaje.js
+//@include personajes/titeres.js
 //@include combate/particulas.js
 //@include fauna/fauna.js
 //@include combate/efectos.js

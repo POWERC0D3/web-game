@@ -336,3 +336,26 @@ Lo que sale de aquí:
    vuelven a lo de antes.
 4. **La misma semilla da lo mismo en cualquier hueco** (`/instancia igual`: huella de todo lo generado, 0,2 s en
    cañones): comprobado con tres semillas por tipo.
+
+## Online
+
+### A1: otros personajes en pantalla (`/clones`, 11 de diciembre de 2026)
+
+Títeres copiados de los personajes (`game/personajes/titeres.js`): 7 piezas por personaje (cuerpo, falda, capucha,
+dos piernas y dos trozos de capa) más el parapente, que se vuelven a estampar cada fotograma. Medido en la isla, con
+los títeres andando, saltando y planeando a menos de 8 m, 7 s por medida (perfil de rendimiento abierto):
+
+| Títeres | Fotograma medio | CPU (hilo principal) | De ella, títeres | Filas subidas por títeres | Subido a la GPU por fotograma | GPU |
+|---|---|---|---|---|---|---|
+| 0 | 6,6–7,1 ms | 4,5 ms | — | — | 4,0 MB | 6,3 ms |
+| 5 | 7,0 ms | 5,7 ms | 0,8 ms | 53 | 5,7 MB | 6,6 ms |
+| 10 | 7,4 ms | 6,4 ms | 1,4 ms | 98 | 7,1 MB | 7,0 ms |
+| 15 | 7,5–8,6 ms | 6,7–7,5 ms | 2,2–2,6 ms | 151 | 8,8 MB | 7,2 ms |
+
+- Un personaje son 3.300–6.300 splats (la bruja, la que más); el parapente, 3.670.
+- **Cada títere cuesta ~0,16 ms de CPU y ~10 filas (320 KB) subidas por fotograma.** Con 15: ~2,5 ms y +4,7 MB por
+  fotograma, y +1 ms de GPU. Cabe de sobra en 16,6 ms (60 fps).
+- El dibujo por copias del motor (`engine/src/webgl/instances.mjs`) no sirve tal cual: el motor las vuelve a expandir
+  en la CPU cuando hay orden propio, estilo pixel o capas, que el juego usa siempre. No se ha tocado el motor.
+- Si hiciera falta bajar: los títeres quietos o lejanos (más de ~15 m), cada 2–3 fotogramas; menos detalle de lejos;
+  límite de títeres en los ajustes gráficos. Más allá de 45 m de la cámara ya no se vuelven a estampar.

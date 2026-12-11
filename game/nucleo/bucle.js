@@ -151,6 +151,8 @@ function frame(now) {
   perfMark('jugador');
   stepWeather(dt);
   perfMark('m:clima');
+  titeresPaso(t, dt);
+  perfMark('titeres');
   updateWorld(t, dt, sp);
   updateIslandLoad(dt, !G.islInit);
   if (TERRENOS.length) terrenoPaso();

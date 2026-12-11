@@ -169,6 +169,7 @@ function perfVerdict(s) {
 }
 const PART_NAME = {
   jugador: 'jugador',
+  titeres: 'títeres (otros jugadores)',
   mundo: 'mundo',
   carga: 'carga de islas',
   cielo: 'cielo',

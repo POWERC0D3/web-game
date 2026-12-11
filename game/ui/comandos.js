@@ -950,3 +950,28 @@ cmd(['respawn', 'inicio', 'spawn'], '/respawn', 'vuelve al punto de inicio', () 
 cmd(['clear', 'limpiar', 'cls'], '/clear', 'limpia el chat', () => {
   chatLog.textContent = '';
 });
+cmd(
+  ['clones', 'titeres'],
+  '/clones [cuántos | quitar] [personaje]',
+  'títeres que andan, saltan y planean solos a tu alrededor, con su nombre encima (los futuros jugadores del online), hasta 30',
+  ([a, b]) => {
+    if (!a)
+      return `${CLONES.size} clones (${TITERES.size} títeres). /clones 15 para poner 15, /clones quitar para quitarlos.`;
+    const s = sinTilde(a);
+    if (s.startsWith('quit') || s.startsWith('bor') || s === '0') {
+      const n = CLONES.size;
+      clonesPoner(0);
+      return `Quitados ${n} clones.`;
+    }
+    if (!/^\d+$/.test(s) || +s > 30) throw new Error('Cuántos: de 0 a 30.');
+    let pj = null;
+    if (b) {
+      const c = buscar(CHARS, b, c => c.name) || buscar(CHARS, b, c => c.id);
+      if (!c) throw new Error(`Personajes: ${CHARS.map(c => c.name).join(', ')}.`);
+      pj = CHARS.indexOf(c);
+    }
+    clonesPoner(+s, pj);
+    return `${CLONES.size} clones a tu alrededor.`;
+  },
+  () => ['5', '10', '15', 'quitar']
+);
