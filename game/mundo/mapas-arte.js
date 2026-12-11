@@ -428,3 +428,29 @@ function arteBolasCumulo(ancho, alto, { torres = 4, base = 7 } = {}) {
     return B;
   };
 }
+// estrellas en una cúpula alrededor del mapa (crudo; se encienden de noche desde el paso del mapa): cols = colores
+function arteProtoEstrellas(nombre, cols, { n = 300, R = 110 } = {}) {
+  proto(
+    nombre,
+    'decoración',
+    ({ azar }) => {
+      const L = [];
+      for (let k = 0; k < n; k++) {
+        const a = azar() * TAU,
+          e = 0.2 + azar() * 1.2,
+          x = Math.cos(a) * Math.cos(e) * R,
+          y = Math.sin(e) * R * 0.8,
+          z = Math.sin(a) * Math.cos(e) * R,
+          s = 0.12 + azar() * 0.2,
+          c = PACK_TODO[cols[Math.floor(Math.pow(azar(), 3) * cols.length)]];
+        L.push([x, y, z, s, s, s, c, 1, 32]);
+        if (azar() < 0.1) {
+          L.push([x, y, z, s * 5, s * 0.6, s * 0.6, c, 0.9, 32]);
+          L.push([x, y, z, s * 0.6, s * 5, s * 0.6, c, 0.9, 32]);
+        }
+      }
+      return L;
+    },
+    { crudo: true, choque: false }
+  );
+}
