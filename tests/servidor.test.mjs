@@ -136,3 +136,20 @@ test('servidor: puertas e instancias (sorteo, sala por id, cofres, se cierra al 
   assert.equal(b.state.puertas.has('puerta-1'), false);
   await Promise.all([a.leave(), b.leave()]);
 });
+test('servidor: dónde está alguien (para /tp)', async () => {
+  const a = await entrar({ nombre: 'Busca' }),
+    b = await entrar({ nombre: 'Lejano' }),
+    resp = [];
+  a.onMessage(TXT.donde, m => resp.push(m));
+  await espera(200);
+  const idB = b.state.jugadores.get(b.sessionId).id;
+  a.send(TXT.donde, { id: idB });
+  await espera(200);
+  assert.deepEqual(resp[0], { id: idB, nada: true });
+  b.sendBytes(BYTES.estado, codificarEstado(0, { x: 900, y: 2, z: -40, giro: 0, estado: 0, fase: 0 }));
+  await espera(600);
+  a.send(TXT.donde, { id: idB });
+  await espera(200);
+  assert.deepEqual(resp[1], { id: idB, x: 900, y: 2, z: -40 });
+  await Promise.all([a.leave(), b.leave()]);
+});

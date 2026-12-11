@@ -361,7 +361,7 @@ cmd(
 );
 cmd(['fps'], '/fps', 'fotogramas por segundo y splats en pantalla', () => statsEl.textContent || '…');
 // /tp: siempre igual para todo. A un sitio del mapa en el que estás, a unas coordenadas, a otro mapa o a un jugador
-const JUGADORES = { yo: () => [hero.x, hero.y, hero.z] }; // (con multijugador, aquí irían los demás)
+const JUGADORES = { yo: () => [hero.x, hero.y, hero.z] }; // (y los de tu sala del online: redOtros, red/red.js)
 const sitiosDe = m => MAPAS[m].sitios();
 cmd(
   ['tp', 'ir'],
@@ -373,7 +373,7 @@ cmd(
       return (
         `Sitios aquí (${MAPAS[aqui].nombre}): ${Object.keys(sitiosDe(aqui)).join(', ')}.
 ` +
-        `Mapas: ${Object.keys(MAPAS).join(', ')} (/tp mapa <nombre>). Jugadores: ${Object.keys(JUGADORES).join(', ')}. O /tp x z.`
+        `Mapas: ${Object.keys(MAPAS).join(', ')} (/tp mapa <nombre>). Jugadores: ${[...Object.keys(JUGADORES), ...redOtros().map(o => o.nombre)].join(', ')}. O /tp x z.`
       );
     if (sinTilde(args[0]) === 'mapa') {
       if (!args[1])
@@ -403,6 +403,16 @@ cmd(
       irA(x + 0.4, y, z + 0.4);
       return 'Junto a ' + j + '.';
     }
+    // alguien de tu sala del online (aunque esté lejos: se le pregunta al servidor dónde está)
+    const otros = redOtros(),
+      nom = buscar(
+        otros.map(o => o.nombre),
+        q
+      );
+    if (nom) {
+      const o = otros.find(o => o.nombre === nom);
+      return redDonde(o).then(([x, y, z]) => (irA(x + 0.4, y, z + 0.4), 'Junto a ' + o.nombre + '.'));
+    }
     // un sitio: primero los del mapa en el que estás, luego los de los demás
     if (sinTilde(q) === 'spawn') return (irAMapa(aqui), 'Ahora en la aparición de ' + MAPAS[aqui].nombre + '.');
     for (const m of [aqui, ...Object.keys(MAPAS).filter(k => k !== aqui)]) {
@@ -419,7 +429,13 @@ cmd(
   prev =>
     sinTilde(prev[0] || '') === 'mapa'
       ? Object.keys(MAPAS)
-      : ['mapa', 'spawn', ...Object.keys(sitiosDe(mapaEn(hero.x, hero.z))), ...Object.keys(JUGADORES)]
+      : [
+          'mapa',
+          'spawn',
+          ...Object.keys(sitiosDe(mapaEn(hero.x, hero.z))),
+          ...Object.keys(JUGADORES),
+          ...redOtros().map(o => o.nombre)
+        ]
 );
 // /protos: los moldes de las entidades (game/mundo/prototipos.js)
 cmd(

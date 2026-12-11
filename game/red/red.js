@@ -20,7 +20,9 @@ const RED = {
   prep: null, // la sala que se va preparando: { mapa, promesa, sala, t }
   fallo: null, // { mapa, t }: el último intento que no salió (para no reintentar en cada fotograma)
   oyentes: new Map(), // tipo de mensaje → [funciones]
-  horaT: 0
+  horaT: 0,
+  ping: null, // ms (cada 2 s, con una sala)
+  paq: { dentro: 0, fuera: 0, t: 0, pingT: 0, tasaDentro: 0, tasaFuera: 0 } // mensajes que llegan y salen (por segundo)
 };
 const RED_POR_DEFECTO = { 'game.alvaro.cloud': 'wss://ws-game.alvaro.cloud' },
   RED_REINTENTO = 15000,
@@ -140,6 +142,7 @@ function redSala(sala, mapa) {
   RED.estado = 'conectado';
   sala.onMessage('*', (tipo, datos) => {
     if (RED.sala !== sala) return;
+    RED.paq.dentro++;
     for (const f of RED.oyentes.get(tipo) || []) f(datos);
   });
   sala.onDrop(() => {
@@ -193,6 +196,18 @@ function redPaso(dt) {
     RED.prep = null;
   }
   if (RED.estado === 'conectado' && (RED.horaT += dt) > 10) redHora();
+  // para el medidor de arriba a la izquierda: ping y paquetes por segundo
+  const P = RED.paq;
+  if ((P.t += dt) >= 1) {
+    P.tasaDentro = Math.round(P.dentro / P.t);
+    P.tasaFuera = Math.round(P.fuera / P.t);
+    P.dentro = P.fuera = P.t = 0;
+  }
+  if (RED.estado === 'conectado' && (P.pingT -= dt) <= 0) {
+    P.pingT = 2;
+    const s = RED.sala;
+    s.ping(ms => RED.sala === s && (RED.ping = Math.round(ms)));
+  } else if (RED.estado !== 'conectado') RED.ping = null;
 }
 // encender el online con un servidor (desde redArrancar o /online)
 function redEncender(url) {
@@ -203,6 +218,11 @@ function redEncender(url) {
   if (RED.estado === 'solo') RED.estado = 'privado'; // (redPaso entra en la sala de la zona, si tiene)
 }
 // al arrancar: solo si hay a dónde (si no, el juego sigue en solitario sin intentar nada)
+// lo que se añade al medidor de arriba a la izquierda (fps y splats): ping y paquetes que llegan y salen por segundo
+const redMedidor = () =>
+  RED.estado === 'conectado'
+    ? ` · ping ${RED.ping ?? '…'} ms · ↓${RED.paq.tasaDentro} ↑${RED.paq.tasaFuera} paq/s`
+    : '';
 function redArrancar() {
   if (redUrl()) redEncender(redUrl());
 }
@@ -212,11 +232,13 @@ function redArrancar() {
 function redEnviar(tipo, datos) {
   if (RED.estado !== 'conectado') return false;
   RED.sala.send(tipo, datos);
+  RED.paq.fuera++;
   return true;
 }
 function redBytes(tipo, bytes) {
   if (RED.estado !== 'conectado') return false;
   RED.sala.sendBytes(tipo, bytes);
+  RED.paq.fuera++;
   return true;
 }
 function redAlRecibir(tipo, fn) {
@@ -273,3 +295,69 @@ cmd(['ping'], '/ping', 'lo que tarda en ir y volver un mensaje al servidor', () 
   RED.sala.ping(ms => chatLinea(`Ping: ${Math.round(ms)} ms.`, 'sis'));
   return 'Midiendo…';
 });
+
+/* ---------------- en la pantalla de carga: ¿hay servidor? ----------------
+   Mientras carga se pregunta al servidor (/salud) si está encendido, y abajo se dice si vas a jugar online u offline.
+   Se quita sola cuando acaba la carga. */
+async function redAvisoCarga() {
+  const el = document.createElement('div');
+  el.id = 'loadRed';
+  document.body.appendChild(el);
+  const poner = (txt, cls) => {
+    el.textContent = txt;
+    el.className = cls;
+  };
+  const quitar = setInterval(() => {
+    if (!document.getElementById('load')) (el.remove(), clearInterval(quitar));
+  }, 500);
+  const url = redUrl();
+  if (!url) return poner('Offline · sin servidor del online (/online on para conectar)', 'off');
+  poner('Buscando el servidor del online…', '');
+  try {
+    const r = await redConTiempo(
+      fetch(url.replace(/^ws/, 'http').replace(/\/$/, '') + '/salud').then(r => r.json()),
+      5000
+    );
+    if (!r.ok) throw new Error();
+    if (r.proto !== PROTOCOLO.PROTO)
+      return poner('Servidor encendido, pero con otra versión: recarga la página', 'mal');
+    poner(
+      `Servidor encendido · entrarás online${r.jugadores ? ` (${r.jugadores} conectado${r.jugadores === 1 ? '' : 's'})` : ''}`,
+      'on'
+    );
+  } catch {
+    poner('Servidor apagado · jugarás offline (se conecta solo si se enciende)', 'mal');
+  }
+}
+redAvisoCarga();
+
+/* ---------------- los demás de la sala (para /tp) ---------------- */
+// los jugadores de tu sala, sin ti
+function redOtros() {
+  const yo = RED.sala?.sessionId;
+  return redJugadores()
+    .filter(([sid]) => sid !== yo)
+    .map(([, j]) => j);
+}
+// dónde está uno de ellos (se le pregunta al servidor: puede estar lejos, fuera de lo que llega en las fotos)
+function redDonde(j) {
+  return new Promise((ok, mal) => {
+    if (!redEnviar(PROTOCOLO.TXT.donde, { id: j.id })) return mal(new Error('Sin conexión con el servidor.'));
+    const fin = () => {
+        clearTimeout(t);
+        RED.oyentes.set(
+          PROTOCOLO.TXT.donde,
+          RED.oyentes.get(PROTOCOLO.TXT.donde).filter(g => g !== f)
+        );
+      },
+      t = setTimeout(() => (fin(), mal(new Error('El servidor no contesta.'))), 3000),
+      f = m => {
+        if (m?.id !== j.id) return;
+        fin();
+        if (m.nada) return mal(new Error(`${j.nombre} aún no se ha movido.`));
+        const o = redOrigen(); // (dentro de una instancia, respecto a su centro)
+        ok([m.x + o[0], m.y, m.z + o[1]]);
+      };
+    redAlRecibir(PROTOCOLO.TXT.donde, f);
+  });
+}

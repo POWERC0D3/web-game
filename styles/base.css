@@ -235,3 +235,9 @@ body.editando :is(#stam, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, 
 /* el marcador de «Orbes en el cielo» (game/mundo/instancia-orbes.js) */
 #instReloj{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:none;padding:5px 14px;border-radius:8px;background:rgba(20,14,34,.82);color:#ffe9a8;font:600 15px/1.4 system-ui,sans-serif;pointer-events:none}
 #instReloj.poco{color:#ff8a7a}
+/* el aviso del online en la pantalla de carga (game/red/red.js: redAvisoCarga) */
+#loadRed{position:fixed;left:0;right:0;bottom:14px;z-index:10;text-align:center;font-family:var(--pf);font-size:13px;color:#bcb8fa;pointer-events:none;text-shadow:1px 1px 0 #05040a}
+#loadRed:empty{display:none}
+#loadRed.on{color:#7fc79a}
+#loadRed.mal{color:#e0a07a}
+#loadRed.off{color:#8f86c8}

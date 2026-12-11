@@ -6,9 +6,9 @@
    Si cambia algo de aquí, se sube PROTO: el servidor echa a los clientes con otra versión («recarga la página»). */
 import { cuantPos, descuantPos } from './cuantizar.js';
 
-export const PROTO = 2;
+export const PROTO = 3;
 export const MSG = { ESTADO: 1, FOTO: 2 };
-export const TXT = { hora: 'hora', chat: 'chat', aviso: 'aviso', puerta: 'puerta', cofre: 'cofre' };
+export const TXT = { hora: 'hora', chat: 'chat', aviso: 'aviso', puerta: 'puerta', cofre: 'cofre', donde: 'donde' };
 export const BYTES = { estado: 'e', foto: 'f' }; // (los tipos con los que viajan los mensajes binarios)
 export const HZ = 20; // posiciones por segundo, en los dos sentidos
 

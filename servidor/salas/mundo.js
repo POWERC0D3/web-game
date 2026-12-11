@@ -5,6 +5,7 @@
      comprueba y, si ya hay otro igual en la sala, se le añade #1234.
    - Estado (lo lento, por diferencias): los jugadores { id corto, nombre, personaje }.
    - Chat: { txt } → a los demás { id, txt } (vigilarChat: una línea por segundo, sin caracteres de control).
+   - Dónde: { id } → { id, x, y, z } (la última posición de ese jugador; para /tp).
    - Hora: el cliente manda { t } y recibe { t, s } (su hora y la del servidor), para su reloj común.
    - Posiciones (lo rápido, en binario: compartido/protocolo.js): cada cliente manda su ESTADO ~20 veces por segundo
      (se vigila: vigilarPose) y recibe 20 veces por segundo una FOTO con los jugadores cercanos (a ≤ radioCeldas celdas
@@ -26,7 +27,7 @@ import {
 } from '../../compartido/protocolo.js';
 import { BIT } from '../../compartido/cuantizar.js';
 import { sorteoPuerta } from '../../compartido/instancias.js';
-import { vigilarHora, vigilarPose, vigilarChat, vigilarPuerta } from '../vigilar.js';
+import { vigilarHora, vigilarPose, vigilarChat, vigilarPuerta, vigilarDonde } from '../vigilar.js';
 import { instanciaAlCerrar } from '../instancias.js';
 import { ESTADISTICAS } from '../estadisticas.js';
 
@@ -94,6 +95,14 @@ export class SalaMundo extends Room {
       this.state.puertas = new MapSchema();
       this.onMessage(TXT.puerta, (client, m) => this.abrirPuerta(client, m));
     }
+    // dónde está alguien de la sala (para /tp): { id } → { id, x, y, z } o { id, nada: true } si aún no se ha movido
+    this.onMessage(TXT.donde, (client, m) => {
+      if (!vigilarDonde(client)) return;
+      const id = Number(m?.id),
+        sid = [...this.state.jugadores.entries()].find(([, j]) => j.id === id)?.[0],
+        p = sid && this.poses.get(sid);
+      client.send(TXT.donde, p ? { id, x: p.x, y: p.y, z: p.z } : { id, nada: true });
+    });
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
     // 20 fotos por segundo de media: con un temporizador más fino y la hora de la siguiente (en Windows los
     // temporizadores van a saltos de 15,6 ms y uno de 50 ms da solo 16 por segundo)

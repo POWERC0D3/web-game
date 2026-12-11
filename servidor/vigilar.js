@@ -52,6 +52,16 @@ export function vigilarPuerta(client, id) {
   return id;
 }
 
+/** @type {WeakMap<object, number>} */
+const ultimoDonde = new WeakMap();
+/** Preguntar dónde está alguien (para /tp): como mucho dos veces por segundo. @param {object} client */
+export function vigilarDonde(client) {
+  const ahora = Date.now();
+  if (ahora - (ultimoDonde.get(client) ?? -Infinity) < 500) return false;
+  ultimoDonde.set(client, ahora);
+  return true;
+}
+
 export const TP_CADA = 2000; // ms mínimos entre dos saltos de sitio (portal, traspaso)
 
 /**
