@@ -47,6 +47,7 @@ function mobBorrar(m) {
 }
 // ponerlo en otro sitio (el editor): ahí se queda y esa pasa a ser su zona
 function mobMover(m, pos) {
+  if (m.red) mobsRedMovido(m, pos); // (uno del servidor: se le manda al soltarlo)
   m.pos = [...pos];
   m.casa = [...pos];
   m.vel = [0, 0, 0];

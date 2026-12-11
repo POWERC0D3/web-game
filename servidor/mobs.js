@@ -6,6 +6,7 @@
      los demás avisos del mismo foco (misma clave) no cambian nada. Cada foco repone sus mobs como en el juego: al
      principio de uno en uno hasta llenarse; después, solo sin nadie a menos de r + 8 m.
    - Solo se mueven los que tienen a alguien a menos de MOB_LEJOS (como en el juego). Separados con rejilla.
+   - A mano (/mob, el editor: TXT.mob { crear | mover | borrar }): mobs sueltos, sin foco, con el suelo que mandan.
    - Golpes: los detecta quien golpea y los manda (TXT.mob { golpes }); aquí se quita vida y se empuja. Al morir: a todos
      { muere: id } (y el slime se parte aquí, en hijos con su propio id). A los demás, { golpe: id } (el destello).
    - En el estado de la sala (lo lento): cada mob con su tipo, opciones y vida (mobs, por id). */
@@ -96,6 +97,34 @@ export class MobsSala {
     if (m.foco) {
       m.foco.mobs.delete(m.id);
       m.foco.espera = Math.max(m.foco.espera, this.t + m.foco.cada);
+    }
+  }
+
+  /**
+   * Lo que se hace a mano (/mob, el editor): crear uno suelto (sin foco, con el suelo de alrededor), moverlo (ese pasa
+   * a ser su sitio, con el suelo de allí) o borrarlo.
+   * @param {{ crear?: any, mover?: any, borrar?: number }} op
+   */
+  aMano(op) {
+    if (op.crear) {
+      const { tipo, opc, pos, rej } = op.crear;
+      if (!MOB_TIPOS_RED.includes(tipo)) return;
+      try {
+        this.crear(tipo, pos, opc, sueloDeRejilla(rej));
+      } catch {
+        /* (opciones que no valen) */
+      }
+    } else if (op.mover) {
+      const m = this.mobs.get(op.mover.id);
+      if (!m) return;
+      m.pos = [...op.mover.pos];
+      m.casa = [...op.mover.pos];
+      m.vel = [0, 0, 0];
+      m.est = 'quieto';
+      m.suelo = sueloDeRejilla(op.mover.rej);
+    } else if (op.borrar !== undefined) {
+      const m = this.mobs.get(op.borrar);
+      if (m) this.quitar(m);
     }
   }
 

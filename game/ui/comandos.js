@@ -470,12 +470,14 @@ cmd(
           escala: c ? num(c) : 1,
           giro: d ? (num(d) * Math.PI) / 180 : Math.random() * TAU
         });
+      entRedMarcar(e.id);
       return 'Creada ' + info(e);
     }
     if (sub === 'delete') {
       const e = b ? ENTS.get(b) : cerca();
       if (!e) throw new Error(`No hay ninguna entidad «${b}».`);
       entBorrar(e.id);
+      entRedMarcar(e.id);
       return 'Borrada ' + e.id + '.';
     }
     if (sub === 'near') return info(cerca());
@@ -517,8 +519,10 @@ cmd(
       const n = Math.round(num(b ?? 0));
       if (!(n >= 0 && n <= 15)) throw new Error('Las capas van de 0 a 15 (mira /appearance).');
       entCambiar(e.id, { capa: n });
+      entRedMarcar(e.id);
       return `${e.id} en la capa ${n} (${CAPAS[n].nombre}).`;
     } else entCambiar(e.id, { escala: Math.max(0.1, Math.min(5, num(b || 1))) });
+    entRedMarcar(e.id);
     return info(e);
   },
   prev =>
@@ -546,6 +550,7 @@ cmd(
         : 'No hay mobs. /mob slime [color] [l|m|s] para crear uno.';
     if (s === 'clear') {
       const n = MOBS.size;
+      for (const m of MOBS.values()) if (m.red) mobsRedBorrar(m); // (los del servidor, también allí)
       mobBorrarTodos();
       return `Quitados ${n} mobs.`;
     }

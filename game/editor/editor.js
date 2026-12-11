@@ -832,6 +832,7 @@ function edPonerDatos(d) {
 function edQuitar(e) {
   if (ED.sel === e.id) edSeleccionar(null);
   ED.multi.delete(e.id);
+  if (e.mob?.red) mobsRedBorrar(e.mob); // (uno del servidor: también allí)
   if (e.mob) mobBorrar(e.mob);
   else entBorrar(e.id);
 }
@@ -911,6 +912,7 @@ function edPegar() {
 
 /* ---------------- deshacer y rehacer ---------------- */
 function edApuntar(paso) {
+  entRedPaso(paso); // (con online, lo que cambia se manda a la sala: ents-red.js)
   ED.deshacer.push(paso);
   if (ED.deshacer.length > 100) ED.deshacer.shift();
   ED.rehacer.length = 0;
@@ -956,6 +958,7 @@ function edDeshacer(rehacer) {
     paso = de.pop();
   if (!paso) return edAviso(rehacer ? 'Nada que rehacer.' : 'Nada que deshacer.');
   edAplicar(paso, !rehacer);
+  entRedPaso(paso);
   a.push(paso);
   edAviso(
     (rehacer ? 'Rehecho: ' : 'Deshecho: ') +

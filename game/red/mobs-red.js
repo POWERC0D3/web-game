@@ -10,6 +10,9 @@
      estado de la sala.
    - Los golpes (mobDano) se mandan en grupo cada MOBR_COLA ms; aquí solo el destello. El servidor quita la vida y
      empuja; al morir avisa a todos (muere: las chispas y el slime partido, que sale de allí).
+   - A mano: un mob de aquí que aparezca con la sala puesta (/mob, el editor) se manda al servidor (crear, con el suelo
+     de alrededor) y se quita: vuelve como uno del servidor. Mover uno del servidor en el editor (mobMover) se manda al
+     soltarlo; borrarlo (edQuitar, /mob clear), también.
    - Al salir de la sala (o perder la conexión) se quitan los del servidor y vuelven los de aquí. */
 const MOBR_RETRASO = 160, // ms en el pasado a los que se dibujan (las fotos van cada 100 ms)
   MOBR_COLA = 100; // ms entre dos envíos de golpes
@@ -19,13 +22,15 @@ const MOBR = {
   avisados: new Set(), // claves de los focos ya avisados en esta sala
   muertos: new Map(), // id → cuándo (los que acaban de morir: que una foto atrasada no los vuelva a crear)
   cola: [],
+  mover: new Map(), // id del servidor → { t, pos }: movido a mano (se manda al quedarse quieto)
   colaT: 0,
   vez: 0,
   fotos: 0,
   bytes: 0
 };
-const mobsRedOn = () =>
-  !!RED.sala && (RED.estado === 'conectado' || RED.estado === 'reconectando') && !RED.mapa?.startsWith('inst:');
+function mobsRedOn() {
+  return !!RED.sala && (RED.estado === 'conectado' || RED.estado === 'reconectando') && !RED.mapa?.startsWith('inst:');
+}
 
 // la rejilla de alturas alrededor de un punto (lo que el servidor sabe del suelo): centímetros, null sin suelo o con agua
 function mobsRejilla(p, r) {
@@ -101,6 +106,29 @@ function mobsRedPaso(dt) {
     MOBR.avisados.add(F.clave);
     redEnviar(PROTOCOLO.TXT.mob, { foco: { ...F, p: [...F.p], rej: mobsRejilla(F.p, F.r) } });
   }
+  // los puestos a mano (los de aquí con la sala puesta), al servidor; como mucho 4 por fotograma (cada uno, su rejilla)
+  let k = 0;
+  for (const m of [...MOBS.values()]) {
+    if (m.red || m.congelado || m.muerto) continue;
+    if (k++ >= 4) break;
+    const o = mobsRedOpc(m);
+    if (o)
+      redEnviar(PROTOCOLO.TXT.mob, { crear: { tipo: m.tipo, opc: o, pos: [...m.pos], rej: mobsRejilla(m.pos, 0) } });
+    if (ED.sel && m.piezas.some(e => e.id === ED.sel)) edSeleccionar(null);
+    mobBorrar(m);
+  }
+  // los movidos a mano, al soltarlos
+  for (const [rid, { t, pos }] of MOBR.mover) {
+    const m = MOBR.porId.get(rid);
+    if (!m || !MOBS.has(m.id)) MOBR.mover.delete(rid);
+    else if (performance.now() - t > 300 && !ED.arr) {
+      MOBR.mover.delete(rid);
+      redEnviar(PROTOCOLO.TXT.mob, { mover: { id: rid, pos, rej: mobsRejilla(pos, 0) } });
+      m.buf.length = 0;
+      m.pos = [...pos];
+      m.esperar = ahoraComun() + (RED.ping ?? 100) / 2 + 80; // (las fotos de antes de que llegue, no)
+    }
+  }
   // los golpes
   if ((MOBR.colaT -= dt * 1000) <= 0 && MOBR.cola.length) {
     MOBR.colaT = MOBR_COLA;
@@ -149,7 +177,7 @@ function mobsRedFoto(b) {
     }
     const B = m.buf;
     if (B.length && t - B[B.length - 1].t > 1000) B.length = 0; // (estuvo fuera de la vista: de golpe)
-    if (B.length && t <= B[B.length - 1].t) continue;
+    if ((B.length && t <= B[B.length - 1].t) || t < (m.esperar ?? 0)) continue;
     B.push({ t, x: o.x, y: o.y, z: o.z, giro, est });
     if (B.length > 12) B.shift();
   }
@@ -160,6 +188,7 @@ redAlRecibir(PROTOCOLO.BYTES.mobs, mobsRedFoto);
 // pos, vel, giroObj, est y v (lo rápido que va) y devuelve lo que ha pasado ('salta', 'cae' o '')
 function mobRedMover(m, dt) {
   m.inmune = Math.max(0, m.inmune - dt);
+  if (m.congelado) return ''; // (elegido en el editor: donde lo pongas)
   const B = m.buf;
   if (!B.length) return '';
   const tr = ahoraComun() - MOBR_RETRASO;
@@ -197,3 +226,21 @@ redAlRecibir(PROTOCOLO.TXT.mob, d => {
     MOB_TIPOS[m.tipo].morir?.(m);
   } else if (m && MOBS.has(m.id)) MOB_TIPOS[m.tipo].golpe?.(m, [0, 0], 0, 0);
 });
+
+// las opciones de un mob de aquí, como las entiende el servidor (null si su tipo no va por la red)
+function mobsRedOpc(m) {
+  if (m.tipo === 'slime') return { color: m.color, tam: m.tam };
+  if (m.tipo === 'animal') return { especie: m.especie };
+  return null;
+}
+// (desde mobMover) uno del servidor movido a mano: se manda al soltarlo
+function mobsRedMovido(m, pos) {
+  MOBR.mover.set(m.rid, { t: performance.now(), pos: [...pos] });
+}
+// (desde edQuitar y /mob clear) uno del servidor borrado a mano
+function mobsRedBorrar(m) {
+  MOBR.mover.delete(m.rid);
+  MOBR.muertos.set(m.rid, performance.now());
+  MOBR.porId.delete(m.rid);
+  redEnviar(PROTOCOLO.TXT.mob, { borrar: m.rid });
+}

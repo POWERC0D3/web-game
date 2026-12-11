@@ -135,8 +135,12 @@ const fin = (/** @type {unknown} */ v) => typeof v === 'number' && Number.isFini
  * Lo que manda un cliente sobre los mobs (TXT.mob):
  * - { foco: { clave, mob, opc, p: [x, y, z], r, max, cada, rej: { x0, z0, paso, n, h } } }: un sitio donde salen mobs
  *   (con la rejilla de alturas de alrededor: el servidor no tiene el terreno);
- * - { golpes: [[id, daño, dx, dz, empuje], …] }: golpes a mobs de la sala (los detecta quien golpea).
- * Como mucho 30 por segundo (cada golpe cuenta uno). El foco, a ≤ 80 m de donde está. Devuelve lo limpio o null.
+ * - { golpes: [[id, daño, dx, dz, empuje], …] }: golpes a mobs de la sala (los detecta quien golpea);
+ * - { crear: { tipo, opc, pos, rej } }: un mob puesto a mano (/mob, el editor);
+ * - { mover: { id, pos, rej } }: uno movido a mano (el editor), con el suelo de su nuevo sitio;
+ * - { borrar: id }: uno borrado a mano.
+ * Como mucho 30 por segundo (cada golpe cuenta uno). Lo que lleva sitio, a ≤ 80 m de donde está. Devuelve lo limpio
+ * o null.
  * @param {object} client @param {any} m @param {{ x: number, z: number } | undefined} pose
  */
 export function vigilarMob(client, m, pose) {
@@ -151,11 +155,8 @@ export function vigilarMob(client, m, pose) {
     if (++c.n > 30) return null;
     if (typeof f.clave !== 'string' || !f.clave.length || f.clave.length > 80 || typeof f.mob !== 'string') return null;
     if (!Array.isArray(f.p) || f.p.length !== 3 || !f.p.every(fin)) return null;
-    if (pose && Math.hypot(f.p[0] - pose.x, f.p[2] - pose.z) > 80) return null;
+    if (!cerca(pose, f.p) || !rejValida(R)) return null;
     if (![f.r, f.max, f.cada].every(fin) || f.r < 0 || f.r > 12 || f.max < 1 || f.max > 8) return null;
-    if (!R || ![R.x0, R.z0, R.paso, R.n].every(fin) || R.n < 2 || R.n > 81 || R.paso < 0.25 || R.paso > 2) return null;
-    if (!Array.isArray(R.h) || R.h.length !== R.n * R.n) return null;
-    if (!R.h.every((/** @type {unknown} */ h) => h === null || (fin(h) && Math.abs(Number(h)) < 2e6))) return null;
     return {
       foco: {
         clave: f.clave,
@@ -165,10 +166,21 @@ export function vigilarMob(client, m, pose) {
         r: Number(f.r),
         max: Math.round(f.max),
         cada: Math.max(2, Math.min(600, Number(f.cada))),
-        rej: { x0: Number(R.x0), z0: Number(R.z0), paso: Number(R.paso), n: Math.round(R.n), h: R.h }
+        rej: rejLimpia(R)
       }
     };
   }
+  if (m.crear || m.mover) {
+    const d = m.crear || m.mover;
+    if (++c.n > 30 || !d || typeof d !== 'object' || !Array.isArray(d.pos) || d.pos.length !== 3) return null;
+    if (!d.pos.every(fin) || !cerca(pose, d.pos) || !rejValida(d.rej)) return null;
+    const pos = d.pos.map(Number),
+      rej = rejLimpia(d.rej);
+    if (m.mover) return Number.isInteger(d.id) ? { mover: { id: d.id, pos, rej } } : null;
+    if (typeof d.tipo !== 'string') return null;
+    return { crear: { tipo: d.tipo, opc: d.opc && typeof d.opc === 'object' ? d.opc : {}, pos, rej } };
+  }
+  if (m.borrar !== undefined) return ++c.n <= 30 && Number.isInteger(m.borrar) ? { borrar: m.borrar } : null;
   if (Array.isArray(m.golpes)) {
     const golpes = [];
     for (const g of m.golpes.slice(0, 16)) {
@@ -182,4 +194,50 @@ export function vigilarMob(client, m, pose) {
     return golpes.length ? { golpes } : null;
   }
   return null;
+}
+
+/** ¿Está p (x, y, z) a ≤ 80 m de donde está el jugador? (sin posición aún, sí) */
+const cerca = (/** @type {{ x: number, z: number } | undefined} */ pose, /** @type {number[]} */ p) =>
+  !pose || Math.hypot(p[0] - pose.x, p[2] - pose.z) <= 80;
+/** Una rejilla de alturas válida: { x0, z0, paso, n (≤ 81), h: n × n centímetros o null }. @param {any} R */
+function rejValida(R) {
+  if (!R || ![R.x0, R.z0, R.paso, R.n].every(fin) || R.n < 2 || R.n > 81 || R.paso < 0.25 || R.paso > 2) return false;
+  if (!Array.isArray(R.h) || R.h.length !== R.n * R.n) return false;
+  return R.h.every((/** @type {unknown} */ h) => h === null || (fin(h) && Math.abs(Number(h)) < 2e6));
+}
+const rejLimpia = (/** @type {any} */ R) => ({
+  x0: Number(R.x0),
+  z0: Number(R.z0),
+  paso: Number(R.paso),
+  n: Math.round(R.n),
+  h: R.h
+});
+
+/** @type {WeakMap<object, { t: number, n: number }>} */
+const entsCuenta = new WeakMap();
+const ENT_CAMPOS = ['proto', 'pos', 'giro', 'giroX', 'giroZ', 'escala', 'eje', 'capa', 'visible'];
+/**
+ * Una entidad puesta, cambiada o borrada a mano (TXT.ent): { id, datos: { proto, pos, giro, giroX, giroZ, escala,
+ * eje, capa, visible } } o { id, borrar: true }. Como mucho 20 por segundo; a ≤ 80 m de donde está. Devuelve
+ * { id, datos } (datos en JSON, solo esos campos) o { id, borrar } o null.
+ * @param {object} client @param {any} m @param {{ x: number, z: number } | undefined} pose
+ */
+export function vigilarEnt(client, m, pose) {
+  const ahora = Date.now(),
+    c = entsCuenta.get(client) ?? { t: ahora, n: 0 };
+  if (ahora - c.t > 1000) [c.t, c.n] = [ahora, 0];
+  entsCuenta.set(client, c);
+  if (++c.n > 20 || !m || typeof m.id !== 'string' || !m.id.length || m.id.length > 80) return null;
+  if (m.borrar === true) return { id: m.id, borrar: true };
+  const d = m.datos;
+  if (!d || typeof d.proto !== 'string' || !/^[\w-]{1,40}$/.test(d.proto)) return null;
+  if (!Array.isArray(d.pos) || d.pos.length !== 3 || !d.pos.every(fin) || !cerca(pose, d.pos)) return null;
+  if (![d.giro ?? 0, d.giroX ?? 0, d.giroZ ?? 0, d.escala ?? 1].every(fin)) return null;
+  if ((d.escala ?? 1) < 0.05 || (d.escala ?? 1) > 10) return null;
+  if (d.eje != null && !(Array.isArray(d.eje) && d.eje.length === 3 && d.eje.every(fin))) return null;
+  if (d.capa !== undefined && !(Number.isInteger(d.capa) && d.capa >= 0 && d.capa <= 15)) return null;
+  /** @type {Record<string, unknown>} */
+  const limpio = {};
+  for (const k of ENT_CAMPOS) if (d[k] !== undefined) limpio[k] = k === 'visible' ? !!d[k] : d[k];
+  return { id: m.id, datos: JSON.stringify(limpio) };
 }

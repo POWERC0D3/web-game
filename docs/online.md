@@ -34,6 +34,9 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
   servidor no tiene el terreno); él los llena, los mueve y manda los cercanos 10 veces por segundo (7 + 16 bytes por
   mob). Los golpes los detecta quien golpea y los manda; la vida, el empujón, la muerte y el slime partido son del
   servidor.
+- **Puesto a mano:** las entidades que pones, mueves o borras (editor, `/entity`) y los mobs (`/mob`, editor) se
+  ven en tu sala cuando sueltas, no mientras editas. Lo de los demás no se guarda en tu partida y, al salir de la sala,
+  vuelve como estaba. El terreno esculpido y el pincel no se mandan.
 - **Chat:** lo que dices va a tu sala, con bocadillo y voz encima de tu personaje; los comandos son solo tuyos.
 - **Sin servidor**, el juego va igual que siempre, en solitario. Si se corta, sigue y vuelve a probar solo.
 - **Versión del protocolo** (`PROTO`): si el juego y el servidor no coinciden, el servidor pide recargar la página.

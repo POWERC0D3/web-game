@@ -7,7 +7,7 @@
 import { cuantPos, descuantPos } from './cuantizar.js';
 import { CLIMA_PESOS } from './reloj.js';
 
-export const PROTO = 7;
+export const PROTO = 8;
 export const MSG = { ESTADO: 1, FOTO: 2, MOBS: 3 };
 export const TXT = {
   hora: 'hora',
@@ -18,7 +18,8 @@ export const TXT = {
   donde: 'donde',
   cielo: 'cielo',
   hab: 'hab',
-  mob: 'mob'
+  mob: 'mob',
+  ent: 'ent'
 };
 export const BYTES = { estado: 'e', foto: 'f', mobs: 'm' }; // (los tipos con los que viajan los mensajes binarios)
 export const CLIMAS = Object.keys(CLIMA_PESOS); // los climas que se pueden fijar en una sala
@@ -38,7 +39,8 @@ export const LIMITES = {
   radioCeldas: 3, // celdas de 16 m alrededor de las que llegan los demás
   mobsFoto: 80, // mobs en cada foto de mobs, como mucho (los más cercanos)
   mobsSala: 300, // mobs vivos en una sala, como mucho
-  focosSala: 200
+  focosSala: 200,
+  entsSala: 500 // entidades cambiadas a mano en una sala, como mucho
 };
 
 /** @param {string} n */

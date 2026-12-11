@@ -276,3 +276,43 @@ test('servidor: mobs (foco, fotos, golpes, mueren y se parten)', async () => {
   assert.ok(salud.mobs >= 2 && salud.mobsBytes > 0);
   await Promise.all([a.leave(), b.leave()]);
 });
+test('servidor: puesto a mano (entidades y mobs)', async () => {
+  const a = await entrar({ nombre: 'Pone' }, 'amano'),
+    b = await entrar({ nombre: 'Ve' + 'Todo' }, 'amano'),
+    fotos = [];
+  a.onMessage(BYTES.mobs, m => fotos.push(decodificarMobs(m)));
+  b.onMessage(BYTES.mobs, () => {});
+  a.sendBytes(BYTES.estado, codificarEstado(0, { x: 0, y: 0, z: 0, giro: 0, estado: 0, fase: 0 }, Date.now()));
+  await espera(150);
+  // entidades: crear, cambiar, borrar; una que no vale (lejos, prototipo raro) no entra
+  a.send(TXT.ent, { id: 'casa-3-ab', datos: { proto: 'casa', pos: [1, 0, 2], giro: 0.5, escala: 1.2 } });
+  a.send(TXT.ent, { id: 'lejos-1', datos: { proto: 'casa', pos: [500, 0, 0] } });
+  a.send(TXT.ent, { id: 'raro-1', datos: { proto: '<b>', pos: [1, 0, 1] } });
+  await espera(250);
+  assert.deepEqual([...b.state.ents.keys()], ['casa-3-ab']);
+  assert.deepEqual(JSON.parse(b.state.ents.get('casa-3-ab').datos), {
+    proto: 'casa',
+    pos: [1, 0, 2],
+    giro: 0.5,
+    escala: 1.2
+  });
+  a.send(TXT.ent, { id: 'casa-3-ab', borrar: true });
+  await espera(250);
+  assert.equal(b.state.ents.get('casa-3-ab').borrada, true);
+  // mobs: crear uno suelto, moverlo y borrarlo
+  const n = 9,
+    rej = x0 => ({ x0, z0: -2, paso: 0.5, n, h: new Array(n * n).fill(0) });
+  a.send(TXT.mob, { crear: { tipo: 'animal', opc: { especie: 'cerdo' }, pos: [2, 0, 0], rej: rej(0) } });
+  await espera(300);
+  const [[id, M]] = [...b.state.mobs.entries()];
+  assert.equal(M.tipo, 'animal');
+  assert.equal(JSON.parse(M.opc).especie, 'cerdo');
+  a.send(TXT.mob, { mover: { id: Number(id), pos: [10, 0, 0], rej: rej(8) } });
+  await espera(400);
+  const p = fotos.at(-1).lista.find(o => o.id === Number(id));
+  assert.ok(Math.abs(p.x - 10) < 1.5, 'movido');
+  a.send(TXT.mob, { borrar: Number(id) });
+  await espera(250);
+  assert.equal(b.state.mobs.size, 0);
+  await Promise.all([a.leave(), b.leave()]);
+});

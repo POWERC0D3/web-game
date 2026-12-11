@@ -108,7 +108,8 @@ function entCrear({
   const i = espacioPedir(p.n, { fila: !!p.opc.lejos });
   if (i < 0) throw new Error(`No queda espacio para «${nombre}» (${p.n} splats; libres ${espacioLibre()}).`);
   const e = {
-    id: id || `${nombre}-${entSig++}`,
+    // (con online, las que se guardan llevan además algo al azar: así no coinciden con las que pongan otros)
+    id: id || `${nombre}-${entSig++}` + (guardar && mobsRedOn() ? '-' + Math.random().toString(36).slice(2, 6) : ''),
     proto: nombre,
     pos: [...pos],
     giro,
@@ -390,18 +391,22 @@ function entDatos(mapa) {
     mapa,
     entidades: [...ENTS.values()]
       .filter(e => e.mapa === mapa && e.guardar)
-      .map(e => ({
-        id: e.id,
-        proto: e.proto,
-        pos: e.pos.map(r3),
-        giro: r3(e.giro),
-        ...(e.giroX ? { giroX: r3(e.giroX) } : {}),
-        ...(e.giroZ ? { giroZ: r3(e.giroZ) } : {}),
-        escala: r3(e.escala),
-        capa: e.capa,
-        visible: e.visible,
-        ...(e.eje ? { eje: e.eje.map(r3) } : {})
-      })),
+      .map(
+        e =>
+          entRedOriginal(e.id) ?? {
+            id: e.id,
+            proto: e.proto,
+            pos: e.pos.map(r3),
+            giro: r3(e.giro),
+            ...(e.giroX ? { giroX: r3(e.giroX) } : {}),
+            ...(e.giroZ ? { giroZ: r3(e.giroZ) } : {}),
+            escala: r3(e.escala),
+            capa: e.capa,
+            visible: e.visible,
+            ...(e.eje ? { eje: e.eje.map(r3) } : {})
+          }
+      )
+      .concat(entRedBorradas(mapa)), // (lo que cambiaron otros en la sala del online no se guarda: va lo de antes)
     // los ids de la lista de fábrica de ahora: al cargar, lo que se haya añadido a la fábrica después también sale
     fabrica: MAPAS[mapa] && MAPAS[mapa].entidades ? MAPAS[mapa].entidades().map(d => d.id) : undefined
   };

@@ -16,6 +16,7 @@
    - Cielo: { dia?, parada?, clima? } → cambia la hora o el clima de toda la sala (en el estado) y se avisa a los
      demás { id, … } (vigilarCielo: dos por segundo).
    - Habilidad: { h, f?, x, y, z, a, d?, t } → a los demás con el id de quien la lanzó (vigilarHab).
+   - Entidades: { id, datos } o { id, borrar } → en ents (los demás las ponen igual; vigilarEnt).
    - Mobs: los mueve el servidor (servidor/mobs.js): focos y golpes por TXT.mob, fotos de mobs a HZ_MOBS.
    - Si alguien se cae, se le guarda el sitio 20 s (allowReconnection). */
 import { Room, ServerError, matchMaker } from '@colyseus/core';
@@ -43,7 +44,8 @@ import {
   vigilarDonde,
   vigilarCielo,
   vigilarHab,
-  vigilarMob
+  vigilarMob,
+  vigilarEnt
 } from '../vigilar.js';
 import { diaEn } from '../../compartido/reloj.js';
 import { instanciaAlCerrar } from '../instancias.js';
@@ -68,6 +70,14 @@ export const Puerta = schema(
   },
   'Puerta'
 );
+// una entidad puesta, cambiada o borrada a mano en esta sala (lo que se ve: los demás la ponen igual; no se guarda)
+export const EntRed = schema(
+  {
+    datos: t.string(), // (JSON: proto, pos, giro, giroX, giroZ, escala, eje, capa, visible)
+    borrada: t.boolean()
+  },
+  'EntRed'
+);
 export const EstadoMundo = schema(
   {
     mapa: t.string(),
@@ -79,6 +89,7 @@ export const EstadoMundo = schema(
     horaDia: t.float64(), // (con la hora parada, la hora en que se paró)
     clima: t.string(), // '' = el de siempre (el del reloj común); si no, uno fijo
     cieloVez: t.uint16(), // (sube con cada cambio)
+    ents: t.map(EntRed), // las entidades cambiadas a mano en esta sala, por id
     mobs: t.map(Mob) // los mobs de la sala, por id (servidor/mobs.js; sus posiciones van en las fotos de mobs)
   },
   'EstadoMundo'
@@ -128,6 +139,16 @@ export class SalaMundo extends Room {
         const v = vigilarMob(client, m, this.poses.get(client.sessionId));
         if (v?.foco) this.mobsSala?.foco(v.foco);
         else if (v?.golpes) for (const g of v.golpes) this.mobsSala?.golpe(client, g);
+        else if (v) this.mobsSala?.aMano(v);
+      });
+      this.state.ents = new MapSchema();
+      this.onMessage(TXT.ent, (client, m) => {
+        if (!this.state.jugadores.get(client.sessionId)) return;
+        const v = vigilarEnt(client, m, this.poses.get(client.sessionId));
+        if (!v || (!this.state.ents.has(v.id) && this.state.ents.size >= LIMITES.entsSala)) return;
+        const E = this.state.ents.get(v.id) ?? new EntRed();
+        Object.assign(E, v.borrar ? { datos: '', borrada: true } : { datos: v.datos, borrada: false });
+        this.state.ents.set(v.id, E);
       });
     }
     if ('puertas' in this.state) {
