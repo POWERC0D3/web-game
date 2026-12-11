@@ -1,6 +1,6 @@
 /* ciclo de día y clima que va rotando. Los dos salen del reloj común (compartido/reloj.js): son funciones del tiempo,
    así que todos los jugadores de una zona ven la misma hora y el mismo tiempo sin mandarse nada. Sin servidor, el
-   reloj es el del equipo. WX.desfase es lo que esta partida se ha separado de la hora común (dormir, /hora, el menú de
+   reloj es el del equipo. WX.desfase es lo que esta partida se ha separado de la hora común (dormir, /time, el menú de
    admin, la hora parada); el clima fijado a mano (WX.lock) también es solo tuyo. */
 const RELOJ = crearReloj(() => performance.timeOrigin + performance.now()),
   ahoraComun = () => RELOJ.ahora(),
@@ -35,7 +35,7 @@ function stepWeather(dt) {
     WX.ultBase = base;
     WX.ultDia = WX.day;
   }
-  // alguien puso la hora a mano (/hora, el menú, la prueba de rendimiento): eso pasa a ser el desfase
+  // alguien puso la hora a mano (/time, el menú, la prueba de rendimiento): eso pasa a ser el desfase
   if (WX.day !== WX.ultDia) WX.desfase = WX.day - WX.ultBase;
   // lo que corre la hora común y lo que tendría que correr aquí: si no es lo mismo (dormir, con WX.prisa; la hora
   // parada; otra duración del día), la diferencia se suma al desfase

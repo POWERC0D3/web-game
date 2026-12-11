@@ -44,7 +44,7 @@ function redNombre() {
   return n;
 }
 // la sala de cada zona: un mapa del mundo, su nombre; una instancia abierta con el online, «inst:<id de su sala>»; tu
-// isla, lo de pruebas (el banco de terreno) y las instancias solo tuyas (sin online o de /instancia), ninguna
+// isla, lo de pruebas (el banco de terreno) y las instancias solo tuyas (sin online o de /instance), ninguna
 function redSalaDe(mapa) {
   const m = mapa && MAPAS[mapa];
   if (!m || mapa === 'isla' || mapa === 'banco') return null;
@@ -250,7 +250,7 @@ redAlRecibir(PROTOCOLO.TXT.hora, m => RELOJ.muestra(m.t, m.s, redAhora()));
 
 /* ---------------- comandos ---------------- */
 cmd(
-  ['online', 'servidor'],
+  ['online'],
   '/online [on | off | ws://…]',
   'el online: cómo está, conectar (al servidor de este equipo, o a una dirección) o volver a jugar en solitario',
   async ([a]) => {
@@ -283,7 +283,7 @@ cmd(
   },
   () => ['on', 'off']
 );
-cmd(['nombre', 'name'], '/nombre [nuevo]', 'tu nombre en el online (3–16 letras, números o _)', async ([a]) => {
+cmd(['name'], '/name [nuevo]', 'tu nombre en el online (3–16 letras, números o _)', async ([a]) => {
   if (!a) return `Te llamas ${redNombre()}.`;
   if (!PROTOCOLO.nombreValido(a)) throw new Error('Nombre: de 3 a 16 letras, números o _.');
   guardadoPoner('nombre', a);

@@ -1,7 +1,7 @@
-/* ---- panel de rendimiento (/performance): lo que mide rendimiento.js, a la vista ----
+/* ---- panel de rendimiento (/perf): lo que mide rendimiento.js, a la vista ----
    Arriba a la izquierda mientras el perfil está abierto: fps, gráfica de los últimos fotogramas, CPU y GPU (lo que
    tardan en cada fotograma, en %), memoria, en qué se va la CPU y los tirones con su causa. «Copiar resumen» (o
-   /performance copiar) copia lo que se ve. El navegador no deja leer el uso real de la GPU ni de la CPU del equipo:
+   /perf copy) copia lo que se ve. El navegador no deja leer el uso real de la GPU ni de la CPU del equipo:
    se mide lo que tarda el juego en cada una. */
 const PP = {
   el: null,
@@ -230,7 +230,7 @@ function perfResumen() {
 }
 async function perfCopiar() {
   const txt = perfResumen();
-  if (!txt) return chatLinea('Abre antes el rendimiento (/performance) y espera un segundo.', 'error');
+  if (!txt) return chatLinea('Abre antes el rendimiento (/perf) y espera un segundo.', 'error');
   try {
     await navigator.clipboard.writeText(txt);
     chatLinea('Rendimiento copiado al portapapeles.', 'sis');

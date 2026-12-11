@@ -5,7 +5,7 @@
    cosas vivas (lo editado de un mundo se queda en sus datos, en memoria, hasta que se guarde).
    Tu isla propia = la plantilla (la isla de siempre, construida al arrancar) + tus entidades encima, guardadas en el
    navegador (isla-ents1-isla, como las de cualquier mapa: ver mundo/entidades.js) y puestas al arrancar.
-   Se viaja con zonaIr(nombre): desde el portal (F junto a él), /tp mapa, /mundo ir. Si se cambia de zona de otra
+   Se viaja con zonaIr(nombre): desde el portal (F junto a él), /tp world, /world go. Si se cambia de zona de otra
    forma (volver a base con B, /tp a unas coordenadas), zonaPaso lo nota y quita la zona de antes igual. */
 const ZONA = {
   actual: 'isla',

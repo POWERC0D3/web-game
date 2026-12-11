@@ -1,4 +1,4 @@
-/* ---- /mundo: crear, abrir, guardar y cambiar el generador de los mundos (mundo/mundos.js) ---- */
+/* ---- /world: crear, abrir, guardar y cambiar el generador de los mundos (mundo/mundos.js) ---- */
 // «clave=valor» de una lista de palabras (lo demás, aparte)
 function mundoArgs(args) {
   const params = {},
@@ -21,19 +21,19 @@ const mundoLinea = W => {
   );
 };
 cmd(
-  ['mundo', 'mundos'],
-  '/mundo [nuevo|ir|guardar|gen|recetas]',
-  'los mundos grandes: crear (nuevo <nombre> [lado] [receta] [param=valor]), ir, guardar y cambiar el generador',
+  ['world', 'worlds'],
+  '/world [new|go|save|gen|recipes]',
+  'los mundos grandes: crear (new <nombre> [lado] [receta] [param=valor]), ir, guardar y cambiar el generador',
   args => {
     const [a = '', ...rest] = args,
       op = sinTilde(a);
     if (!op) {
       const L = Object.values(MUNDOS);
-      if (!L.length) return 'No hay mundos. Crea uno: /mundo nuevo <nombre> [lado] [receta].';
+      if (!L.length) return 'No hay mundos. Crea uno: /world new <nombre> [lado] [receta].';
       const W = mundoAqui();
       return (W ? `Estás en el mundo «${W.meta.nombre}».\n` : '') + L.map(mundoLinea).join('\n');
     }
-    if (op === 'recetas')
+    if (op === 'recipes')
       return (
         'Recetas: ' +
         Object.keys(GEN_RECETAS).join(', ') +
@@ -43,25 +43,25 @@ cmd(
           .join(', ') +
         `.\nLados: ${MUNDO_LADOS.join(', ')} m.`
       );
-    if (op === 'nuevo') {
+    if (op === 'new') {
       const { params, resto } = mundoArgs(rest),
         [nombre, ...otros] = resto;
-      if (!nombre) throw new Error('Pon un nombre: /mundo nuevo <nombre> [lado] [receta] [param=valor…]');
+      if (!nombre) throw new Error('Pon un nombre: /world new <nombre> [lado] [receta] [param=valor…]');
       const lado = +otros.find(x => /^\d+$/.test(x)) || 320,
         receta = otros.find(x => GEN_RECETAS[sinTilde(x)]) || 'colinas';
       const W = mundoNuevo(sinTilde(nombre), { lado, receta: sinTilde(receta), ...params });
       zonaIr(W.meta.nombre);
-      return `Mundo «${W.meta.nombre}» creado (${W.meta.lado} m, ${receta}) y abierto. Se guarda con /mundo guardar (o con «guardar mundo» en el editor, T).`;
+      return `Mundo «${W.meta.nombre}» creado (${W.meta.lado} m, ${receta}) y abierto. Se guarda con /world save (o con «guardar mundo» en el editor, T).`;
     }
-    if (op === 'ir') {
+    if (op === 'go') {
       const W = MUNDOS[sinTilde(rest[0] || '')];
       if (!W) throw new Error(`¿Qué mundo? Hay: ${Object.keys(MUNDOS).join(', ') || 'ninguno'}.`);
       zonaIr(W.meta.nombre);
       return `Vas al mundo «${W.meta.nombre}».`;
     }
-    if (op === 'guardar') {
+    if (op === 'save') {
       const W = rest[0] ? MUNDOS[sinTilde(rest[0])] : mundoAqui();
-      if (!W) throw new Error('No estás en ningún mundo (o di cuál: /mundo guardar <nombre>).');
+      if (!W) throw new Error('No estás en ningún mundo (o di cuál: /world save <nombre>).');
       mundoGuardar(W).then(
         r =>
           chatLinea(
@@ -79,31 +79,31 @@ cmd(
       if (!Object.keys(params).length)
         return `Generador de «${W.meta.nombre}»: ${Object.entries(W.meta.gen)
           .map(([k, v]) => `${k}=${v}`)
-          .join(' ')}. Cambia con /mundo gen param=valor (lo editado a mano se queda).`;
+          .join(' ')}. Cambia con /world gen param=valor (lo editado a mano se queda).`;
       mundoGenerador(W, params);
       return `Generador cambiado: ${Object.entries(params)
         .map(([k, v]) => `${k}=${v}`)
         .join(' ')}. Lo no editado sale de nuevo.`;
     }
-    throw new Error(`No entiendo «${a}». Usa /mundo, /mundo nuevo, ir, guardar, gen o recetas.`);
+    throw new Error(`No entiendo «${a}». Usa /world, /world new, go, save, gen o recipes.`);
   },
   prev =>
     !prev.length
-      ? ['nuevo', 'ir', 'guardar', 'gen', 'recetas']
-      : sinTilde(prev[0]) === 'ir' || sinTilde(prev[0]) === 'guardar'
+      ? ['new', 'go', 'save', 'gen', 'recipes']
+      : sinTilde(prev[0]) === 'go' || sinTilde(prev[0]) === 'save'
         ? Object.keys(MUNDOS)
-        : sinTilde(prev[0]) === 'nuevo' && prev.length > 1
+        : sinTilde(prev[0]) === 'new' && prev.length > 1
           ? [...MUNDO_LADOS.map(String), ...Object.keys(GEN_RECETAS)]
           : sinTilde(prev[0]) === 'gen'
             ? Object.keys(GEN_PARAMS).map(k => k + '=')
             : []
 );
 
-/* ---- /isla: los trozos de tu isla (mundo/isla-propia.js) ---- */
+/* ---- /island: los trozos de tu isla (mundo/isla-propia.js) ---- */
 cmd(
-  ['isla'],
-  '/isla [abrir|cerrar <trozo|todo>] [nueva]',
-  'los trozos de tu isla: cuáles están desbloqueados; abrir o cerrar uno (o todos); «nueva»: como al empezar, solo la principal',
+  ['island'],
+  '/island [unlock|lock <trozo|all>] [reset]',
+  'los trozos de tu isla: cuáles están desbloqueados; abrir o cerrar uno (o todos); «reset»: como al empezar, solo la principal',
   ([a = '', ...rest]) => {
     const op = sinTilde(a),
       islitas = TROZOS.filter(t => t.islita >= 0),
@@ -112,24 +112,24 @@ cmd(
           '\n'
         );
     if (!op) return 'Tu isla:\n' + lista();
-    if (op === 'nueva') {
+    if (op === 'reset') {
       trozosCambiar(
         islitas.map(t => t.id),
         false
       );
-      return 'Tu isla como al empezar: solo la principal. /isla abrir todo para volver a tenerlo todo.';
+      return 'Tu isla como al empezar: solo la principal. /island unlock all para volver a tenerlo todo.';
     }
-    if (op !== 'abrir' && op !== 'cerrar')
-      throw new Error('Usa /isla, /isla abrir <trozo|todo>, /isla cerrar <trozo|todo> o /isla nueva.');
+    if (op !== 'unlock' && op !== 'lock')
+      throw new Error('Usa /island, /island unlock <trozo|all>, /island lock <trozo|all> o /island reset.');
     const q = sinTilde(rest.join(' '));
-    if (!q) throw new Error(`¿Qué trozo? Hay: ${islitas.map(t => t.id).join(', ')} (o todo).`);
+    if (!q) throw new Error(`¿Qué trozo? Hay: ${islitas.map(t => t.id).join(', ')} (o all).`);
     const ids =
-      q === 'todo' || q === 'todos'
+      q === 'all'
         ? islitas.map(t => t.id)
         : islitas.filter(t => t.id === q || sinTilde(t.nombre).includes(q)).map(t => t.id);
     if (!ids.length) throw new Error(`No hay ningún trozo «${q}». Hay: ${islitas.map(t => t.id).join(', ')}.`);
-    trozosCambiar(ids, op === 'abrir');
-    return (op === 'abrir' ? 'Desbloqueado: ' : 'Bloqueado: ') + ids.join(', ') + '.';
+    trozosCambiar(ids, op === 'unlock');
+    return (op === 'unlock' ? 'Desbloqueado: ' : 'Bloqueado: ') + ids.join(', ') + '.';
   },
-  prev => (prev.length ? ['todo', ...TROZOS.filter(t => t.islita >= 0).map(t => t.id)] : ['abrir', 'cerrar', 'nueva'])
+  prev => (prev.length ? ['all', ...TROZOS.filter(t => t.islita >= 0).map(t => t.id)] : ['unlock', 'lock', 'reset'])
 );

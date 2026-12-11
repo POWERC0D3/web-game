@@ -31,7 +31,7 @@ const MAPAS = {
     dentro: (x, z) => Math.abs(z) < 500 && Math.abs(x) < 500,
     aparicion: () => [SPAWN[0], GY, SPAWN[1]],
     sitios: () => TPS,
-    // el recorrido de /ruta (ui/medir-mundo.js): la capilla, el santuario y el estanque, y luego las islitas en corro
+    // el recorrido de /route (ui/medir-mundo.js): la capilla, el santuario y el estanque, y luego las islitas en corro
     ruta: () => [
       SPAWN,
       [C[0], C[2]],

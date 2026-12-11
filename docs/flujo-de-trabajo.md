@@ -13,8 +13,8 @@ npm run format   # formatea game/ con Prettier (los .part.js no, porque no son c
 
 ## Editar un mundo
 
-Con `npm run serve` abierto: `/mundo nuevo <nombre> [lado] [receta]` (o `/mundo ir <nombre>`), F2 para el editor,
-T para el terreno y la biblioteca (B) para poner cosas; «guardar mundo» (o `/mundo guardar`) escribe lo cambiado en
+Con `npm run serve` abierto: `/world new <nombre> [lado] [receta]` (o `/world go <nombre>`), F2 para el editor,
+T para el terreno y la biblioteca (B) para poner cosas; «guardar mundo» (o `/world save`) escribe lo cambiado en
 `mundos/<nombre>/`. Esos archivos se suben con el resto: son el mundo.
 
 ## Commits y notas de parche
@@ -79,4 +79,4 @@ Para actualizarlo:
 2. Fusionar a tres bandas cada archivo de `engine/` (`git merge-file nuestro base nueva`). Copiar de la nueva los
    módulos que pidan sus `import` y no tengamos.
 3. Rehacer `cambios-nuestros.patch` contra la versión nueva y comprobar que, aplicado sobre ella, da nuestros archivos.
-4. Comparar con capturas fijas y `/ruta` antes y después. Apuntar aquí el commit nuevo.
+4. Comparar con capturas fijas y `/route` antes y después. Apuntar aquí el commit nuevo.

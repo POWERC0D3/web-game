@@ -86,10 +86,10 @@ columnas.
 
 Herramientas (`game/ui/medir-mundo.js`):
 - `/stream`: el búfer de splats por tramos, cuántos están vivos, la memoria y tu celda;
-- `/stream carga`: lo que tarda de verdad cada paso de la construcción;
-- `/stream banco <lado> [x]`: el terreno de pruebas (`game/mundo/banco-terreno.js`);
-- `/ruta [andar | parapente | rapido]`: un recorrido fijo del mapa en el que estás, medido fotograma a fotograma;
-  `/ruta copiar` copia el informe.
+- `/stream load`: lo que tarda de verdad cada paso de la construcción;
+- `/stream bench <lado> [x]`: el terreno de pruebas (`game/mundo/banco-terreno.js`);
+- `/route [andar | parapente | rapido]`: un recorrido fijo del mapa en el que estás, medido fotograma a fotograma;
+  `/route copy` copia el informe.
 
 ### El mundo de hoy
 
@@ -264,7 +264,7 @@ Lo que sale de aquí:
 
 ### Fase 7: zonas
 
-Tu isla y los continentes son zonas separadas: al viajar (portal, /tp mapa, /mundo ir, B) se quita la de antes entera.
+Tu isla y los continentes son zonas separadas: al viajar (portal, /tp world, /world go, B) se quita la de antes entera.
 Medido yendo y volviendo tres veces entre la isla y un mundo de 640 m (receta banco):
 
 | | Isla | Mundo |
@@ -334,7 +334,7 @@ Lo que sale de aquí:
    después de arrancar.
 3. **No se pierde nada**: tras 6 entradas y salidas seguidas (los tres tipos) el espacio libre y las entidades
    vuelven a lo de antes.
-4. **La misma semilla da lo mismo en cualquier hueco** (`/instancia igual`: huella de todo lo generado, 0,2 s en
+4. **La misma semilla da lo mismo en cualquier hueco** (`/instance same`: huella de todo lo generado, 0,2 s en
    cañones): comprobado con tres semillas por tipo.
 
 ## Online

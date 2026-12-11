@@ -116,7 +116,7 @@ function viajeDestinos() {
     '<h4>Tu isla</h4>' +
     fila('isla', 'Tu isla', 'tu casa: lo que pongas aquí se queda') +
     '<h4>Continentes</h4>' +
-    (mundos.length ? mundos.join('') : '<small>Aún no hay ninguno (/mundo nuevo).</small>') +
+    (mundos.length ? mundos.join('') : '<small>Aún no hay ninguno (/world new).</small>') +
     (pruebas.length ? '<h4>Pruebas</h4>' + pruebas.join('') : '')
   );
 }

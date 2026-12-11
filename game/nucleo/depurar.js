@@ -317,7 +317,7 @@ addEventListener('keydown', e => {
   depCopiar();
 });
 cmd(
-  ['debug', 'depurar', 'bug'],
+  ['debug', 'bug'],
   '/debug [segundos|on|off]',
   `copia lo que ha pasado en los últimos ${DEP.seg} s (también F8); con un número, graba los próximos segundos`,
   ([a]) => {

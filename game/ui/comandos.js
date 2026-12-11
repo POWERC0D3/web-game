@@ -1,5 +1,5 @@
 /* ---- comandos del chat («/algo»): para controlar cosas sin llenar la pantalla de botones ----
-   Añadir uno: cmd(['nombre', 'alias'], '/nombre <arg>', 'qué hace', args => 'respuesta', () => [opciones para Tab]).
+   Añadir uno: cmd(['nombre', 'alias'], '/name <arg>', 'qué hace', args => 'respuesta', () => [opciones para Tab]).
    La función recibe las palabras que van detrás; lo que devuelva (texto) sale en el chat. Un error, con throw. */
 const COMANDOS = [];
 function cmd(nombres, uso, ayuda, fn, opciones) {
@@ -107,36 +107,31 @@ function cmdBuscar(texto) {
   if (!hay.length) return `Ningún comando habla de «${texto}».`;
   return `Comandos con «${texto}»:\n` + hay.map(c => `${c.uso} — ${c.ayuda}`).join('\n');
 }
-cmd(
-  ['help', 'ayuda', '?'],
-  '/help [comando | "texto"]',
-  'esta lista, la ayuda de un comando o buscar por texto',
-  args => {
-    const todo = args.join(' '),
-      cita = todo.match(/^["'«“](.+?)["'»”]?$/); // entre comillas: buscar ese texto (/help "rendimiento")
-    if (cita) return cmdBuscar(cita[1]);
-    const q = args[0];
-    if (q) {
-      const c = cmdDe(q.replace(/^\//, ''));
-      if (!c) return cmdBuscar(todo); // (si no es un comando, se busca como texto)
-      if (c.n[0] === 'admin') return cmdDe('admin').fn(['help']);
-      return (
-        `${c.uso} — ${c.ayuda}` +
-        (c.n.length > 1
-          ? `\nTambién: ${c.n
-              .slice(1)
-              .map(n => '/' + n)
-              .join(', ')}`
-          : '')
-      );
-    }
+cmd(['help', '?'], '/help [comando | "texto"]', 'esta lista, la ayuda de un comando o buscar por texto', args => {
+  const todo = args.join(' '),
+    cita = todo.match(/^["'«“](.+?)["'»”]?$/); // entre comillas: buscar ese texto (/help "rendimiento")
+  if (cita) return cmdBuscar(cita[1]);
+  const q = args[0];
+  if (q) {
+    const c = cmdDe(q.replace(/^\//, ''));
+    if (!c) return cmdBuscar(todo); // (si no es un comando, se busca como texto)
+    if (c.n[0] === 'admin') return cmdDe('admin').fn(['help']);
     return (
-      'Comandos (Tab completa, ↑/↓ recupera lo último):\n' +
-      COMANDOS.map(c => `${c.uso} — ${c.ayuda}`).join('\n') +
-      '\nSin «/», lo que escribas lo dice tu personaje.'
+      `${c.uso} — ${c.ayuda}` +
+      (c.n.length > 1
+        ? `\nTambién: ${c.n
+            .slice(1)
+            .map(n => '/' + n)
+            .join(', ')}`
+        : '')
     );
   }
-);
+  return (
+    'Comandos (Tab completa, ↑/↓ recupera lo último):\n' +
+    COMANDOS.map(c => `${c.uso} — ${c.ayuda}`).join('\n') +
+    '\nSin «/», lo que escribas lo dice tu personaje.'
+  );
+});
 
 // los interruptores de admin: [ayuda, ¿encendido?, botón, texto]. Con on|off se dejan así; sin nada, se cambian
 const interruptor = (ayuda, est, boton, texto) => [
@@ -150,19 +145,19 @@ const interruptor = (ayuda, est, boton, texto) => [
 ];
 const ADMIN_SUB = {
   panel: ['abre el panel de admin (P)', () => (openPanel(adminEl), 'Panel de admin abierto.')],
-  vuelo: interruptor('volar (Espacio sube, C baja)', () => ADM.fly, 'aFly', 'Vuelo'),
-  rapido: interruptor('correr mucho más', () => ADM.fast, 'aFast', 'Modo rápido'),
-  camara: interruptor('cámara libre (sin límites de zoom ni ángulo)', () => ADM.cam, 'aCam', 'Cámara libre'),
-  pixeles: interruptor('filtro píxel (también /ver pixel)', () => !ADM.nopix, 'aPix', 'Pixelado'),
-  hitbox: interruptor('ver las colisiones (también /ver hitbox)', () => ADM.hit, 'aHit', 'Colisiones visibles'),
-  estamina: interruptor('estamina infinita', () => ST.inf, 'mStam', 'Estamina infinita')
+  fly: interruptor('volar (Espacio sube, C baja)', () => ADM.fly, 'aFly', 'Vuelo'),
+  fast: interruptor('correr mucho más', () => ADM.fast, 'aFast', 'Modo rápido'),
+  freecam: interruptor('cámara libre (sin límites de zoom ni ángulo)', () => ADM.cam, 'aCam', 'Cámara libre'),
+  pixel: interruptor('filtro píxel (también /toggle pixel)', () => !ADM.nopix, 'aPix', 'Pixelado'),
+  hitbox: interruptor('ver las colisiones (también /toggle hitbox)', () => ADM.hit, 'aHit', 'Colisiones visibles'),
+  stamina: interruptor('estamina infinita', () => ST.inf, 'mStam', 'Estamina infinita')
 };
 cmd(
   ['admin'],
-  '/admin <panel|help|vuelo|…>',
+  '/admin <panel|help|fly|…>',
   'el panel de admin y sus opciones',
   ([s, b]) => {
-    if (!s || sinTilde(s) === 'help' || sinTilde(s) === 'ayuda')
+    if (!s || sinTilde(s) === 'help')
       return (
         'Admin:\n' +
         Object.entries(ADMIN_SUB)
@@ -175,60 +170,60 @@ cmd(
   },
   prev => (prev.length ? ['on', 'off'] : ['help', ...Object.keys(ADMIN_SUB)])
 );
-/* /ver: encender y apagar lo que se ve. Cada capa: [grupo, qué es, ¿encendida?, ponerla(on)]. Casi todas pulsan el
+/* /toggle: encender y apagar lo que se ve. Cada capa: [grupo, qué es, ¿encendida?, ponerla(on)]. Casi todas pulsan el
    mismo botón del panel, así se guardan igual y el panel se queda al día. Añadir una: una línea en VER. */
 const pulsa = sel => document.querySelector(sel)?.click();
 const VER = {
   hitbox: ['Depuración', 'colisiones', () => ADM.hit, () => pulsa('#aHit')],
   pixel: ['Depuración', 'filtro píxel', () => !ADM.nopix, () => pulsa('#aPix')],
-  capas: [
+  layers: [
     'Depuración',
     'comprobar capas (fondo azul, objetos gris, personaje rojo, luces amarillo)',
     () => !!ESTILO.capas,
     () => pulsa('#estCapas')
   ],
-  calor: [
+  heatmap: [
     'Depuración',
     'mapa de calor de splats (cuántos hay por m³: azul pocos, rojo muchos)',
     () => CALOR.on,
     on => calorPoner(on)
   ],
-  perfil: ['Depuración', 'desglose de rendimiento', () => !!GFX.prof, () => pulsa('#aProf')],
-  lluvia: ['Efectos', 'lluvia', () => !!GFX.rain, () => pulsa('[data-tog="rain"]')],
-  viento: ['Efectos', 'viento', () => !!GFX.wind, () => pulsa('[data-tog="wind"]')],
-  nubes: ['Efectos', 'nubes', () => !!GFX.clouds, () => pulsa('[data-tog="clouds"]')],
-  luces: ['Efectos', 'luces', () => !!GFX.lights, () => pulsa('[data-tog="lights"]')],
+  profiler: ['Depuración', 'desglose de rendimiento', () => !!GFX.prof, () => pulsa('#aProf')],
+  rain: ['Efectos', 'lluvia', () => !!GFX.rain, () => pulsa('[data-tog="rain"]')],
+  wind: ['Efectos', 'viento', () => !!GFX.wind, () => pulsa('[data-tog="wind"]')],
+  clouds: ['Efectos', 'nubes', () => !!GFX.clouds, () => pulsa('[data-tog="clouds"]')],
+  lights: ['Efectos', 'luces', () => !!GFX.lights, () => pulsa('[data-tog="lights"]')],
   pixelart: ['Estilo', 'pixel art 3D', () => !!ESTILO.t3.on, on => pulsa(`[data-t3on="${on ? 1 : 0}"]`)],
-  estable: ['Estilo', 'imagen estable', () => !!ESTILO.calma.on, on => pulsa(`[data-calmaon="${on ? 1 : 0}"]`)],
-  contorno: [
+  stable: ['Estilo', 'imagen estable', () => !!ESTILO.calma.on, on => pulsa(`[data-calmaon="${on ? 1 : 0}"]`)],
+  outline: [
     'Estilo',
     'contorno de objetos',
     () => !!ESTILO.objetos.on,
     on => pulsa(`[data-objb="objetos.on"][data-v="${on ? 1 : 0}"]`)
   ],
-  lejos: [
+  blur: [
     'Estilo',
     'desenfoque de lo lejano',
     () => !!ESTILO.lejos.on,
     on => pulsa(`[data-objb="lejos.on"][data-v="${on ? 1 : 0}"]`)
   ],
-  personaje: ['Estilo', 'personaje legible', () => !!ESTILO.heroe.on, on => pulsa(`[data-heroeon="${on ? 1 : 0}"]`)],
-  iluminacion: [
+  hero: ['Estilo', 'personaje legible', () => !!ESTILO.heroe.on, on => pulsa(`[data-heroeon="${on ? 1 : 0}"]`)],
+  lighting: [
     'Estilo',
     'iluminación nueva',
     () => !!ESTILO.luz.on,
     on => pulsa(`[data-on="luz"][data-v="${on ? 1 : 0}"]`)
   ],
-  vineta: ['Estilo', 'viñeta de los bordes', () => GFX.vineta !== false, on => ((GFX.vineta = on), guardarGfx())],
+  vignette: ['Estilo', 'viñeta de los bordes', () => GFX.vineta !== false, on => ((GFX.vineta = on), guardarGfx())],
   hud: [
     'Pantalla',
     'la interfaz (para capturas limpias; el chat se queda)',
     () => !document.body.classList.contains('sinhud'),
     on => document.body.classList.toggle('sinhud', !on)
   ],
-  aparecer: [
+  fadein: [
     'Pantalla',
-    'aparecer poco a poco (como /radio on|off)',
+    'aparecer poco a poco (como /renderdistance on|off)',
     () => GFX.gradual !== false,
     on => ((GFX.gradual = on), guardarGfx())
   ]
@@ -236,8 +231,8 @@ const VER = {
 const onOff = a =>
   /^(on|si|1|encender)$/.test(sinTilde(a)) ? true : /^(off|no|0|apagar)$/.test(sinTilde(a)) ? false : null;
 cmd(
-  ['ver', 'capa', 'capas'],
-  '/ver [capa] [on|off]',
+  ['toggle'],
+  '/toggle [capa] [on|off]',
   'encender y apagar capas: colisiones, filtro píxel, efectos, estilo, interfaz… (sin nada, la lista)',
   ([a, b]) => {
     if (!a) {
@@ -246,7 +241,7 @@ cmd(
       return (
         Object.entries(grupos)
           .map(([g, l]) => `${g}: ${l.join(' · ')}`)
-          .join('\n') + '\n/ver <capa> [on|off]'
+          .join('\n') + '\n/toggle <capa> [on|off]'
       );
     }
     const k = buscar(Object.keys(VER), a);
@@ -270,21 +265,21 @@ function tiempoEtiqueta() {
   tiempoTag.style.display = txt ? 'block' : 'none';
 }
 cmd(
-  ['pausa', 'pause'],
-  '/pausa [on|off]',
+  ['pause'],
+  '/pause [on|off]',
   'congela el juego (la cámara y el chat siguen)',
   ([a]) => {
     const q = a === undefined ? !TIEMPO.pausa : onOff(a);
     if (q === null) throw new Error('Pon on u off (o nada, para cambiarla).');
     TIEMPO.pausa = q;
     tiempoEtiqueta();
-    return TIEMPO.pausa ? 'En pausa. /pausa para seguir.' : 'Sigue el juego.';
+    return TIEMPO.pausa ? 'En pausa. /pause para seguir.' : 'Sigue el juego.';
   },
   () => ['on', 'off']
 );
 cmd(
-  ['velocidad', 'speed', 'lento'],
-  '/velocidad [x]',
+  ['timescale', 'speed'],
+  '/timescale [x]',
   'el juego a otra velocidad: 0.25 cámara lenta, 2 el doble, 1 normal',
   ([a]) => {
     if (a === undefined) return 'Velocidad: ×' + TIEMPO.escala + (TIEMPO.pausa ? ' (en pausa).' : '.');
@@ -297,16 +292,16 @@ cmd(
   },
   () => ['0.1', '0.25', '0.5', '1', '2']
 );
-cmd(['reiniciar', 'restart', 'reload'], '/reiniciar', 'vuelve a cargar el juego entero', () => {
+cmd(['reload', 'restart'], '/reload', 'vuelve a cargar el juego entero', () => {
   setTimeout(() => location.reload(), 150);
   return 'Reiniciando…';
 });
-/* /orden: cómo se ordenan los splats antes de pintarlos. «paralelo» (lo normal) lo reparte entre varios núcleos y el
+/* /sort: cómo se ordenan los splats antes de pintarlos. «parallel» (lo normal) lo reparte entre varios núcleos y el
    orden llega un fotograma o dos tarde; «normal» lo hace aquí mismo, cada vez. Para descartar fallos (no se guarda) */
 let ORDEN_PAR = true;
 cmd(
-  ['orden', 'sort'],
-  '/orden [paralelo|normal]',
+  ['sort'],
+  '/sort [parallel|normal]',
   'ordenación de splats: repartida entre núcleos (paralelo) o en el hilo principal (normal)',
   ([a]) => {
     const modo = () => (G.world && G.world.sortMode) || (ORDEN_PAR ? 'paralelo' : 'normal');
@@ -314,17 +309,17 @@ cmd(
     const s = sinTilde(a);
     if (s.startsWith('par')) ORDEN_PAR = true;
     else if (s.startsWith('nor')) ORDEN_PAR = false;
-    else throw new Error('Pon paralelo o normal.');
+    else throw new Error('Pon parallel o normal.');
     return ORDEN_PAR
       ? 'Ordenación en paralelo.'
-      : 'Ordenación normal, en el hilo principal (puede bajar los fps). /orden paralelo para volver.';
+      : 'Ordenación normal, en el hilo principal (puede bajar los fps). /sort parallel para volver.';
   },
-  () => ['paralelo', 'normal']
+  () => ['parallel', 'normal']
 );
 cmd(
-  ['performance', 'perf', 'rendimiento'],
-  '/performance [copiar]',
-  'muestra u oculta el panel de rendimiento; «copiar» copia su resumen',
+  ['perf', 'performance'],
+  '/perf [copy]',
+  'muestra u oculta el panel de rendimiento; «copy» copia su resumen',
   ([a]) => {
     if (a && sinTilde(a).startsWith('cop')) {
       perfCopiar();
@@ -333,7 +328,7 @@ cmd(
     document.getElementById('aProf').click();
     return 'Rendimiento ' + si(GFX.prof) + (GFX.prof ? ' (arriba a la izquierda).' : '.');
   },
-  () => ['copiar']
+  () => ['copy']
 );
 cmd(['bench'], '/bench', 'prueba de rendimiento automática (~1 min, no toques nada)', () => {
   if (PERF.bench) throw new Error('Ya hay una prueba en marcha.');
@@ -341,52 +336,59 @@ cmd(['bench'], '/bench', 'prueba de rendimiento automática (~1 min, no toques n
   return 'Midiendo… al acabar, el resultado está en /admin panel.';
 });
 cmd(
-  ['calor', 'densidad', 'heatmap'],
-  '/calor [on|off|escala <n|auto>]',
+  ['heatmap'],
+  '/heatmap [on|off|scale <n|auto>]',
   'mapa de calor de splats: cuántos hay por m³ a tu alrededor (azul pocos, rojo muchos)',
   ([a, b]) => {
-    if (a === 'escala') {
+    if (a === 'scale') {
       const v = b === 'auto' ? 'auto' : +b;
-      if (v !== 'auto' && !(v > 0)) return 'Uso: /calor escala <splats por m³ que son rojo del todo | auto>';
+      if (v !== 'auto' && !(v > 0)) return 'Uso: /heatmap scale <splats por m³ que son rojo del todo | auto>';
       CALOR.escala = v;
       calorPoner(true);
       return `Mapa de calor: rojo del todo a ${v === 'auto' ? 'lo más caliente de alrededor (auto)' : v + ' splats por m³'}.`;
     }
     calorPoner(a === 'on' ? true : a === 'off' ? false : !CALOR.on);
     return CALOR.on
-      ? `Mapa de calor puesto (escala ${CALOR.escala === 'auto' ? 'auto' : CALOR.escala + ' por m³'}). /calor escala <n|auto> para cambiarla.`
+      ? `Mapa de calor puesto (escala ${CALOR.escala === 'auto' ? 'auto' : CALOR.escala + ' por m³'}). /heatmap scale <n|auto> para cambiarla.`
       : 'Mapa de calor quitado.';
   },
-  () => ['on', 'off', 'escala']
+  () => ['on', 'off', 'scale']
 );
 cmd(['fps'], '/fps', 'fotogramas por segundo y splats en pantalla', () => statsEl.textContent || '…');
-// /tp: siempre igual para todo. A un sitio del mapa en el que estás, a unas coordenadas, a otro mapa o a un jugador
-const JUGADORES = { yo: () => [hero.x, hero.y, hero.z] }; // (y los de tu sala del online: redOtros, red/red.js)
-const sitiosDe = m => MAPAS[m].sitios();
+// /tp: a otro mundo (mapa), a un jugador de tu sala del online o a unas coordenadas
+const tpMundos = () => Object.keys(MAPAS).filter(k => !INST.lista.has(k)); // (a las instancias se entra por su puerta)
+const TP_USO = '/tp world <mundo> · /tp player <jugador> · /tp <x> <z>';
 cmd(
-  ['tp', 'ir'],
-  '/tp <sitio | x z | mapa <nombre> | jugador>',
-  'teletransporte: a un sitio, a unas coordenadas, a otro mapa o a un jugador',
+  ['tp', 'teleport'],
+  '/tp <world <mundo> | player <jugador> | x z>',
+  'teletransporte: a otro mundo, a un jugador del online o a unas coordenadas',
   args => {
-    const aqui = mapaEn(hero.x, hero.z);
-    if (!args.length)
+    const sub = sinTilde(args[0] || ''),
+      otros = redOtros();
+    if (!sub)
       return (
-        `Sitios aquí (${MAPAS[aqui].nombre}): ${Object.keys(sitiosDe(aqui)).join(', ')}.
-` +
-        `Mapas: ${Object.keys(MAPAS).join(', ')} (/tp mapa <nombre>). Jugadores: ${[...Object.keys(JUGADORES), ...redOtros().map(o => o.nombre)].join(', ')}. O /tp x z.`
+        `Mundos: ${tpMundos().join(', ')}. Jugadores: ${otros.map(o => o.nombre).join(', ') || 'nadie en tu sala'}.\n` +
+        TP_USO
       );
-    if (sinTilde(args[0]) === 'mapa') {
-      if (!args[1])
-        return (
-          'Mapas: ' +
-          Object.keys(MAPAS)
-            .map(k => `${k} (${MAPAS[k].nombre})`)
-            .join(', ') +
-          '.'
-        );
-      const k = buscar(Object.keys(MAPAS), args[1]);
-      if (!k) throw new Error(`No hay ningún mapa «${args[1]}». Mapas: ${Object.keys(MAPAS).join(', ')}.`);
+    if (sub === 'world') {
+      const mundos = tpMundos();
+      if (!args[1]) return 'Mundos: ' + mundos.map(k => `${k} (${MAPAS[k].nombre})`).join(', ') + '.';
+      const k = buscar(mundos, args[1]);
+      if (!k) throw new Error(`No hay ningún mundo «${args[1]}». Mundos: ${mundos.join(', ')}.`);
       return zonaIr(k) ? `Viajando a ${MAPAS[k].nombre}…` : `Ahora en ${MAPAS[k].nombre}.`;
+    }
+    if (sub === 'player') {
+      const q = args.slice(1).join(' ');
+      if (!q)
+        return otros.length ? 'Jugadores: ' + otros.map(o => o.nombre).join(', ') + '.' : 'No hay nadie en tu sala.';
+      const nom = buscar(
+        otros.map(o => o.nombre),
+        q
+      );
+      if (!nom) throw new Error(`No hay ningún jugador «${q}» en tu sala.`);
+      // (aunque esté lejos: se le pregunta al servidor dónde está)
+      const o = otros.find(o => o.nombre === nom);
+      return redDonde(o).then(([x, y, z]) => (irA(x + 0.4, y, z + 0.4), 'Junto a ' + o.nombre + '.'));
     }
     if (args.length >= 2 && !isNaN(+args[0]) && !isNaN(+args[1])) {
       const x = +args[0],
@@ -395,56 +397,25 @@ cmd(
       irA(x, y ?? GY + 2, z);
       return `Ahora en ${x.toFixed(1)}, ${z.toFixed(1)}` + (y === null ? ' (no hay suelo: cayendo…).' : '.');
     }
-    const q = args.join(' ');
-    const j = buscar(Object.keys(JUGADORES), q);
-    if (j) {
-      if (j === 'yo') return 'Ya estás aquí.';
-      const [x, y, z] = JUGADORES[j]();
-      irA(x + 0.4, y, z + 0.4);
-      return 'Junto a ' + j + '.';
-    }
-    // alguien de tu sala del online (aunque esté lejos: se le pregunta al servidor dónde está)
-    const otros = redOtros(),
-      nom = buscar(
-        otros.map(o => o.nombre),
-        q
-      );
-    if (nom) {
-      const o = otros.find(o => o.nombre === nom);
-      return redDonde(o).then(([x, y, z]) => (irA(x + 0.4, y, z + 0.4), 'Junto a ' + o.nombre + '.'));
-    }
-    // un sitio: primero los del mapa en el que estás, luego los de los demás
-    if (sinTilde(q) === 'spawn') return (irAMapa(aqui), 'Ahora en la aparición de ' + MAPAS[aqui].nombre + '.');
-    for (const m of [aqui, ...Object.keys(MAPAS).filter(k => k !== aqui)]) {
-      const k = buscar(Object.keys(sitiosDe(m)), q);
-      if (!k) continue;
-      if (m === 'isla' && sitioBloqueado(k)) throw new Error(`«${k}» es un trozo de tu isla aún bloqueado (/isla).`);
-      const [x, y, z] = sitiosDe(m)[k];
-      if (m !== aqui) return (zonaIr(m, [x + 0.3, y, z + 0.3]), `Viajando a ${k} (${MAPAS[m].nombre})…`);
-      irA(x + 0.3, y, z + 0.3);
-      return 'Ahora en ' + k + '.';
-    }
-    throw new Error(`No conozco «${q}». Sitios aquí: ${Object.keys(sitiosDe(aqui)).join(', ')}.`);
+    throw new Error('Uso: ' + TP_USO);
   },
   prev =>
-    sinTilde(prev[0] || '') === 'mapa'
-      ? Object.keys(MAPAS)
-      : [
-          'mapa',
-          'spawn',
-          ...Object.keys(sitiosDe(mapaEn(hero.x, hero.z))),
-          ...Object.keys(JUGADORES),
-          ...redOtros().map(o => o.nombre)
-        ]
+    !prev.length
+      ? ['world', 'player']
+      : prev.length === 1 && sinTilde(prev[0]) === 'world'
+        ? tpMundos()
+        : prev.length === 1 && sinTilde(prev[0]) === 'player'
+          ? redOtros().map(o => o.nombre)
+          : []
 );
-// /protos: los moldes de las entidades (game/mundo/prototipos.js)
+// /prototypes: los moldes de las entidades (game/mundo/prototipos.js)
 cmd(
-  ['protos', 'prototipos'],
-  '/protos [construir]',
-  'los prototipos (moldes de las entidades) por categoría; «construir» los hace todos ya',
+  ['prototypes', 'protos'],
+  '/prototypes [build]',
+  'los prototipos (moldes de las entidades) por categoría; «build» los hace todos ya',
   ([a]) => {
     const todos = Object.values(PROTOS);
-    if (a && sinTilde(a).startsWith('cons')) for (const p of todos) protoDatos(p.nombre);
+    if (a && sinTilde(a) === 'build') for (const p of todos) protoDatos(p.nombre);
     return PROTO_CATS.filter(c => todos.some(p => p.cat === c))
       .map(
         c =>
@@ -456,17 +427,17 @@ cmd(
       )
       .join('\n');
   },
-  () => ['construir']
+  () => ['build']
 );
-// /ent: crear, borrar y ver entidades (game/mundo/entidades.js)
-const ENT_SUB = ['lista', 'crear', 'borrar', 'cerca', 'girar', 'escala', 'capa', 'copiar', 'pegar', 'reiniciar'];
+// /entity: crear, borrar y ver entidades (game/mundo/entidades.js)
+const ENT_SUB = ['list', 'spawn', 'delete', 'near', 'rotate', 'scale', 'layer', 'copy', 'paste', 'reset'];
 cmd(
-  ['ent', 'entidad', 'entidades'],
-  '/ent [lista | crear <proto> [escala] [giro°] | borrar [id] | cerca | girar <grados> | escala <x> | capa <n> | copiar | pegar | reiniciar]',
+  ['entity', 'ent'],
+  '/entity [list | spawn <proto> [escala] [giro°] | delete [id] | near | rotate <grados> | scale <x> | layer <n> | copy | paste | reset]',
   'entidades: copias de los prototipos colocadas en el mundo (sin id, la más cercana)',
-  ([a = 'lista', b, c, d]) => {
+  ([a = 'list', b, c, d]) => {
     const sub = buscar(ENT_SUB, a);
-    if (!sub) throw new Error('Mira /help ent: lista, crear, borrar, cerca, girar, escala.');
+    if (!sub) throw new Error('Mira /help entity: ' + ENT_SUB.join(', ') + '.');
     const cerca = () => {
       const e = entCerca(hero.x, hero.z, 6);
       if (!e) throw new Error('No hay ninguna entidad a menos de 6 m.');
@@ -475,7 +446,7 @@ cmd(
     const num = v => +String(v).replace(',', '.');
     const info = e =>
       `${e.id}: ${e.proto} en ${e.pos.map(v => v.toFixed(1)).join(', ')} · giro ${Math.round((e.giro * 180) / Math.PI)}° · escala ${e.escala}`;
-    if (sub === 'lista') {
+    if (sub === 'list') {
       const por = {};
       for (const e of ENTS.values()) por[e.proto] = (por[e.proto] || 0) + 1;
       const usados = entSplats();
@@ -489,7 +460,7 @@ cmd(
           : '')
       );
     }
-    if (sub === 'crear') {
+    if (sub === 'spawn') {
       const nombre = b && buscar(Object.keys(PROTOS), b);
       if (!nombre) throw new Error('¿Qué prototipo? ' + Object.keys(PROTOS).join(', '));
       const f = [Math.sin(hero.face), Math.cos(hero.face)],
@@ -501,16 +472,16 @@ cmd(
         });
       return 'Creada ' + info(e);
     }
-    if (sub === 'borrar') {
+    if (sub === 'delete') {
       const e = b ? ENTS.get(b) : cerca();
       if (!e) throw new Error(`No hay ninguna entidad «${b}».`);
       entBorrar(e.id);
       return 'Borrada ' + e.id + '.';
     }
-    if (sub === 'cerca') return info(cerca());
+    if (sub === 'near') return info(cerca());
     // las de este mapa: se guardan solas; copiar/pegar las pasa de un sitio a otro; reiniciar vuelve a las de fábrica
     const aqui = mapaEn(hero.x, hero.z);
-    if (sub === 'copiar') {
+    if (sub === 'copy') {
       const txt = JSON.stringify(entDatos(aqui));
       navigator.clipboard.writeText(txt).then(
         () => chatLinea('Entidades copiadas al portapapeles.', 'sis'),
@@ -518,7 +489,7 @@ cmd(
       );
       return '';
     }
-    if (sub === 'pegar') {
+    if (sub === 'paste') {
       navigator.clipboard.readText().then(
         txt => {
           try {
@@ -536,15 +507,15 @@ cmd(
       );
       return '';
     }
-    if (sub === 'reiniciar') {
+    if (sub === 'reset') {
       entReiniciar(aqui, MAPAS[aqui].entidades ? MAPAS[aqui].entidades() : []);
       return `Entidades de ${MAPAS[aqui].nombre} como de fábrica.`;
     }
     const e = cerca();
-    if (sub === 'girar') entCambiar(e.id, { giro: e.giro + (num(b || 45) * Math.PI) / 180 });
-    else if (sub === 'capa') {
+    if (sub === 'rotate') entCambiar(e.id, { giro: e.giro + (num(b || 45) * Math.PI) / 180 });
+    else if (sub === 'layer') {
       const n = Math.round(num(b ?? 0));
-      if (!(n >= 0 && n <= 15)) throw new Error('Las capas van de 0 a 15 (mira /aspecto).');
+      if (!(n >= 0 && n <= 15)) throw new Error('Las capas van de 0 a 15 (mira /appearance).');
       entCambiar(e.id, { capa: n });
       return `${e.id} en la capa ${n} (${CAPAS[n].nombre}).`;
     } else entCambiar(e.id, { escala: Math.max(0.1, Math.min(5, num(b || 1))) });
@@ -553,47 +524,50 @@ cmd(
   prev =>
     !prev.length
       ? ENT_SUB
-      : sinTilde(prev[0]) === 'crear' && prev.length === 1
+      : sinTilde(prev[0]) === 'spawn' && prev.length === 1
         ? Object.keys(PROTOS)
-        : sinTilde(prev[0]) === 'borrar'
+        : sinTilde(prev[0]) === 'delete'
           ? [...ENTS.keys()]
           : []
 );
-// /mob: crear, quitar y mirar mobs (game/mundo/mobs.js). Los colores y tamaños son los del slime
+// /mob: crear, quitar y mirar mobs (game/mundo/mobs.js). Los colores y tamaños son los del slime (en el comando, en
+// inglés: MOB_COLOR y MOB_TAM los pasan a los del juego)
+const MOB_COLOR = { green: 'verde', blue: 'azul', pink: 'rosa', amber: 'ambar' },
+  MOB_TAM = { l: 'g', m: 'm', s: 'p' };
 cmd(
   ['mob', 'mobs', 'slime'],
-  '/mob [slime [color] [g|m|p] [cuántos] | borrar | vida]',
-  'mobs: los crea delante de ti (color: verde, azul, rosa, ambar; tamaño: g, m, p; un número: cuántos, hasta 40), los quita o dice su vida',
+  '/mob [slime [color] [l|m|s] [cuántos] | clear | health]',
+  'mobs: los crea delante de ti (color: green, blue, pink, amber; tamaño: l, m, s; un número: cuántos, hasta 40), los quita o dice su vida',
   ([a, ...mas]) => {
     const s = sinTilde(a || '');
     if (!a)
       return MOBS.size
-        ? `${MOBS.size} mobs. /mob slime [color] [g|m|p] para crear, /mob borrar para quitarlos.`
-        : 'No hay mobs. /mob slime [color] [g|m|p] para crear uno.';
-    if (s.startsWith('bor') || s === 'quitar') {
+        ? `${MOBS.size} mobs. /mob slime [color] [l|m|s] para crear, /mob clear para quitarlos.`
+        : 'No hay mobs. /mob slime [color] [l|m|s] para crear uno.';
+    if (s === 'clear') {
       const n = MOBS.size;
       mobBorrarTodos();
       return `Quitados ${n} mobs.`;
     }
-    if (s === 'vida')
+    if (s === 'health')
       return MOBS.size
         ? [...MOBS.values()]
             .map(m => `${m.id}${m.color ? ` (${m.color} ${m.tam})` : ''}: ${m.vida}/${m.vidaMax}`)
             .join('\n')
         : 'No hay mobs.';
     const tipo = MOB_TIPOS[s] ? s : 'slime';
-    // «/mob azul p 5» también vale (sin decir «slime»), y en cualquier orden
+    // «/mob blue s 5» también vale (sin decir «slime»), y en cualquier orden
     const resto = tipo === s ? mas : [a, ...mas];
     let color,
       tam,
       cuantos = 1;
     for (const x of resto.filter(Boolean).map(sinTilde))
       if (/^\d+$/.test(x)) cuantos = +x;
-      else if (SLIME_COL[x]) color = x;
-      else if (SLIME_TAM[x]) tam = x;
+      else if (MOB_COLOR[x]) color = MOB_COLOR[x];
+      else if (MOB_TAM[x]) tam = MOB_TAM[x];
       else
         throw new Error(
-          `«${x}» no es un color (${Object.keys(SLIME_COL).join(', ')}), un tamaño (g, m, p) ni un número.`
+          `«${x}» no es un color (${Object.keys(MOB_COLOR).join(', ')}), un tamaño (l, m, s) ni un número.`
         );
     if (cuantos < 1 || cuantos > 40) throw new Error('Cuántos: de 1 a 40.');
     // en corro delante de ti: el primero en el centro y los demás en anillos alrededor
@@ -623,13 +597,13 @@ cmd(
   },
   prev =>
     !prev.length
-      ? ['slime', 'borrar', 'vida', ...Object.keys(SLIME_COL)]
-      : [...Object.keys(SLIME_COL), 'g', 'm', 'p', '5', '10']
+      ? ['slime', 'clear', 'health', ...Object.keys(MOB_COLOR)]
+      : [...Object.keys(MOB_COLOR), 'l', 'm', 's', '5', '10']
 );
-// /aspecto: los ajustes de aspecto de cada capa (game/visual/capas.js)
+// /appearance: los ajustes de aspecto de cada capa (game/visual/capas.js)
 cmd(
-  ['aspecto', 'apariencia'],
-  '/aspecto [n] [tinte #rrggbb [cuánto]] [brillo x] [opacidad x] [pulso x] [nombre …] [reset]',
+  ['appearance'],
+  '/appearance [n] [tint #rrggbb [cuánto]] [brightness x] [opacity x] [pulse x] [name …] [reset]',
   'las capas de las entidades: sin nada, la lista; con un número, cambia sus ajustes',
   args => {
     const f = c =>
@@ -651,53 +625,54 @@ cmd(
       cambio = {};
     for (let k = 1; k < args.length; k++) {
       const a = sinTilde(args[k]),
-        v = +String(args[k + 1]).replace(',', '.');
+        v = +String(args[k + 1]).replace(',', '.'),
+        ajuste = { brightness: 'brillo', opacity: 'opacidad', pulse: 'pulso' }[a];
       if (a === 'reset') Object.assign(cambio, { ...CAPA_NORMAL, nombre: CAPAS[n]?.nombre });
-      else if (a === 'tinte') {
+      else if (a === 'tint') {
         const h = /^#?([0-9a-f]{6})$/i.exec(args[++k] || '');
         if (!h) throw new Error('El tinte va como #rrggbb.');
         const x = parseInt(h[1], 16);
         cambio.tinte = [(x >> 16) / 255, ((x >> 8) & 255) / 255, (x & 255) / 255];
         const q = +String(args[k + 1]).replace(',', '.');
         cambio.cuanto = isFinite(q) && args[k + 1] !== undefined ? (k++, q) : 0.5;
-      } else if (a === 'nombre') {
+      } else if (a === 'name') {
         cambio.nombre = args.slice(k + 1).join(' ');
         break;
-      } else if (['brillo', 'opacidad', 'pulso'].includes(a) && isFinite(v)) {
-        cambio[a] = v;
+      } else if (ajuste && isFinite(v)) {
+        cambio[ajuste] = v;
         k++;
       } else throw new Error(`No entiendo «${args[k]}».`);
     }
     return `${n}: ${f(capaPoner(n, cambio))}`;
   },
-  prev => (prev.length ? ['tinte', 'brillo', 'opacidad', 'pulso', 'nombre', 'reset'] : CAPAS.map((c, n) => String(n)))
+  prev => (prev.length ? ['tint', 'brightness', 'opacity', 'pulse', 'name', 'reset'] : CAPAS.map((c, n) => String(n)))
 );
 cmd(
-  ['instancia', 'inst'],
-  '/instancia [crear <tipo> [semilla] | salir | lista | estado | tipos | gente <+n|-n> | ficha | igual [tipo] [semilla]]',
-  'salas temporales: se generan al entrar y se borran al quedar vacías (mundo/instancias.js). «gente» mete o saca ' +
-    'jugadores de mentira en la tuya (o la última), «ficha» es lo que se repartiría con el online e «igual» comprueba ' +
+  ['instance', 'inst'],
+  '/instance [create <tipo> [semilla] | leave | list | status | types | players <+n|-n> | info | same [tipo] [semilla]]',
+  'salas temporales: se generan al entrar y se borran al quedar vacías (mundo/instancias.js). «players» mete o saca ' +
+    'jugadores de mentira en la tuya (o la última), «info» es lo que se repartiría con el online y «same» comprueba ' +
     'que la misma semilla da lo mismo en dos huecos',
   ([a, b, c]) => {
-    if (a === 'crear' || a === 'nueva') {
+    if (a === 'create') {
       const I = instCrear(b || 'prueba', c ? +c : undefined);
       instEntrar(I);
       return `Entrando en «${MAPAS[I.id].nombre}» (${I.id}, semilla ${I.semilla}).`;
     }
-    if (a === 'salir') return instSalir() ? 'Saliendo…' : 'No estás en ninguna instancia.';
-    if (a === 'tipos') return 'Tipos: ' + Object.keys(INST_TIPOS).join(', ');
-    if (a === 'estado') return JSON.stringify(instEstado());
+    if (a === 'leave') return instSalir() ? 'Saliendo…' : 'No estás en ninguna instancia.';
+    if (a === 'types') return 'Tipos: ' + Object.keys(INST_TIPOS).join(', ');
+    if (a === 'status') return JSON.stringify(instEstado());
     const I = instAqui() || [...INST.lista.values()].pop();
-    if (a === 'gente' || a === 'ficha') {
+    if (a === 'players' || a === 'info') {
       if (!I) return 'No hay ninguna instancia.';
-      if (a === 'ficha') return JSON.stringify(instFicha(I));
-      if (!Number.isFinite(+b) || !+b) return 'Uso: /instancia gente <+n|-n>';
+      if (a === 'info') return JSON.stringify(instFicha(I));
+      if (!Number.isFinite(+b) || !+b) return 'Uso: /instance players <+n|-n>';
       instGente(I, Math.round(+b));
       return INST.lista.has(I.id)
         ? `Dentro de ${I.id}: ${[...I.dentro].join(', ')}.`
         : `${I.id} se ha quedado vacía: borrada.`;
     }
-    if (a === 'igual') {
+    if (a === 'same') {
       const tipo = b || 'canones',
         sem = c ? +c : instSemilla(),
         A = instCrear(tipo, sem),
@@ -713,19 +688,24 @@ cmd(
       I =>
         `${I.id}: ${I.tipo}, semilla ${I.semilla}, hueco ${I.hueco}, dentro ${I.dentro.size}${I.id === ZONA.actual ? ' (aquí)' : ''}`
     );
-    return L.length ? L.join('\n') : 'No hay ninguna instancia. /instancia crear <tipo> [semilla]';
+    return L.length ? L.join('\n') : 'No hay ninguna instancia. /instance create <tipo> [semilla]';
   },
-  () => ['crear', 'salir', 'lista', 'estado', 'tipos', 'gente', 'ficha', 'igual', ...Object.keys(INST_TIPOS)]
+  prev =>
+    !prev.length
+      ? ['create', 'leave', 'list', 'status', 'types', 'players', 'info', 'same']
+      : ['create', 'same'].includes(sinTilde(prev[0])) && prev.length === 1
+        ? Object.keys(INST_TIPOS)
+        : []
 );
-cmd(['llave', 'llaves'], '/llave [n]', 'cuántas llaves tienes; con un número, te da (o quita) esas', ([n]) => {
+cmd(['keys', 'key'], '/keys [n]', 'cuántas llaves tienes; con un número, te da (o quita) esas', ([n]) => {
   if (n !== undefined) {
-    if (!Number.isFinite(+n)) return 'Uso: /llave [n]';
+    if (!Number.isFinite(+n)) return 'Uso: /keys [n]';
     llavesCambiar(Math.round(+n));
   }
   return `Tienes ${LLAVES.n} llave${LLAVES.n === 1 ? '' : 's'}.`;
 });
-cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado; «quitar» vacía el de prueba', ([a]) => {
-  if (a && sinTilde(a) === 'quitar') {
+cmd(['map'], '/map [unload]', 'en qué mapa estás y qué hay cargado; «unload» vacía el de prueba', ([a]) => {
+  if (a && sinTilde(a) === 'unload') {
     if (mapaEn(hero.x, hero.z) === 'prueba') irAMapa('isla');
     if (PRUEBA.hecho) quitarPrueba();
     return 'Mapa de prueba quitado: su espacio queda libre.';
@@ -738,10 +718,10 @@ cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado
 ` +
     (PRUEBA.hecho
       ? `Mapa de prueba: ${PRUEBA.n} splats, ${PRUEBA.trozos.length} trozos de ${TROZO}×${TROZO}, generado en ${PRUEBA.ms.toFixed(0)} ms.`
-      : 'Mapa de prueba: sin cargar (/tp mapa prueba).')
+      : 'Mapa de prueba: sin cargar (/tp world prueba).')
   );
 });
-cmd(['pos', 'donde'], '/pos', 'tus coordenadas', () => {
+cmd(['pos', 'where'], '/pos', 'tus coordenadas', () => {
   const near = landmarks()
     .slice(1)
     .filter(L => mapaEn(L.p[0], L.p[2]) === mapaEn(hero.x, hero.z))
@@ -753,34 +733,34 @@ cmd(['pos', 'donde'], '/pos', 'tus coordenadas', () => {
   );
 });
 cmd(
-  ['hora', 'time'],
-  '/hora [0–24|hh:mm|pausa]',
+  ['time'],
+  '/time [0–24|hh:mm|pause|resume]',
   'la hora del día, o cambiarla / congelarla',
   ([a]) => {
     if (!a) return 'Son las ' + horaTexto() + (WX.stopDay ? ', con la hora parada.' : '.');
-    if (/^(pausa|para|stop|sigue)$/.test(sinTilde(a))) {
-      WX.stopDay = sinTilde(a) === 'sigue' ? false : !WX.stopDay;
+    if (/^(pause|stop|resume)$/.test(sinTilde(a))) {
+      WX.stopDay = sinTilde(a) === 'resume' ? false : !WX.stopDay;
       refreshMenu();
       return WX.stopDay ? 'Hora parada.' : 'La hora vuelve a correr.';
     }
     const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(a);
-    if (!m || +m[1] > 24) throw new Error('Pon una hora de 0 a 24 (por ejemplo /hora 21 o /hora 6:30).');
+    if (!m || +m[1] > 24) throw new Error('Pon una hora de 0 a 24 (por ejemplo /time 21 o /time 6:30).');
     const h = +m[1] + (+m[2] || 0) / 60;
     WX.day = ((((h - 12) / 24 + 0.3) % 1) + 1) % 1;
     refreshMenu();
     return 'Ahora son las ' + horaTexto() + '.';
   },
-  () => ['pausa', 'sigue', '6', '12', '19', '0']
+  () => ['pause', 'resume', '6', '12', '19', '0']
 );
-cmd(['dia'], '/dia', 'mediodía', () => cmdDe('hora').fn(['12']));
-cmd(['noche'], '/noche', 'medianoche', () => cmdDe('hora').fn(['0']));
+cmd(['day'], '/day', 'mediodía', () => cmdDe('time').fn(['12']));
+cmd(['night'], '/night', 'medianoche', () => cmdDe('time').fn(['0']));
 cmd(
-  ['tiempo', 'ciclo'],
-  '/tiempo <1|5|20>',
+  ['daylength'],
+  '/daylength <1|5|20>',
   'velocidad del ciclo del día',
   ([a]) => {
     const n = +a;
-    if (!(n >= 0.1 && n <= 200)) return `El día va a ×${ADM.ts}. Pon /tiempo 1, 5, 20…`;
+    if (!(n >= 0.1 && n <= 200)) return `El día va a ×${ADM.ts}. Pon /daylength 1, 5, 20…`;
     ADM.ts = n;
     WX.len = DAY_LEN / n;
     refreshMenu();
@@ -788,23 +768,33 @@ cmd(
   },
   () => ['1', '5', '20']
 );
+// los climas en el comando, en inglés → los del juego (WEATHERS)
+const CLIMA_EN = {
+  auto: 'auto',
+  clear: 'despejado',
+  cloudy: 'nublado',
+  partlycloudy: 'claros',
+  fog: 'niebla',
+  rain: 'lluvia',
+  storm: 'tormenta'
+};
 cmd(
-  ['clima'],
-  '/clima <auto|despejado|lluvia|…>',
+  ['weather'],
+  '/weather <auto|clear|rain|…>',
   'cambia el tiempo',
   ([a]) => {
-    const op = ['auto', ...WEATHERS.map(w => w[0])];
+    const op = Object.keys(CLIMA_EN);
     if (!a) return `Ahora: ${WX.state}${WX.lock ? ' (fijo)' : ' (va cambiando)'}. Opciones: ${op.join(', ')}.`;
     const w = buscar(op, a);
     if (!w) throw new Error('Clima: ' + op.join(', ') + '.');
-    adminEl.querySelector(`[data-w="${w}"]`).click();
-    return w === 'auto' ? 'El tiempo vuelve a cambiar solo.' : 'Clima: ' + w + '.';
+    adminEl.querySelector(`[data-w="${CLIMA_EN[w]}"]`).click();
+    return w === 'auto' ? 'El tiempo vuelve a cambiar solo.' : 'Clima: ' + CLIMA_EN[w] + '.';
   },
-  () => ['auto', ...WEATHERS.map(w => w[0])]
+  () => Object.keys(CLIMA_EN)
 );
 cmd(
-  ['personaje', 'pj', 'char'],
-  '/personaje <nombre|1–8>',
+  ['character', 'char'],
+  '/character <nombre|1–8>',
   'cambia de personaje',
   args => {
     const lista = CHARS.map((c, i) => `${i + 1} ${c.name}`).join(', ');
@@ -821,11 +811,11 @@ cmd(
   },
   () => CHARS.map(c => c.name)
 );
-let musicaAntes = 60; // el volumen de la música antes de /musica off
-const TECLA = { x: 'X', q: 'Q', e: 'E', izq: 'LMB', lmb: 'LMB', clic: 'LMB', der: 'RMB', rmb: 'RMB', shift: 'Shift' };
+let musicaAntes = 60; // el volumen de la música antes de /music off
+const TECLA = { x: 'X', q: 'Q', e: 'E', lmb: 'LMB', rmb: 'RMB', shift: 'Shift' };
 cmd(
-  ['grimorio', 'hab'],
-  '/grimorio [tecla habilidad|reset]',
+  ['abilities'],
+  '/abilities [tecla habilidad|reset]',
   'mira o cambia las habilidades equipadas',
   ([t, ...h]) => {
     const nom = k => (EQUIP[k] ? ABIL[EQUIP[k]].name : '—');
@@ -835,11 +825,11 @@ cmd(
       return 'Grimorio de ' + CH.name + ' como al principio.';
     }
     const k = TECLA[sinTilde(t)];
-    if (!k) throw new Error('Teclas: x, q, e, izq, der, shift.');
+    if (!k) throw new Error('Teclas: x, q, e, lmb, rmb, shift.');
     const ops = Object.keys(ABIL).filter(a => ABIL[a].slot === k);
     if (!h.length) return `${k}: ${nom(k)}. Opciones: ${ops.map(a => ABIL[a].name).join(', ')}.`;
     const q = h.join(' ');
-    if (/^(nada|quitar|ninguna)$/.test(sinTilde(q))) {
+    if (/^(none|clear)$/.test(sinTilde(q))) {
       EQUIP[k] = null;
       saveInv();
       return k + ' vacío.';
@@ -861,8 +851,8 @@ cmd(
   }
 );
 cmd(
-  ['radio', 'carga'],
-  '/radio [on|off|n] [islas n]',
+  ['renderdistance', 'rd'],
+  '/renderdistance [on|off|n] [islands n]',
   'aparecer poco a poco: encenderlo, apagarlo o su radio (y la distancia de las islitas)',
   ([a, b, c]) => {
     const estado = () =>
@@ -874,7 +864,7 @@ cmd(
       guardarGfx();
       return estado();
     }
-    if (sinTilde(a) === 'islas') {
+    if (sinTilde(a) === 'islands') {
       const n = +b;
       if (!(n >= 6 && n <= 99)) throw new Error('Islas: de 6 a 99.');
       GFX.pop = n;
@@ -883,26 +873,26 @@ cmd(
       if (!(n >= 4 && n <= 99)) throw new Error('Radio: de 4 a 99 (99 = todo el mapa).');
       GFX.radius = n;
       GFX.gradual = true;
-      if (sinTilde(b || '') === 'islas' && +c >= 6) GFX.pop = Math.min(99, +c);
+      if (sinTilde(b || '') === 'islands' && +c >= 6) GFX.pop = Math.min(99, +c);
     }
     guardarGfx();
     return estado();
   },
-  () => ['on', 'off', '14', '20', '99', 'islas']
+  () => ['on', 'off', '14', '20', '99', 'islands']
 );
 cmd(
-  ['musica', 'music'],
-  '/musica [siguiente|nombre|off|on]',
+  ['music'],
+  '/music [next|nombre|off|on]',
   'la música',
   args => {
     const q = args.join(' ');
     if (!q) return `Suena «${SONGS[MUS.idx].name}». Canciones: ${SONGS.map(s => s.name).join(', ')}.`;
-    if (/^(siguiente|next|otra)$/.test(sinTilde(q))) {
+    if (sinTilde(q) === 'next') {
       document.getElementById('aMusNext').click();
       return 'Siguiente: «' + SONGS[MUS.idx].name + '».';
     }
-    if (/^(off|on|apagar|encender)$/.test(sinTilde(q))) {
-      const on = /^(on|encender)$/.test(sinTilde(q));
+    if (/^(off|on)$/.test(sinTilde(q))) {
+      const on = sinTilde(q) === 'on';
       if (!on && +volMu.value > 0) musicaAntes = +volMu.value;
       volMu.value = on ? Math.max(30, musicaAntes) : 0;
       volMu.oninput();
@@ -915,11 +905,11 @@ cmd(
     refreshMenu();
     return 'Suena «' + s.name + '».';
   },
-  () => ['siguiente', 'off', 'on', ...SONGS.map(s => s.name.split(' ')[0])]
+  () => ['next', 'off', 'on', ...SONGS.map(s => s.name.split(' ')[0])]
 );
 cmd(
-  ['volumen', 'vol'],
-  '/volumen [0–100] | /volumen musica 0–100',
+  ['volume', 'vol'],
+  '/volume [0–100] | /volume music 0–100',
   'volumen general o de la música',
   ([a, b]) => {
     if (!a) return `General ${Math.round(volM.value)} % · música ${Math.round(volMu.value)} %.`;
@@ -930,30 +920,30 @@ cmd(
     volM.oninput();
     return (mus ? 'Música' : 'Volumen general') + ' al ' + n + ' %.';
   },
-  () => ['musica', '50', '100']
+  () => ['music', '50', '100']
 );
 cmd(
-  ['voz'],
-  '/voz [on|off|tono 0.5–2]',
+  ['voice'],
+  '/voice [on|off|pitch 0.5–2]',
   'la voz del personaje al hablar',
   ([a, b]) => {
     if (!a) return `Voz ${VOZ.on ? 'activada' : 'desactivada'}, tono ×${VOZ.tono}.`;
-    if (sinTilde(a) === 'tono') {
+    if (sinTilde(a) === 'pitch') {
       const n = +b;
       if (!(n >= 0.5 && n <= 2)) throw new Error('Tono de 0.5 (grave) a 2 (agudo).');
       VOZ.tono = n;
-    } else VOZ.on = /^(on|si|encender)$/.test(sinTilde(a));
+    } else VOZ.on = sinTilde(a) === 'on';
     vozGuardar();
     return `Voz ${VOZ.on ? 'activada' : 'desactivada'}, tono ×${VOZ.tono}.`;
   },
-  () => ['on', 'off', 'tono']
+  () => ['on', 'off', 'pitch']
 );
-cmd(['tono'], '/tono <0.5–2>', 'tono de la voz (atajo de /voz tono)', ([n]) => cmdDe('voz').fn(['tono', n]));
-cmd(['decir', 'say'], '/decir <texto>', 'tu personaje lo dice (sin salir en el chat como mensaje)', args => {
+cmd(['pitch'], '/pitch <0.5–2>', 'tono de la voz (atajo de /voice pitch)', ([n]) => cmdDe('voice').fn(['pitch', n]));
+cmd(['say'], '/say <texto>', 'tu personaje lo dice (sin salir en el chat como mensaje)', args => {
   if (!args.length) throw new Error('¿Qué digo?');
   chatDecir(args.join(' '));
 });
-cmd(['dormir'], '/dormir', 'a la cama del rincón del descanso', () => {
+cmd(['sleep'], '/sleep', 'a la cama del rincón del descanso', () => {
   if (Math.hypot(hero.x - CAMA[0], hero.z - CAMA[1]) > 2.5) {
     irA(CAMA[0] + 0.2, GY, CAMA[1] + 0.9);
     hero.ground = true;
@@ -962,22 +952,22 @@ cmd(['dormir'], '/dormir', 'a la cama del rincón del descanso', () => {
   setTimeout(dormEmpezar, 120);
   return 'A dormir…';
 });
-cmd(['respawn', 'inicio', 'spawn'], '/respawn', 'vuelve al punto de inicio', () => {
+cmd(['respawn', 'spawn'], '/respawn', 'vuelve al punto de inicio', () => {
   respawn();
   return 'De vuelta al inicio.';
 });
-cmd(['clear', 'limpiar', 'cls'], '/clear', 'limpia el chat', () => {
+cmd(['clear', 'cls'], '/clear', 'limpia el chat', () => {
   chatLog.textContent = '';
 });
 cmd(
-  ['clones', 'titeres'],
-  '/clones [cuántos | quitar] [personaje]',
+  ['clones'],
+  '/clones [cuántos | clear] [personaje]',
   'títeres que andan, saltan y planean solos a tu alrededor, con su nombre encima (los futuros jugadores del online), hasta 30',
   ([a, b]) => {
     if (!a)
-      return `${CLONES.size} clones (${TITERES.size} títeres). /clones 15 para poner 15, /clones quitar para quitarlos.`;
+      return `${CLONES.size} clones (${TITERES.size} títeres). /clones 15 para poner 15, /clones clear para quitarlos.`;
     const s = sinTilde(a);
-    if (s.startsWith('quit') || s.startsWith('bor') || s === '0') {
+    if (s === 'clear' || s === '0') {
       const n = CLONES.size;
       clonesPoner(0);
       return `Quitados ${n} clones.`;
@@ -992,5 +982,5 @@ cmd(
     clonesPoner(+s, pj);
     return `${CLONES.size} clones a tu alrededor.`;
   },
-  () => ['5', '10', '15', 'quitar']
+  () => ['5', '10', '15', 'clear']
 );

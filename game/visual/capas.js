@@ -2,7 +2,7 @@
    Cada entidad está en una capa (0–15). La 0 es la normal y no cambia nada. Las demás tiñen, dan brillo, vuelven
    transparente u ocultan, y pueden latir (el resaltado de «seleccionada» del editor, el golpe de un mob). Cambiar la
    capa de una entidad no la recoloca: solo reescribe el número de capa, que va en el dato de tipo de cada splat
-   (bits 16–19); el shader lee aquí los ajustes (u_capas, 2 vec4 por capa). /aspecto los enseña y los cambia; /ent capa n
+   (bits 16–19); el shader lee aquí los ajustes (u_capas, 2 vec4 por capa). /appearance los enseña y los cambia; /entity layer n
    pone en una capa la entidad más cercana. Cambiar una: capaPoner(n, { tinte, cuanto, brillo, opacidad, pulso }). */
 const CAPAS = [];
 const CAPA_NORMAL = { nombre: '', tinte: [1, 1, 1], cuanto: 0, brillo: 1, opacidad: 1, pulso: 0 };

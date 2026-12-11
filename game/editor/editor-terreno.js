@@ -278,12 +278,12 @@ function terEdInfo(ya) {
     const i = mundoInfo(W);
     txt = `mundo ${W.meta.nombre} · ${i.editadas} celdas editadas · ${i.sinGuardar ? `${i.sinGuardar} sin guardar` : 'guardado'}`;
   } else if (T) txt = `${T.nombre}: lo editado no se guarda (solo los mundos)`;
-  else txt = 'aquí no hay terreno (/mundo para ver los mundos)';
+  else txt = 'aquí no hay terreno (/world para ver los mundos)';
   if (el.textContent !== txt) el.textContent = txt;
 }
 const terCeldaEnSi = (T, x, z) =>
   T.celdas.has(terClave(Math.floor((x - T.x) / TER_CELDA), Math.floor((z - T.z) / TER_CELDA)));
-// guardar el mundo de lo que se mira (desde el panel y desde /mundo guardar)
+// guardar el mundo de lo que se mira (desde el panel y desde /world save)
 async function terEdGuardar() {
   const W = mundoEn(ED.on ? ED.foco[0] : hero.x, ED.on ? ED.foco[2] : hero.z);
   if (!W) throw new Error('Aquí no hay ningún mundo que guardar.');

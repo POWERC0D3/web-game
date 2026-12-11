@@ -1,6 +1,6 @@
 /* carga de las islas: dos efectos distintos
    - «aparecer poco a poco» es el efecto general: todo el mundo (la isla principal siempre, el mapa de prueba, lo que se
-     añada) sale a tu alrededor según te mueves, por distancia, en el shader. Radio: radioCarga(); /radio on|off.
+     añada) sale a tu alrededor según te mueves, por distancia, en el shader. Radio: radioCarga(); /renderdistance on|off.
    - «subir de golpe» se aplica a mano, solo a lo que está en ISLETS (las islitas): al entrar en su distancia de carga
      (GFX.pop) suben enteras desde abajo con un rebote; al salir se hunden. La animación tiene su propio reloj: una vez
      empieza, termina aunque te pares o des la vuelta. No se usa para nada más salvo que se pida. */

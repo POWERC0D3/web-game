@@ -31,7 +31,7 @@ let cargaN = -1,
   cargaDesde = 0,
   cargaUltimo = 0,
   cargaFotos = 0;
-// lo que tardó de verdad cada paso (ms), para /stream carga: pasos[n], el total de buildWorld, y en qué momento desde
+// lo que tardó de verdad cada paso (ms), para /stream load: pasos[n], el total de buildWorld, y en qué momento desde
 // que se abrió la página acabó la construcción (construido) y se vio el mundo (listo)
 const CARGA_MED = { pasos: [], t: 0, t0: 0, total: 0, construido: 0, listo: 0 };
 const cargaAviso = (f, frase) => globalThis.CARGA && globalThis.CARGA.paso(f, frase);
@@ -72,7 +72,7 @@ function cargaTrasDibujar() {
 }
 /* La entrada al mundo: bajo la pantalla de carga el mundo solo se ve en un radio de 1 alrededor de donde apareces.
    Al fundirse, caes del cielo (la bajada de volver a base) y, al posarte, el mundo se genera desde ahí hasta tu radio
-   normal (radioCarga, el de /radio), deprisa al principio y frenando. Con /radio off sale entero, pero caes igual. */
+   normal (radioCarga, el de /renderdistance), deprisa al principio y frenando. Con /renderdistance off sale entero, pero caes igual. */
 const ENTRADA = { fase: 'espera', t: 0, r: 1, dur: 3 };
 function entradaEmpezar() {
   if (ENTRADA.fase !== 'espera') return;

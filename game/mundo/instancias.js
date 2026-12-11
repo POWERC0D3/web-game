@@ -11,7 +11,7 @@
      Caerte o morir dentro también te saca.
    Para el online (aún no hay): instFicha(I) es lo que habría que repartir (tipo, semilla, quién está, cofres abiertos)
    e instDesdeFicha(f) la monta igual en el hueco que quede libre; todo sale de la semilla y de posiciones dentro de la
-   instancia (instMancha), no del hueco. instHuella(I) resume lo generado para comprobarlo (/instancia igual).
+   instancia (instMancha), no del hueco. instHuella(I) resume lo generado para comprobarlo (/instance same).
    Un tipo: instTipo(clave, { nombre, lado (m, múltiplo de 16), plan(I) → lo que decide la semilla, fuente(I, T, c) →
    los datos de una celda (como genCelda), altura(I, x, z) (antes de que haya celdas), entrada(I) → [x, z],
    entidades(I) → [{ id, proto, pos, giro, escala }], sitios(I) → { nombre: [x, y, z] }, y para precalentarlas:
@@ -159,7 +159,7 @@ function instDejar(id) {
   const D = INST_TIPOS[I.tipo];
   if (D.salir) D.salir(I);
 }
-// otros dentro, de mentira (para probar sin online: /instancia gente +n|-n). Si se van todos y tú no estás, se borra
+// otros dentro, de mentira (para probar sin online: /instance players +n|-n). Si se van todos y tú no estás, se borra
 function instGente(I, n) {
   if (n > 0) for (let k = 0; k < n; k++) I.dentro.add(`invitado-${++INST.invitados}`);
   else for (const q of [...I.dentro].filter(q => q !== yo).slice(0, -n)) I.dentro.delete(q);
@@ -520,7 +520,7 @@ function instHuella(I) {
   return { n: nums.length, huella: (h >>> 0).toString(16) };
 }
 
-/* ---------------- para medir (/instancia estado) ---------------- */
+/* ---------------- para medir (/instance status) ---------------- */
 function instEstado() {
   const libres = espacioHuecos().reduce((s, [, n]) => s + n, 0);
   return {

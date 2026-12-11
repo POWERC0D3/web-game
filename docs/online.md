@@ -35,7 +35,7 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
 
 1. `npm run serve` (el juego, en http://localhost:8000) y `npm run online` (el servidor, en el puerto 2567).
 2. En el juego, `/online on` conecta con el servidor de este equipo; `/online off` vuelve a solitario. También vale
-   `?servidor=ws://…` en la dirección. Otros comandos: `/nombre`, `/ping`, `/silenciar`.
+   `?servidor=ws://…` en la dirección. Otros comandos: `/name`, `/ping`, `/mute`.
 3. **Bots** (clientes de Colyseus en Node, sin navegador): `npm run bots -- 5 --mapa prueba --centro x,y,z --hablar`.
    Con un solo navegador y bots se ve todo; cada Chrome de prueba pesa ~700 MB.
 4. **Carga:** `npm run carga -- 50 --segundos 20` (50 bots a la vista de todos; mide el servidor y la bajada).

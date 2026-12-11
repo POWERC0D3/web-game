@@ -3,7 +3,7 @@
    línea por segundo, LIMITES.chatMax letras) y se lo manda a los demás. Lo de los demás sale en tu chat con su nombre
    y, si lo tienes a la vista, en un bocadillo encima de su títere, letra a letra y con la voz de su personaje (más
    bajita cuanto más lejos). Todo se pinta como texto (textContent), nunca como HTML: viene de otros jugadores.
-   /silenciar nombre: no ves lo que dice (solo en tu equipo). */
+   /mute nombre: no ves lo que dice (solo en tu equipo). */
 let CHAT_SILENCIO = new Set();
 try {
   CHAT_SILENCIO = new Set(JSON.parse(guardadoLeer('silenciados') || '[]'));
@@ -68,8 +68,8 @@ function chatRedPaso(r, dt) {
 }
 
 cmd(
-  ['silenciar', 'mute'],
-  '/silenciar [nombre]',
+  ['mute'],
+  '/mute [nombre]',
   'no ver lo que dice alguien en el chat del online (otra vez para volver a verlo; sin nombre, la lista)',
   ([n]) => {
     if (!n) return CHAT_SILENCIO.size ? `Silenciados: ${[...CHAT_SILENCIO].join(', ')}.` : 'No has silenciado a nadie.';

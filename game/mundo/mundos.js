@@ -13,7 +13,7 @@
    Al jugar, una celda sale de su región si está editada y si no del generador; las regiones se leen al acercarse
    (T.listo: mientras tanto el personaje espera sin caerse). Guardar (mundoGuardar) escribe las regiones cambiadas con
    el servidor de desarrollo (npm run serve: scripts/servir.mjs) o, si no está, en una carpeta que se elige (Chrome).
-   Cada mundo es un mapa más (MAPAS[nombre]: /tp mapa <nombre>). El espacio para sus celdas se reserva siempre al
+   Cada mundo es un mapa más (MAPAS[nombre]: /tp world <nombre>). El espacio para sus celdas se reserva siempre al
    construir (TER_RESERVA). Al mundo «principal» se baja tirándose de la isla (mundo/bajada.js). */
 const MUNDO_VERSION = 1,
   MUNDO_REGION = 8,

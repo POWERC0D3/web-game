@@ -1,14 +1,14 @@
 /* ---- medir el mundo: lo que hace falta para la carga por celdas ----
-   /stream: qué hay en el búfer de splats (tramos, cuántos están vivos, memoria) y en qué celda estás; /stream carga:
-   lo que tardó de verdad cada paso de la construcción; /stream banco <lado>: el terreno de pruebas (mundo/banco-terreno.js).
-   /ruta [andar | parapente | rapido]: el personaje recorre solo un camino fijo del mapa en el que estás (MAPAS[m].ruta)
+   /stream: qué hay en el búfer de splats (tramos, cuántos están vivos, memoria) y en qué celda estás; /stream load:
+   lo que tardó de verdad cada paso de la construcción; /stream bench <lado>: el terreno de pruebas (mundo/banco-terreno.js).
+   /route [andar | parapente | rapido]: el personaje recorre solo un camino fijo del mapa en el que estás (MAPAS[m].ruta)
    mientras se mide cada fotograma; al acabar deja un informe (fps, peor 1 %, tirones, ordenación, memoria) que se
-   copia con /ruta copiar. Siempre igual, para comparar una fase con otra. */
+   copia con /route copy. Siempre igual, para comparar una fase con otra. */
 const CELDA = 16; // lado de una celda (m): de momento solo para decir en cuál estás
 const RUTA_VEL = { andar: MV.max, parapente: 6, rapido: 11 };
 const RUTA = { on: false, informe: null };
 
-/* ---------------- /ruta ---------------- */
+/* ---------------- /route ---------------- */
 function rutaEmpezar(modo) {
   const mapa = mapaEn(hero.x, hero.z),
     m = MAPAS[mapa];
@@ -169,7 +169,7 @@ function rutaAcabar() {
       ` · ` +
       `CPU ${I.cpu} ms · GPU ${I.gpu ?? '—'} ms` +
       (I.terreno ? ` · huecos del terreno en ${I.terreno.fotogramasConHuecos} de los fotogramas` : '') +
-      '. /ruta copiar para el informe entero.',
+      '. /route copy para el informe entero.',
     'sis'
   );
 }
@@ -259,18 +259,18 @@ function streamCarga() {
   );
 }
 cmd(
-  ['stream', 'celdas'],
-  '/stream [carga | banco <lado | off> [x]]',
-  'el búfer de splats, la memoria y tu celda; «carga»: lo que tardó cada paso; «banco»: terreno de pruebas',
+  ['stream'],
+  '/stream [load | bench <lado | off> [x]]',
+  'el búfer de splats, la memoria y tu celda; «load»: lo que tardó cada paso; «bench»: terreno de pruebas',
   ([a, b, c]) => {
     if (!a) return streamInfo();
-    if (sinTilde(a) === 'carga') return streamCarga();
-    if (sinTilde(a) === 'banco') {
+    if (sinTilde(a) === 'load') return streamCarga();
+    if (sinTilde(a) === 'bench') {
       if (!b)
         return BANCO.n
           ? `Banco: ${BANCO.lado}×${BANCO.lado} m, ${BANCO.n.toLocaleString('es-ES')} splats reservados` +
-              (BANCO.hecho ? `; ${BANCO.celdas ** 2} celdas.\n` + terrenoInfo(BANCO.T) : '. /tp mapa banco para ir.')
-          : `Sin banco. /stream banco <${BANCO_LADOS.join(' | ')}> (recarga el juego).`;
+              (BANCO.hecho ? `; ${BANCO.celdas ** 2} celdas.\n` + terrenoInfo(BANCO.T) : '. /tp world banco para ir.')
+          : `Sin banco. /stream bench <${BANCO_LADOS.join(' | ')}> (recarga el juego).`;
       if (sinTilde(b) === 'off') guardadoQuitar('banco');
       else {
         const lado = +b;
@@ -281,19 +281,18 @@ cmd(
       setTimeout(() => location.reload(), 400);
       return 'Recargando…';
     }
-    throw new Error('Uso: /stream [carga | banco <lado | off> [x]]');
+    throw new Error('Uso: /stream [load | bench <lado | off> [x]]');
   },
-  prev =>
-    prev.length ? (sinTilde(prev[0]) === 'banco' ? [...BANCO_LADOS.map(String), 'off'] : []) : ['carga', 'banco']
+  prev => (prev.length ? (sinTilde(prev[0]) === 'bench' ? [...BANCO_LADOS.map(String), 'off'] : []) : ['load', 'bench'])
 );
 cmd(
-  ['ruta'],
-  '/ruta [andar | parapente | rapido | parar | copiar]',
+  ['route'],
+  '/route [walk | glide | fast | stop | copy]',
   'recorre solo un camino fijo del mapa midiendo cada fotograma (para comparar la carga del mundo)',
   ([a]) => {
-    const q = sinTilde(a || 'parapente');
-    if (q.startsWith('cop')) {
-      if (!RUTA.informe) throw new Error('Aún no hay informe: /ruta primero.');
+    const q = sinTilde(a || 'glide');
+    if (q === 'copy') {
+      if (!RUTA.informe) throw new Error('Aún no hay informe: /route primero.');
       const txt = JSON.stringify(RUTA.informe, null, 1);
       navigator.clipboard.writeText(txt).then(
         () => chatLinea('Informe de la ruta copiado.', 'sis'),
@@ -301,16 +300,16 @@ cmd(
       );
       return '';
     }
-    if (q === 'parar') {
+    if (q === 'stop') {
       if (!RUTA.on) return 'No hay ninguna ruta en marcha.';
       rutaAcabar();
       return '';
     }
-    const modo = buscar(Object.keys(RUTA_VEL), q);
-    if (!modo) throw new Error('Modos: andar, parapente, rapido.');
-    if (RUTA.on) throw new Error('Ya hay una ruta en marcha (/ruta parar).');
+    const modo = { walk: 'andar', glide: 'parapente', fast: 'rapido' }[q];
+    if (!modo) throw new Error('Modos: walk, glide, fast.');
+    if (RUTA.on) throw new Error('Ya hay una ruta en marcha (/route stop).');
     rutaEmpezar(modo);
     return `Recorriendo ${MAPAS[RUTA.mapa].nombre} (${modo}, ${Math.round(RUTA.largo)} m, ~${Math.round(RUTA.largo / RUTA.vel)} s). No toques nada.`;
   },
-  () => ['andar', 'parapente', 'rapido', 'parar', 'copiar']
+  () => ['walk', 'glide', 'fast', 'stop', 'copy']
 );

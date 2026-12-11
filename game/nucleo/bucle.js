@@ -401,7 +401,7 @@ function frame(now) {
   if (fts > 0.5) {
     statsEl.style.display = PERF.on ? 'none' : ''; // (con el rendimiento abierto, ya lo dice su panel)
     if (!PERF.on)
-      statsEl.textContent = `${Math.round(fc / fts)} fps · ${(G.world.drawn ?? G.world.count).toLocaleString('es-ES')} splats en pantalla${redMedidor()}`;
+      statsEl.textContent = `${Math.round(fc / fts)} fps · ${(G.world.drawn ?? G.world.count).toLocaleString('es-ES')} splats en pantalla · x ${hero.x.toFixed(1)} y ${hero.y.toFixed(1)} z ${hero.z.toFixed(1)}${redMedidor()}`;
     fc = 0;
     fts = 0;
   }

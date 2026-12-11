@@ -1,5 +1,5 @@
 /* ---- mapa de calor de splats: cuántos hay por metro cúbico, para ver dónde se amontonan ----
-   Se enciende con /ver calor, /calor o en admin → Estilo («Mapa de calor»). Cada medio segundo se cuentan los splats
+   Se enciende con /toggle heatmap, /heatmap o en admin → Estilo («Mapa de calor»). Cada medio segundo se cuentan los splats
    visibles del búfer (G.D) en una caja de metros cúbicos alrededor de la cámara (CALOR.nx × ny × nz); eso va al motor
    como una textura 3D (frame.dens, ver islaDensidad en engine/src/webgl/renderer.mjs) y el shader pinta cada splat
    con el color de su casilla: azul oscuro pocos, luego azul, verde, amarillo y rojo muchos (escala logarítmica hasta
