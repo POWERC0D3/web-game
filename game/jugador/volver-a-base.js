@@ -12,7 +12,7 @@ const VB = { on: false, t: 0, aire: false, y0: 0, spin: 0, nota: 0, chispa: 0, g
   VB_COLS = [39, 57, 34, 25], // de blanco a cian y a azul a lo largo de la vida de cada chispa
   VB_NOTAS = [392, 440, 523.3, 587.3, 659.3, 784, 880, 1046.5],
   VB_CANCELA = /^(Key[WASDQEX]|Arrow|Space|Shift|Control)/,
-  VB_POS = 'isla-pos';
+  VB_POS = 'pos';
 
 function vbTecla() {
   if (VB.fase || planeoForzado()) return; // ya de viaje: no hay vuelta atrás (ni en las nubes ni en una corriente)
@@ -232,7 +232,7 @@ function vbLlegar() {
 function vbGuardar() {
   if (!G || !hero.ground || VB.on || VB.fase || !(hero.y > -5)) return;
   try {
-    localStorage.setItem(
+    guardadoPoner(
       VB_POS,
       JSON.stringify({ x: +hero.x.toFixed(3), y: +hero.y.toFixed(3), z: +hero.z.toFixed(3), yaw: +cam.yawT.toFixed(3) })
     );
@@ -245,7 +245,7 @@ addEventListener('pagehide', vbGuardar);
 function vbCargar() {
   let p = null;
   try {
-    p = JSON.parse(localStorage.getItem(VB_POS) || 'null');
+    p = JSON.parse(guardadoLeer(VB_POS) || 'null');
   } catch {
     p = null;
   }

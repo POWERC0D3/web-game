@@ -7,7 +7,7 @@
 const BRUMA_BASE = { on: true, isla: false, desde: 0.45, hasta: 0.9 };
 ESTILO.bruma = { ...BRUMA_BASE };
 try {
-  const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
+  const s = JSON.parse(guardadoLeer('estilo1') || 'null');
   if (s && s.bruma) Object.assign(ESTILO.bruma, s.bruma);
 } catch (e) {}
 const BRUMA = { k: 0, t: 0 };

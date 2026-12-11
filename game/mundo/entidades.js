@@ -380,7 +380,7 @@ function formaEmpujar(f, nx, nz, y, r = 0.14) {
 /* ---------------- guardar y cargar ---------------- */
 // cada mapa guarda su lista en el navegador (isla-ents1-<mapa>). Formato con versión, para poder cambiarlo sin perderla
 const ENT_VERSION = 1,
-  entClave = mapa => 'isla-ents1-' + mapa,
+  entClave = mapa => 'ents1-' + mapa,
   entGuardando = {};
 let entCargando = false;
 const r3 = v => Math.round(v * 1000) / 1000;
@@ -411,7 +411,7 @@ function entGuardarLuego(mapa) {
   entGuardando[mapa] = setTimeout(() => {
     entGuardando[mapa] = 0;
     try {
-      localStorage.setItem(entClave(mapa), JSON.stringify(entDatos(mapa)));
+      guardadoPoner(entClave(mapa), JSON.stringify(entDatos(mapa)));
     } catch (e) {}
   }, 500);
 }
@@ -422,7 +422,7 @@ addEventListener('pagehide', () => {
       clearTimeout(entGuardando[mapa]);
       entGuardando[mapa] = 0;
       try {
-        localStorage.setItem(entClave(mapa), JSON.stringify(entDatos(mapa)));
+        guardadoPoner(entClave(mapa), JSON.stringify(entDatos(mapa)));
       } catch (e) {}
     }
 });
@@ -451,7 +451,7 @@ function entCargar(mapa, datos) {
 function entCargarMapa(mapa, fabrica) {
   let datos = null;
   try {
-    datos = JSON.parse(localStorage.getItem(entClave(mapa)) || 'null');
+    datos = JSON.parse(guardadoLeer(entClave(mapa)) || 'null');
   } catch (e) {}
   if (datos && datos.version === ENT_VERSION) {
     const vistas = new Set(datos.fabrica || datos.entidades.map(d => d.id));
@@ -465,7 +465,7 @@ function entReiniciar(mapa, fabrica) {
   clearTimeout(entGuardando[mapa]); // (un guardado pendiente lo volvería a escribir)
   entGuardando[mapa] = 0;
   try {
-    localStorage.removeItem(entClave(mapa));
+    guardadoQuitar(entClave(mapa));
   } catch (e) {}
   entCargar(mapa, { version: ENT_VERSION, entidades: fabrica });
 }

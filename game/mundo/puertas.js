@@ -8,7 +8,7 @@
    se borra. Las llaves (LLAVES.n) se guardan en el navegador y se ven arriba a la derecha (llavesHud). */
 const LLAVES = { n: 0, el: null };
 try {
-  LLAVES.n = Math.max(0, +localStorage.getItem('isla-llaves') || 0);
+  LLAVES.n = Math.max(0, +guardadoLeer('llaves') || 0);
 } catch (e) {}
 const PUERTAS = new Map(); // id del marco → { id, e, estado: 'cerrada' | 'abriendo' | 'abierta' | 'cerrando', t, inst, … }
 const PUERTA_T = { llave: 0.8, gira: 0.5, cae: 0.6, abre: 1.2, cierra: 1.0 },
@@ -19,7 +19,7 @@ let puertasT = 0;
 function llavesCambiar(d) {
   LLAVES.n = Math.max(0, LLAVES.n + d);
   try {
-    localStorage.setItem('isla-llaves', String(LLAVES.n));
+    guardadoPoner('llaves', String(LLAVES.n));
   } catch (e) {}
   llavesHud(true);
 }

@@ -34,7 +34,7 @@ function setChar(i, quiet) {
   tagEl.textContent = `0${i + 1} / ${CH.name.toUpperCase()}`;
   G.marks = null;
   try {
-    localStorage.setItem('isla-char2', String(i));
+    guardadoPoner('char2', String(i));
   } catch (e) {}
   if (!quiet) {
     Snd.jump();

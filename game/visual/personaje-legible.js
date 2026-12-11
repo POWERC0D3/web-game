@@ -20,7 +20,7 @@ const HEROE_BASE = {
 };
 ESTILO.heroe = { ...HEROE_BASE };
 try {
-  const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
+  const s = JSON.parse(guardadoLeer('estilo1') || 'null');
   if (s && s.heroe) Object.assign(ESTILO.heroe, s.heroe);
 } catch (e) {}
 

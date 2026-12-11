@@ -180,7 +180,7 @@ const SONGS = [
 ];
 const MUS = { idx: 0, auto: true, pending: null, bar: 0, onChange: null };
 try {
-  const m = JSON.parse(localStorage.getItem('isla-mus') || 'null');
+  const m = JSON.parse(guardadoLeer('mus') || 'null');
   if (m) {
     MUS.idx = clamp(m.idx | 0, 0, SONGS.length - 1);
     MUS.auto = m.auto !== false;

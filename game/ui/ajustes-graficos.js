@@ -16,7 +16,7 @@ gfxEl.querySelectorAll('[data-k]').forEach(
         v = el.dataset.v;
       GFX[k] = v === 'true' ? true : v === 'false' ? false : +v;
       try {
-        localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
+        guardadoPoner('gfx4', JSON.stringify(GFX));
       } catch (e) {}
       if (k === 'res') size();
       gfxUI();
@@ -30,7 +30,7 @@ gfxEl.querySelectorAll('[data-tog]').forEach(
       const k = b.dataset.tog;
       GFX[k] = !GFX[k];
       try {
-        localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
+        guardadoPoner('gfx4', JSON.stringify(GFX));
       } catch (e) {}
       gfxUI();
     })
@@ -49,7 +49,7 @@ document.getElementById('mReset').onclick = () => {
     sort: 3
   });
   try {
-    localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
+    guardadoPoner('gfx4', JSON.stringify(GFX));
   } catch (e) {}
   size();
   gfxUI();
@@ -58,17 +58,7 @@ document.getElementById('mReset').onclick = () => {
 // copia al portapapeles todos los ajustes guardados (imagen, estilo, sonido...), para pasarlos o guardarlos
 document.getElementById('mCopiar').onclick = async e => {
   const b = e.currentTarget,
-    todo = {};
-  for (let k = 0; k < localStorage.length; k++) {
-    const n = localStorage.key(k);
-    if (!n.startsWith('isla-')) continue;
-    const v = localStorage.getItem(n);
-    try {
-      todo[n] = JSON.parse(v);
-    } catch (er) {
-      todo[n] = v;
-    }
-  }
+    todo = { equipo: guardadoGrupo('equipo'), progreso: guardadoGrupo('progreso') };
   const txt = JSON.stringify(todo, null, 1);
   try {
     await navigator.clipboard.writeText(txt);
@@ -99,7 +89,7 @@ const distShow = [
     GFX[k] = +vr.value;
     show();
     try {
-      localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
+      guardadoPoner('gfx4', JSON.stringify(GFX));
     } catch (e) {}
   };
   show();

@@ -12,7 +12,7 @@ const BANCO_LADOS = [64, 160, 640, 2000],
 const BANCO = (() => {
   let c = {};
   try {
-    c = JSON.parse(localStorage.getItem('isla-banco') || '{}');
+    c = JSON.parse(guardadoLeer('banco') || '{}');
   } catch (e) {}
   const lado = BANCO_LADOS.includes(c.lado) ? c.lado : 0;
   return {

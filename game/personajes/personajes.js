@@ -149,7 +149,7 @@ const CHARS = [
 ];
 let CHI = 6;
 try {
-  const sv = localStorage.getItem('isla-char2');
+  const sv = guardadoLeer('char2');
   if (sv !== null) CHI = clamp(+sv | 0, 0, CHARS.length - 1);
 } catch (e) {}
 let CH = CHARS[CHI];

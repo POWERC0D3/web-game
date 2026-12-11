@@ -21,7 +21,7 @@ const LEJOS_BASE = { on: true, fuerza: 0.6, nitida: 8, lados: 1 };
 ESTILO.objetos = { ...OBJ_BASE };
 ESTILO.lejos = { ...LEJOS_BASE };
 try {
-  const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
+  const s = JSON.parse(guardadoLeer('estilo1') || 'null');
   if (s && s.objetos) Object.assign(ESTILO.objetos, s.objetos);
   if (s && s.lejos) Object.assign(ESTILO.lejos, s.lejos);
 } catch (e) {}

@@ -5,11 +5,11 @@
    (ui/comandos.js). ↑/↓ recorren lo último que escribiste; Tab completa. */
 const VOZ = { on: true, tono: 1 };
 try {
-  Object.assign(VOZ, JSON.parse(localStorage.getItem('isla-voz') || '{}'));
+  Object.assign(VOZ, JSON.parse(guardadoLeer('voz') || '{}'));
 } catch (e) {}
 const vozGuardar = () => {
   try {
-    localStorage.setItem('isla-voz', JSON.stringify(VOZ));
+    guardadoPoner('voz', JSON.stringify(VOZ));
   } catch (e) {}
 };
 const CHAT_MAX = 50, // líneas que se recuerdan para ↑/↓
@@ -17,7 +17,7 @@ const CHAT_MAX = 50, // líneas que se recuerdan para ↑/↓
   CHAT_VIDA = 12; // segundos que se ve una línea con la caja cerrada
 const CHAT = { abierto: false, hist: [], hi: -1, borrador: '', raton: false, dice: null };
 try {
-  const h = JSON.parse(localStorage.getItem('isla-chat') || '[]');
+  const h = JSON.parse(guardadoLeer('chat') || '[]');
   if (Array.isArray(h)) CHAT.hist = h.slice(-CHAT_MAX);
 } catch (e) {}
 // el personaje habla: la cabeza y el cuerpo se mueven un poco con cada sílaba (lo lee personajes/personalidad.js)
@@ -86,7 +86,7 @@ function chatEnviar() {
   if (CHAT.hist[CHAT.hist.length - 1] !== v) CHAT.hist.push(v);
   CHAT.hist = CHAT.hist.slice(-CHAT_MAX);
   try {
-    localStorage.setItem('isla-chat', JSON.stringify(CHAT.hist));
+    guardadoPoner('chat', JSON.stringify(CHAT.hist));
   } catch (e) {}
   const cmd = v[0] === '/';
   // primero se cierra la caja; luego el comando (que puede abrir un panel: entonces el ratón se queda suelto)

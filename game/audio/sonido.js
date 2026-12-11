@@ -3,8 +3,8 @@
 const SND = { master: 1, music: 0.4, amb: 0.4, anim: 0.4, ply: 0.8 };
 try {
   // (los volúmenes por defecto cambiaron: los guardados antes de eso se olvidan una vez)
-  if (localStorage.getItem('isla-snd-v2')) Object.assign(SND, JSON.parse(localStorage.getItem('isla-snd') || '{}'));
-  else localStorage.setItem('isla-snd-v2', '1');
+  if (guardadoLeer('snd-v2')) Object.assign(SND, JSON.parse(guardadoLeer('snd') || '{}'));
+  else guardadoPoner('snd-v2', '1');
 } catch (e) {}
 // voces del chat: tono base (Hz), forma de onda, cuánto sube o baja cada sílaba, filtro (boca) y volumen
 const VOCES = {

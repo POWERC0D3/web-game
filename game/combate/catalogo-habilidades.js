@@ -246,7 +246,7 @@ function grimLimpio(sv, id) {
 }
 const GRIM = {};
 try {
-  const s3 = JSON.parse(localStorage.getItem('isla-inv3') || 'null');
+  const s3 = JSON.parse(guardadoLeer('inv3') || 'null');
   if (s3) Object.assign(GRIM, s3);
 } catch (e) {}
 const EQUIP = grimLimpio(GRIM[CHARS[CHI].id], CHARS[CHI].id);
@@ -262,6 +262,6 @@ function grimReiniciar(id) {
 const saveInv = () => {
   GRIM[CHARS[CHI].id] = { ...EQUIP };
   try {
-    localStorage.setItem('isla-inv3', JSON.stringify(GRIM));
+    guardadoPoner('inv3', JSON.stringify(GRIM));
   } catch (e) {}
 };

@@ -83,7 +83,7 @@ const saveSnd = () => {
   SND.music = volMu.value / 100;
   for (const [k, el] of VOL_CAT) SND[k] = el.value / 100;
   try {
-    localStorage.setItem('isla-snd', JSON.stringify(SND));
+    guardadoPoner('snd', JSON.stringify(SND));
   } catch (e) {}
   Snd.setVolumes();
 };
@@ -170,7 +170,7 @@ document.getElementById('aInv').onclick = () => {
 // música: elegir canción, rotación automática y siguiente
 const saveMus = () => {
   try {
-    localStorage.setItem('isla-mus', JSON.stringify({ idx: MUS.idx, auto: MUS.auto }));
+    guardadoPoner('mus', JSON.stringify({ idx: MUS.idx, auto: MUS.auto }));
   } catch (e) {}
 };
 adminEl.querySelectorAll('[data-song]').forEach(

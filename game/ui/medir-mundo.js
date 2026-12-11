@@ -271,15 +271,12 @@ cmd(
           ? `Banco: ${BANCO.lado}×${BANCO.lado} m, ${BANCO.n.toLocaleString('es-ES')} splats reservados` +
               (BANCO.hecho ? `; ${BANCO.celdas ** 2} celdas.\n` + terrenoInfo(BANCO.T) : '. /tp mapa banco para ir.')
           : `Sin banco. /stream banco <${BANCO_LADOS.join(' | ')}> (recarga el juego).`;
-      if (sinTilde(b) === 'off') localStorage.removeItem('isla-banco');
+      if (sinTilde(b) === 'off') guardadoQuitar('banco');
       else {
         const lado = +b;
         if (!BANCO_LADOS.includes(lado)) throw new Error(`Lados posibles: ${BANCO_LADOS.join(', ')}.`);
         // x: dónde ponerlo (por defecto -2000); lejos del centro, para ver si la imagen tiembla con coordenadas grandes
-        localStorage.setItem(
-          'isla-banco',
-          JSON.stringify(c !== undefined && isFinite(+c) ? { lado, x: +c } : { lado })
-        );
+        guardadoPoner('banco', JSON.stringify(c !== undefined && isFinite(+c) ? { lado, x: +c } : { lado }));
       }
       setTimeout(() => location.reload(), 400);
       return 'Recargando…';

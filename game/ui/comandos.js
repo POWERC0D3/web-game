@@ -30,7 +30,7 @@ function irA(x, y, z) {
 }
 const guardarGfx = () => {
   try {
-    localStorage.setItem('isla-gfx4', JSON.stringify(GFX));
+    guardadoPoner('gfx4', JSON.stringify(GFX));
   } catch (e) {}
   distShow.forEach(f => f());
 };

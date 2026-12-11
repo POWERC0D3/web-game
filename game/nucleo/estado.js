@@ -73,7 +73,7 @@ let joy = null,
   jumpQ = false;
 let DBG = {};
 try {
-  DBG = JSON.parse(localStorage.getItem('isla-dbg') || '{}');
+  DBG = JSON.parse(guardadoLeer('dbg') || '{}');
 } catch (e) {}
 const smooth01 = x => {
   x = clamp(x, 0, 1);
@@ -93,10 +93,10 @@ const GFX = {
   prof: false
 };
 try {
-  const g4 = localStorage.getItem('isla-gfx4');
+  const g4 = guardadoLeer('gfx4');
   if (g4) Object.assign(GFX, JSON.parse(g4));
   else {
-    Object.assign(GFX, JSON.parse(localStorage.getItem('isla-gfx3') || '{}'));
+    Object.assign(GFX, JSON.parse(guardadoLeer('gfx3') || '{}'));
     GFX.res = 0;
   }
 } catch (e) {}
@@ -104,9 +104,9 @@ if (+GFX.res === 200) GFX.res = 250;
 if (![0, 250, 300, 350, 400].includes(+GFX.res)) GFX.res = 0;
 try {
   // la resolución automática es la de por defecto: quien tenía una fija guardada pasa a automática una vez
-  if (!localStorage.getItem('isla-resauto2')) {
+  if (!guardadoLeer('resauto2')) {
     GFX.res = 0;
-    localStorage.setItem('isla-resauto2', '1');
+    guardadoPoner('resauto2', '1');
   }
 } catch (e) {}
 if (!(GFX.radius >= 4 && GFX.radius <= 20)) GFX.radius = 14;
@@ -124,9 +124,9 @@ const radioCarga = (entero = false) => {
 };
 if (!(GFX.outline >= 14 && GFX.outline <= 120)) GFX.outline = 60;
 try {
-  if (!localStorage.getItem('isla-rad14')) {
+  if (!guardadoLeer('rad14')) {
     GFX.radius = 14;
-    localStorage.setItem('isla-rad14', '1');
+    guardadoPoner('rad14', '1');
   }
 } catch (e) {}
 const BAND = 2.2;

@@ -20,12 +20,12 @@ const ESTILO_PALETAS = {
 };
 const ESTILO = JSON.parse(JSON.stringify(ESTILO_BASE));
 try {
-  const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
+  const s = JSON.parse(guardadoLeer('estilo1') || 'null');
   if (s) for (const k of ['pal', 'luz']) Object.assign(ESTILO[k], s[k] || {});
 } catch (e) {}
 function estiloGuardar() {
   try {
-    localStorage.setItem('isla-estilo1', JSON.stringify(ESTILO));
+    guardadoPoner('estilo1', JSON.stringify(ESTILO));
   } catch (e) {}
 }
 const estiloPaletaOriginal = () =>
@@ -332,7 +332,7 @@ const T3_BASE = {
 };
 ESTILO.t3 = { ...T3_BASE, ...(ESTILO.t3 || {}) };
 try {
-  const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
+  const s = JSON.parse(guardadoLeer('estilo1') || 'null');
   if (s && s.t3) Object.assign(ESTILO.t3, s.t3);
 } catch (e) {}
 // hierba en manchas: se recolorea una vez (y se puede deshacer: se guardan los colores de antes)
@@ -503,7 +503,7 @@ t3Menu();
 const CALMA_BASE = { on: true, viento: 0.45, agua: 0.5, pasos: 12 };
 ESTILO.calma = { ...CALMA_BASE };
 try {
-  const s = JSON.parse(localStorage.getItem('isla-estilo1') || 'null');
+  const s = JSON.parse(guardadoLeer('estilo1') || 'null');
   if (s && s.calma) Object.assign(ESTILO.calma, s.calma);
 } catch (e) {}
 // cuánto se mueve la hierba con el viento (u_grass.x en el shader: 0 quieta, 1 como siempre)
