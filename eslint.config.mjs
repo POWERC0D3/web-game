@@ -37,7 +37,24 @@ const navegador = [
 ];
 const motor = ['KIT', 'PixelLook', 'makeBuilder', 'makeSculpt']; // los define engine/dist/ink-studio.bake.js
 export default [
-  { ignores: ['engine/**', 'tests/**', 'node_modules/**'] },
+  { ignores: ['engine/**', 'tests/antiguos/**', 'tests/*.py', 'node_modules/**', 'publicar/**'] },
+  // lo compartido con el servidor y sus pruebas: módulos ES sin navegador
+  {
+    files: ['compartido/**/*.js', 'tests/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { console: 'readonly', Date: 'readonly', performance: 'readonly' }
+    },
+    rules: {
+      'no-undef': 'error',
+      'no-redeclare': 'error',
+      'no-dupe-keys': 'error',
+      'no-unreachable': 'error',
+      'no-const-assign': 'error',
+      'no-unused-vars': 'error'
+    }
+  },
   {
     files: ['game-app.mjs'],
     languageOptions: {

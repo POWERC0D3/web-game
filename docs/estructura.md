@@ -9,9 +9,12 @@ styles/
   texturas-pixel.js        genera por código las texturas de madera/cuero/pergamino de la interfaz
 game/                      el juego, repartido por temas (ver abajo)
 engine/                    la parte del motor Ink Studio que usamos (MIT) + cambios-nuestros.patch
+compartido/                módulos ES puros (sin DOM ni motor) que usan el juego y el servidor: azar con semilla, reloj
+                           común (hora y clima), cuantización y protocolo de red. Los importa game/nucleo/utilidades.js
 scripts/build.mjs          junta game/ en game-app.mjs (lo que carga index.html) y llama a novedades.mjs
 scripts/novedades.mjs      saca las novedades de los commits y del CHANGELOG → carga/novedades.json (generado)
-tests/humo.py              prueba de humo con capturas; tests/antiguos/ = scripts sueltos de antes
+tests/compartido.test.mjs  pruebas de compartido/ con node --test (npm test; también en npm run check)
+tests/humo.py              prueba de humo con capturas (npm run humo, necesita Python); tests/antiguos/ = scripts sueltos de antes
 docs/                      esta documentación
 ```
 
@@ -46,7 +49,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Decoración de cada islita | `game/mundo/construir/islitas/<tema>.part.js` |
 | Lo que se anima cada fotograma (agua, viento, luces, pose del personaje…) | `game/mundo/actualizar/NN-*.part.js` |
 | Cielo, tinte de noche, luces de farolillos y hogueras | `game/mundo/cielo.js` |
-| Ciclo de día y clima | `game/mundo/dia-y-clima.js` |
+| Ciclo de día y clima: salen del reloj común (`RELOJ`, `ahoraComun()`; `diaEn` y `climaEn` de `compartido/reloj.js`), así que son iguales para todos los de una zona. Lo que esta partida se separa de la hora común (dormir, `/hora`, el menú, la hora parada) va en `WX.desfase`; el clima fijado a mano, en `WX.lock` | `game/mundo/dia-y-clima.js` |
 | Cómo aparece el mundo: «aparecer poco a poco» es el efecto general (todo, también los mapas nuevos; radio `radioCarga()`, `/radio on|off`); «subir de golpe» solo lo tienen las islitas de `ISLETS` y se aplica a mano, cuando se pida (distancia `GFX.pop`) | `game/mundo/carga-de-islas.js` (efecto en el shader: `u_isle`, `u_islets`, `u_main`) |
 | Personajes (datos), paletas del parapente | `game/personajes/` |
 | Movimiento, salto, parapente (física), cámara del jugador. La física (`stepHero`) no lee las teclas: lee la orden del fotograma (`ordenDeTeclas()`: `{ ix, iz, giro, salto, saltoYa, bajar, dash, voltereta }`), que puede dar también un bot o, con el online, el servidor | `game/jugador/jugador.js` |
@@ -87,7 +90,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Portal de viaje (prototipo `portal`: uno en tu isla, `MAPAS.isla.entidades`, y otro junto a la aparición de cada mundo): F junto a él abre el menú de destinos; la pantalla de viaje (cielo de noche en pixel art, nubes, destino y barra de carga) | `game/ui/viaje.js` |
 | Instancias (`INST`, `INST_TIPOS`): salas temporales que se generan al entrar y se borran al quedar vacías, cada una en un hueco lejos de todo (z 6000 + hueco × 1000). Crear (`instCrear(tipo, semilla)`: su plan), abrir (`instAbrir`: su terreno por celdas con la fuente del tipo y sus entidades, sin guardar), entrar y salir por la luz sin pantalla de carga (`instEntrar`, `instSalir`, `instViajePaso`; `instPreparar` la genera antes alrededor de la entrada), quién está dentro (`I.dentro`, `instDejar`), cofres (`plan.cofres`, ocultos o no) y premios, la ficha para el online (`instFicha`, `instDesdeFicha`) y la huella de lo generado (`instHuella`, `/instancia igual`). Caerte o morir dentro te saca (`instMorir`) | `game/mundo/instancias.js` |
 | Tipos de instancia: «Cañones» (salas y pasillos en una rejilla, cristales, slimes, la llave en la sala final), «Flores gigantes» (prado con colinas, flores enormes, conejos, cofres) y «Orbes en el cielo» (minijuego de plataformas sin terreno, con tiempo; ganar saca el cofre de la llave) | `game/mundo/instancia-canones.js`, `instancia-flores.js`, `instancia-orbes.js` |
-| Puertas de instancia (prototipo `puerta_instancia`: el marco es una entidad; hojas, candado, llave y luz se ponen a su lado sin guardar, `PUERTAS`) y las llaves (`LLAVES`, guardadas en `isla-llaves`, arriba a la derecha). Con llave, F: animación y se crea la instancia; abierta mientras viva, cruzarla te mete. En un mundo: `meta.puertas` (`mundo.json`); en el mapa de prueba, en `ENT_PRUEBA` | `game/mundo/puertas.js` (prototipos de las instancias: `prototipos-instancias.js`) |
+| Puertas de instancia (prototipo `puerta_instancia`: el marco es una entidad; hojas, candado, llave y luz se ponen a su lado sin guardar, `PUERTAS`) y las llaves (`LLAVES`, guardadas en `isla-llaves`, arriba a la derecha). Con llave, F: animación y se crea la instancia (tipo y semilla con azar propio de la puerta: `puertaSorteo`); abierta mientras viva, cruzarla te mete. En un mundo: `meta.puertas` (`mundo.json`); en el mapa de prueba, en `ENT_PRUEBA` | `game/mundo/puertas.js` (prototipos de las instancias: `prototipos-instancias.js`) |
 | `/mundo`: lista, `nuevo <nombre> [lado] [receta] [param=valor]`, `ir`, `guardar`, `gen param=valor`, `recetas` | `game/ui/comandos-mundo.js` |
 | Banco de terreno (`BANCO`): un terreno de pruebas con el generador base (receta «banco»), de 64 m a 2 km. Su espacio (lo que cabe en los anillos) solo se suma a `ESPACIO` si se pide (`/stream banco <lado>`, guardado en `isla-banco`, recarga) | `game/mundo/banco-terreno.js` |
 | Medir el mundo: `/stream` (búfer por tramos, vivos, memoria, celda), `/stream carga` (lo que tardó cada paso, `CARGA_MED` en `nucleo/carga.js`) y `/ruta` (recorrido fijo de cada mapa, `MAPAS[m].ruta`, medido fotograma a fotograma; va en lugar de `stepHero` en `bucle.js`) | `game/ui/medir-mundo.js` |

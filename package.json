@@ -8,10 +8,11 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
     "serve": "node scripts/servir.mjs",
-    "check": "node scripts/build.mjs && eslint game-app.mjs && prettier --check \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs",
-    "test": "python3 tests/humo.py",
+    "check": "node scripts/build.mjs && eslint game-app.mjs compartido tests/*.mjs && prettier --check \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido tests/*.mjs && node --test \"tests/*.test.mjs\"",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "humo": "python3 tests/humo.py",
     "publicar": "node scripts/publicar.mjs",
-    "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs"
+    "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido tests/*.mjs"
   },
   "devDependencies": {
     "eslint": "^9.0.0",

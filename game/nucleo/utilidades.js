@@ -1,4 +1,9 @@
 import { createRenderer } from './engine/webgl.mjs';
+// lo compartido con el servidor (compartido/: sin DOM ni nada del juego)
+import { azar, azarHash, azarElegir, azarPesos } from './compartido/azar.js';
+import { crearReloj, diaEn, climaEn, EPOCA, DIA_MS, CLIMA_MS } from './compartido/reloj.js';
+import * as CUANT from './compartido/cuantizar.js';
+import * as PROTOCOLO from './compartido/protocolo.js';
 
 /* Isla flotante: demo jugable sobre Ink Studio (MIT, Silicon Jungle).
    Mundo esculpido con SDF + splats, luces de paleta (K.light), viento, lluvia, nubes,

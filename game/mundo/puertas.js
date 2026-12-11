@@ -118,9 +118,15 @@ function puertasBuscar() {
 }
 
 /* ---------------- abrir, entrar, cerrar ---------------- */
-// el tipo de instancia de una puerta: uno al azar cada vez que se abre (más adelante, que lo pueda decir la puerta)
+// el tipo de instancia de una puerta y su semilla: con azar propio de la puerta (por su id, el tramo de 10 minutos del
+// reloj común y cuántas veces se ha abierto), así sale igual para todos los que la vean. Con el online lo decidirá el
+// servidor (más adelante, que lo pueda decir la puerta)
 const PUERTA_TIPOS = ['canones', 'flores', 'orbes'];
-const puertaTipo = () => PUERTA_TIPOS[Math.floor(Math.random() * PUERTA_TIPOS.length)];
+function puertaSorteo(P) {
+  P.veces = (P.veces || 0) + 1;
+  const r = azar(MUNDO_SEMILLA, 'puerta', P.id, Math.floor(ahoraComun() / 600000), P.veces);
+  return { tipo: azarElegir(r, PUERTA_TIPOS), semilla: Math.floor(r() * 2147483647) };
+}
 function puertaAbrir(P) {
   if (P.estado !== 'cerrada') return;
   if (LLAVES.n <= 0) {
@@ -130,7 +136,8 @@ function puertaAbrir(P) {
   }
   llavesCambiar(-1);
   Object.assign(P, { estado: 'abriendo', t: 0, fase: 'llave', desde: [hero.x, hero.y + 0.55, hero.z] });
-  const I = instCrear(puertaTipo());
+  const { tipo, semilla } = puertaSorteo(P),
+    I = instCrear(tipo, semilla);
   I.puerta = P.id;
   P.inst = I.id;
   // (se empieza a generar ya, alrededor de su entrada: al cruzar, casi todo está hecho)

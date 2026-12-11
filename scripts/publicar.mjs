@@ -19,6 +19,7 @@ writeFileSync(
   sinMotor(readFileSync(join(ROOT, 'game-app.mjs'), 'utf8')).replace(/\n\/\/# sourceMappingURL=.*\n?$/, '\n')
 );
 cpSync(join(ROOT, 'styles'), join(OUT, 'styles'), { recursive: true });
+cpSync(join(ROOT, 'compartido'), join(OUT, 'compartido'), { recursive: true }); // (lo importa game-app.mjs)
 cpSync(join(ROOT, 'carga'), join(OUT, 'carga'), { recursive: true });
 // los mundos guardados con el editor (si hay)
 if (existsSync(join(ROOT, 'mundos'))) cpSync(join(ROOT, 'mundos'), join(OUT, 'mundos'), { recursive: true });

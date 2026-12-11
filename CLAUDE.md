@@ -5,8 +5,9 @@
 - Todo `game/` comparte un mismo ámbito; el orden está en `game/main.js`. Los `*.part.js` son trozos de dentro de
   `buildWorld()` o `updateWorld()` y no se ejecutan solos. Ver `docs/estructura.md` (incluye recetas para añadir
   islitas, habilidades y personajes).
-- Antes de dar algo por terminado: `npm run check` (build + ESLint + Prettier) y `python3 tests/humo.py`
-  (prueba de humo con capturas en `tests/capturas/`).
+- Antes de dar algo por terminado: `npm run check` (build + ESLint + Prettier + `node --test` de `compartido/`) y,
+  si hay Python, `npm run humo` (prueba de humo con capturas en `tests/capturas/`).
+- `compartido/` es código que comparten el juego y el servidor: nada de DOM, `localStorage` ni motor.
 - `engine/` es el motor Ink Studio (MIT). Solo se toca si hace falta; cualquier cambio se añade también a
   `engine/cambios-nuestros.patch`.
 - La demo pública es un artifact de claude.ai: `npm run publicar` deja en `publicar/` lo que se sube (con el motor en
