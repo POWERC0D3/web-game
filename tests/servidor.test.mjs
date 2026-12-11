@@ -10,6 +10,7 @@ import {
   codificarEstado,
   decodificarFoto,
   decodificarMobs,
+  duenoDe,
   hora32
 } from '../compartido/protocolo.js';
 import { diaEn } from '../compartido/reloj.js';
@@ -234,8 +235,8 @@ test('servidor: mobs (foco, fotos, golpes, mueren y se parten)', async () => {
   a.sendBytes(BYTES.estado, codificarEstado(0, pose, Date.now()));
   b.sendBytes(BYTES.estado, codificarEstado(0, { ...pose, x: 3 }, Date.now()));
   // un foco de un slime grande, en suelo llano (rejilla de 21 × 21 a 0,5 m, a 0 cm), a 10 m: se llena solo
-  const n = 21,
-    rej = { x0: 5, z0: -5, paso: 0.5, n, h: new Array(n * n).fill(0) },
+  const n = 61, // (una rejilla grande: más de 4 KB)
+    rej = { x0: -5, z0: -15, paso: 0.5, n, h: new Array(n * n).fill(12345) },
     foco = { clave: 'prueba-1', mob: 'slime', opc: { color: 'azul', tam: 'g' }, p: [10, 0, 0], r: 0, max: 1, cada: 30 };
   a.send(TXT.mob, { foco: { ...foco, rej } });
   a.send(TXT.mob, { foco: { ...foco, rej } }); // (repetido: no cambia nada)
@@ -250,7 +251,7 @@ test('servidor: mobs (foco, fotos, golpes, mueren y se parten)', async () => {
   assert.ok(fotos.length >= 3, 'llegan fotos de mobs');
   assert.equal(ult.lista.length, 1);
   assert.equal(ult.lista[0].id, Number(id));
-  assert.ok(Math.abs(ult.lista[0].x - 10) < 4 && Math.abs(ult.lista[0].y) < 0.2, 'en su sitio, sobre el suelo');
+  assert.ok(Math.abs(ult.lista[0].x - 10) < 4 && Math.abs(ult.lista[0].y - 123.45) < 0.2, 'en su sitio, sobre el suelo');
   // golpes: los cuenta el servidor; el otro ve el destello; al morir, todos lo saben y salen los hijos
   a.send(TXT.mob, { golpes: [[Number(id), 2, 1, 0, 2]] });
   await espera(200);
@@ -330,4 +331,35 @@ test('servidor: gestos (a los demás) y cambio de personaje (en el estado)', asy
   assert.deepEqual(vistos, [{ id: idA, g: [0.1, 0, 0, 0.3] }]);
   assert.equal(b.state.jugadores.get(a.sessionId).pj, 3);
   await Promise.all([a.leave(), b.leave()]);
+});
+test('servidor: islas (el dueño la abre, los demás la visitan, cerrada, se va el dueño)', async () => {
+  const secreto = 'mi-secreto-largo',
+    dueno = duenoDe(secreto),
+    isla = opc => new Client(URL).joinOrCreate('isla', { proto: PROTO, pj: 0, ...opc }),
+    visitar = opc => new Client(URL).join('isla', { proto: PROTO, pj: 0, dueno, ...opc });
+  assert.match(dueno, /^[0-9a-f]{16}$/);
+  await assert.rejects(visitar({ nombre: 'Pronto' }), /no está|no existe|not found|no rooms/i);
+  await assert.rejects(isla({ nombre: 'Falso', dueno, secreto: 'otro' }), /dueño/);
+  const a = await isla({ nombre: 'Duena', dueno, secreto });
+  a.send(TXT.isla, { ficha: JSON.stringify({ ents: { version: 1, entidades: [] }, bloqueados: ['hueso'] }) });
+  await espera(200);
+  const lista = await (await fetch(`http://localhost:${PUERTO}/islas`)).json();
+  assert.ok(lista.some(i => i.dueno === dueno && i.nombre === 'Duena' && i.jugadores === 1));
+  const b = await visitar({ nombre: 'Visita' }),
+    salida = new Promise(ok => b.onLeave(ok));
+  await espera(250);
+  assert.equal(b.roomId, a.roomId);
+  assert.deepEqual(JSON.parse(b.state.ficha).bloqueados, ['hueso']);
+  // el visitante no cambia nada; el dueño sí
+  b.send(TXT.ent, { id: 'x-1', datos: { proto: 'casa', pos: [0, 0, 0] } });
+  a.send(TXT.ent, { id: 'y-1', datos: { proto: 'casa', pos: [0, 0, 0] } });
+  await espera(250);
+  assert.deepEqual([...b.state.ents.keys()], ['y-1']);
+  // cerrada: no entra nadie más
+  a.send(TXT.isla, { privada: true });
+  await espera(200);
+  await assert.rejects(visitar({ nombre: 'Tarde' }), /cerrada/);
+  // se va la dueña: fuera los visitantes
+  await a.leave();
+  assert.equal(await salida, 4100);
 });

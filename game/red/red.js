@@ -44,14 +44,19 @@ function redNombre() {
   return n;
 }
 // la sala de cada zona: un mapa del mundo, su nombre; una instancia abierta con el online, «inst:<id de su sala>»; tu
-// isla, lo de pruebas (el banco de terreno) y las instancias solo tuyas (sin online o de /instance), ninguna
+// isla, «isla:<dueño>»; lo de pruebas (el banco de terreno) y las instancias solo tuyas (sin online o de /instance),
+// ninguna
 function redSalaDe(mapa) {
   const m = mapa && MAPAS[mapa];
-  if (!m || mapa === 'isla' || mapa === 'banco') return null;
+  if (mapa === 'isla') return islaSala(); // (tu isla, o la que visitas: islas-red.js)
+  if (!m || mapa === 'banco') return null;
   if (m.temporal) return m.inst?.sala ? 'inst:' + m.inst.sala : null;
   return mapa;
 }
-const redNombreSala = clave => (clave.startsWith('inst:') ? MAPAS[ZONA.actual]?.nombre : MAPAS[clave]?.nombre) ?? clave;
+const redNombreSala = clave =>
+  clave.startsWith('isla:')
+    ? islaNombreSala(clave)
+    : ((clave.startsWith('inst:') ? MAPAS[ZONA.actual]?.nombre : MAPAS[clave]?.nombre) ?? clave);
 async function redSdk() {
   if (globalThis.Colyseus) return globalThis.Colyseus;
   await new Promise((ok, mal) => {
@@ -71,9 +76,13 @@ async function redUnirse(clave) {
     RED.cliente = new Client(RED.url);
     RED.clienteUrl = RED.url;
   }
-  const opc = { mapa: clave, nombre: redNombre(), proto: PROTOCOLO.PROTO, pj: CHI };
+  const opc = { mapa: clave, nombre: redNombre(), proto: PROTOCOLO.PROTO, pj: CHI, isla: islaMia() };
   return redConTiempo(
-    clave.startsWith('inst:') ? RED.cliente.joinById(clave.slice(5), opc) : RED.cliente.joinOrCreate('mundo', opc),
+    clave.startsWith('inst:')
+      ? RED.cliente.joinById(clave.slice(5), opc)
+      : clave.startsWith('isla:')
+        ? islaUnirse(clave, opc)
+        : RED.cliente.joinOrCreate('mundo', opc),
     8000
   );
 }
@@ -113,6 +122,7 @@ async function redConectar(mapa) {
     return true;
   } catch (e) {
     RED.estado = 'solo';
+    if (islaRedFallo(mapa, e)) return false; // (la isla que querías visitar: vuelves a la tuya)
     if (RED.fallo?.mapa !== mapa)
       chatLinea(`Sin conexión con el servidor (${e.message}). Sigues en solitario.`, 'error');
     RED.fallo = { mapa, t: performance.now() };
@@ -161,6 +171,7 @@ function redSala(sala, mapa) {
     RED.sala = null;
     RED.estado = 'solo';
     RED.fallo = { mapa, t: performance.now() };
+    if (code === 4100) return islaRedEchado(); // (se fue el dueño de la isla que visitabas)
     if (code !== 4000) chatLinea('Fuera del servidor: sigues en solitario.', 'error');
   });
   sala.onError((code, msg) => chatLinea(`Error del servidor (${code}${msg ? ': ' + msg : ''}).`, 'error'));
@@ -201,6 +212,7 @@ function redPaso(dt) {
   chatRedGente();
   habRedPaso(dt);
   gestosRedPaso();
+  islasRedPaso();
   // para el medidor de arriba a la izquierda: ping y paquetes por segundo
   const P = RED.paq;
   if ((P.t += dt) >= 1) {

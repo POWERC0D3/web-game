@@ -59,7 +59,8 @@ export const Jugador = schema(
     id: t.uint16(), // el número corto con el que va en las fotos (protocolo binario)
     nombre: t.string(),
     pj: t.uint8(), // el personaje (índice de CHARS en el cliente)
-    conectado: t.boolean()
+    conectado: t.boolean(),
+    isla: t.string() // (el dueño de su isla: para visitarla)
   },
   'Jugador'
 );
@@ -141,11 +142,11 @@ export class SalaMundo extends Room {
         const v = vigilarMob(client, m, this.poses.get(client.sessionId));
         if (v?.foco) this.mobsSala?.foco(v.foco);
         else if (v?.golpes) for (const g of v.golpes) this.mobsSala?.golpe(client, g);
-        else if (v) this.mobsSala?.aMano(v);
+        else if (v && this.puedeEditar(client)) this.mobsSala?.aMano(v);
       });
       this.state.ents = new MapSchema();
       this.onMessage(TXT.ent, (client, m) => {
-        if (!this.state.jugadores.get(client.sessionId)) return;
+        if (!this.state.jugadores.get(client.sessionId) || !this.puedeEditar(client)) return;
         const v = vigilarEnt(client, m, this.poses.get(client.sessionId));
         if (!v || (!this.state.ents.has(v.id) && this.state.ents.size >= LIMITES.entsSala)) return;
         const E = this.state.ents.get(v.id) ?? new EntRed();
@@ -209,7 +210,12 @@ export class SalaMundo extends Room {
     );
   }
 
-  /** @param {any} client @param {{ nombre?: string, proto?: number, pj?: number }} opc */
+  /** ¿Puede este cambiar lo de la sala (entidades, mobs a mano, hora y clima)? En el mundo, todos. @param {any} client */
+  puedeEditar(client) {
+    return !!client;
+  }
+
+  /** @param {any} client @param {{ nombre?: string, proto?: number, pj?: number, isla?: string }} opc */
   onJoin(client, opc = {}) {
     if (opc.proto !== PROTO) throw new ServerError(4001, 'Actualiza el juego (recarga la página).');
     let nombre = String(opc.nombre ?? '');
@@ -221,6 +227,7 @@ export class SalaMundo extends Room {
     j.nombre = nombre;
     j.pj = Math.max(0, Math.min(255, Number(opc.pj) | 0));
     j.conectado = true;
+    if (typeof opc.isla === 'string' && /^[0-9a-f]{16}$/.test(opc.isla)) j.isla = opc.isla;
     this.state.jugadores.set(client.sessionId, j);
     ESTADISTICAS.jugadores++;
     console.log(`[${this.state.mapa} ${this.roomId}] entra ${nombre} (${this.clients.length})`);
@@ -285,7 +292,7 @@ export class SalaMundo extends Room {
    */
   cambiarCielo(client, m) {
     const j = this.state.jugadores.get(client.sessionId),
-      c = j && vigilarCielo(client, m, CLIMAS);
+      c = j && this.puedeEditar(client) && vigilarCielo(client, m, CLIMAS);
     if (!c) return;
     const s = this.state,
       base = diaEn(Date.now()),

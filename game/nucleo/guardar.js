@@ -11,7 +11,17 @@
    lanza el error del navegador si no cabe, como localStorage), guardadoQuitar(clave), guardadoClaves(prefijo) y
    guardadoGrupo(grupo) (todo un grupo como objeto: lo que se mandará al servidor). */
 const GUARDADO_VERSION = { equipo: 1, progreso: 1 };
-const GUARDADO_PROGRESO = ['char2', 'inv3', 'llaves', 'propia1', 'pos', 'nombre', 'nombreElegido'],
+const GUARDADO_PROGRESO = [
+    'char2',
+    'inv3',
+    'llaves',
+    'propia1',
+    'pos',
+    'nombre',
+    'nombreElegido',
+    'islaSecreto',
+    'islaPrivada'
+  ],
   GUARDADO_PROGRESO_PRE = ['ents1-'];
 // arreglos al subir de versión: GUARDADO_MIGRAR[grupo][versión nueva](claves de ese grupo, Map clave → texto)
 const GUARDADO_MIGRAR = { equipo: {}, progreso: {} };

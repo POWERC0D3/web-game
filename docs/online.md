@@ -17,7 +17,9 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
 - **Servidor:** Node.js + Colyseus 0.18 (`servidor/`). Dos tipos de sala:
   - `mundo`: una por mapa del mundo (principal, prueba…), hasta 50 jugadores; si se llena, se abre otra.
   - `instancia`: una por puerta abierta; se entra por su id y se borra al quedarse vacía.
-  - Tu isla no tiene sala: es solo tuya.
+  - `isla`: la de cada jugador, una por dueño. La abre él al estar en su isla y vive mientras esté dentro; los demás
+    pueden visitarla (`/visit <jugador>`) si no está cerrada (`/island private on`). Solo el dueño cambia cosas. El
+    dueño se reconoce por un secreto guardado en su navegador (los demás ven solo una huella: `duenoDe`).
 - **Quién manda:** cada cliente dice dónde está y el servidor lo vigila (velocidad, saltos de sitio, mensajes por
   segundo, chat). La autoridad del servidor llega con el combate (etapa C).
 - **Lo rápido** (posiciones, 20 por segundo) va en binario y cuantizado (`compartido/protocolo.js`): 22 bytes de
@@ -91,7 +93,7 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
 3. Combate en red: eventos, daño decidido en el servidor; PvP y party.
 4. Cuentas (invitado → Discord o Google) y Postgres; guardar la isla y el progreso en el servidor
    (`guardadoGrupo('progreso')` ya los separa). Política de privacidad y borrar la cuenta.
-5. Visitar islas; después, base contra base.
+5. Islas: guardarlas en el servidor (visitarlas sin su dueño dentro), amigos; después, base contra base.
 6. NPC con rutina por la hora del reloj común.
 7. Escalar: varios procesos con Redis (los avisos entre salas de `servidor/instancias.js` irían por ahí).
 8. Detalles: comprobar en el servidor que estás cerca de la puerta que abres; sacar de la sala a los inactivos;

@@ -20,6 +20,7 @@ try {
 // ¿está abierta la islita k (su índice en ISLETS)?
 const islitaAbierta = k => !ISLA_PROPIA.bloqueados.size || !ISLA_PROPIA.bloqueados.has(ISLETS[k][4]);
 function islaPropiaGuardar() {
+  if (islaVisitando()) return; // (de visita en la isla de otro: esos trozos no son tuyos)
   try {
     guardadoPoner(
       ISLA_PROPIA_CLAVE,

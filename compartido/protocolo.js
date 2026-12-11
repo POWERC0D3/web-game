@@ -6,8 +6,9 @@
    Si cambia algo de aquí, se sube PROTO: el servidor echa a los clientes con otra versión («recarga la página»). */
 import { cuantPos, descuantPos } from './cuantizar.js';
 import { CLIMA_PESOS } from './reloj.js';
+import { azarHash } from './azar.js';
 
-export const PROTO = 9;
+export const PROTO = 10;
 export const MSG = { ESTADO: 1, FOTO: 2, MOBS: 3 };
 export const TXT = {
   hora: 'hora',
@@ -21,7 +22,8 @@ export const TXT = {
   mob: 'mob',
   ent: 'ent',
   gesto: 'gesto',
-  pj: 'pj'
+  pj: 'pj',
+  isla: 'isla'
 };
 export const BYTES = { estado: 'e', foto: 'f', mobs: 'm' }; // (los tipos con los que viajan los mensajes binarios)
 export const CLIMAS = Object.keys(CLIMA_PESOS); // los climas que se pueden fijar en una sala
@@ -44,8 +46,18 @@ export const LIMITES = {
   mobsFoto: 80, // mobs en cada foto de mobs, como mucho (los más cercanos)
   mobsSala: 300, // mobs vivos en una sala, como mucho
   focosSala: 200,
-  entsSala: 500 // entidades cambiadas a mano en una sala, como mucho
+  entsSala: 500, // entidades cambiadas a mano en una sala, como mucho
+  jugadoresIsla: 20,
+  fichaMax: 200000 // letras de la ficha de una isla (sus entidades y trozos, en JSON)
 };
+
+/**
+ * El dueño de una isla: lo que ven los demás (16 letras hexadecimales), sacado de su secreto (que solo tiene él, en su
+ * navegador). Quien entra en la sala de una isla como dueño tiene que traer el secreto.
+ * @param {string} secreto
+ */
+export const duenoDe = secreto =>
+  [azarHash('isla', secreto), azarHash('dueño', secreto)].map(h => h.toString(16).padStart(8, '0')).join('');
 
 /** @param {string} n */
 export const nombreValido = n => typeof n === 'string' && LIMITES.nombre.test(n);

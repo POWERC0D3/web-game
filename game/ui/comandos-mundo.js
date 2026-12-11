@@ -102,8 +102,8 @@ cmd(
 /* ---- /island: los trozos de tu isla (mundo/isla-propia.js) ---- */
 cmd(
   ['island'],
-  '/island [unlock|lock <trozo|all>] [reset]',
-  'los trozos de tu isla: cuáles están desbloqueados; abrir o cerrar uno (o todos); «reset»: como al empezar, solo la principal',
+  '/island [unlock|lock <trozo|all>] [reset] [private on|off]',
+  'los trozos de tu isla: cuáles están desbloqueados; abrir o cerrar uno (o todos); «reset»: como al empezar, solo la principal; «private»: cerrarla a visitas del online',
   ([a = '', ...rest]) => {
     const op = sinTilde(a),
       islitas = TROZOS.filter(t => t.islita >= 0),
@@ -111,6 +111,15 @@ cmd(
         TROZOS.map(t => `${t.nombre}: ${t.islita < 0 || islitaAbierta(t.islita) ? 'desbloqueado' : 'bloqueado'}`).join(
           '\n'
         );
+    if (op === 'private') {
+      const v = sinTilde(rest[0] || '');
+      if (v !== 'on' && v !== 'off')
+        return `Tu isla está ${islaPrivada() ? 'cerrada' : 'abierta'} a visitas. /island private on|off.`;
+      guardadoPoner('islaPrivada', v === 'on' ? '1' : '0');
+      if (RED.mapa === 'isla:' + islaMia()) redEnviar(PROTOCOLO.TXT.isla, { privada: v === 'on' });
+      return v === 'on' ? 'Tu isla, cerrada a visitas.' : 'Tu isla, abierta a visitas.';
+    }
+    if (islaVisitando()) throw new Error('Estás de visita: esta isla no es tuya (/visit home).');
     if (!op) return 'Tu isla:\n' + lista();
     if (op === 'reset') {
       trozosCambiar(
@@ -131,5 +140,10 @@ cmd(
     trozosCambiar(ids, op === 'unlock');
     return (op === 'unlock' ? 'Desbloqueado: ' : 'Bloqueado: ') + ids.join(', ') + '.';
   },
-  prev => (prev.length ? ['all', ...TROZOS.filter(t => t.islita >= 0).map(t => t.id)] : ['unlock', 'lock', 'reset'])
+  prev =>
+    prev.length
+      ? sinTilde(prev[0]) === 'private'
+        ? ['on', 'off']
+        : ['all', ...TROZOS.filter(t => t.islita >= 0).map(t => t.id)]
+      : ['unlock', 'lock', 'reset', 'private']
 );

@@ -412,7 +412,7 @@ function entDatos(mapa) {
   };
 }
 function entGuardarLuego(mapa) {
-  if (entCargando || entGuardando[mapa]) return;
+  if (entCargando || entGuardando[mapa] || (mapa === 'isla' && islaVisitando())) return; // (de visita: no es tuya)
   entGuardando[mapa] = setTimeout(() => {
     entGuardando[mapa] = 0;
     try {
