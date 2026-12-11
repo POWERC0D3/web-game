@@ -1,0 +1,180 @@
+/* ---- instancias: salas temporales que se generan al entrar y se borran al salir ----
+   Una instancia es una zona más (MAPAS[id], temporal: true), pero sin archivo ni nada guardado: todo sale de su tipo
+   (INST_TIPOS) y de una semilla. Con la misma semilla sale siempre lo mismo (con el online, el servidor solo tendría
+   que repartir la semilla). Cada una ocupa un hueco lejos de todo (INST_Z0 + hueco × INST_PASO), así que no se pisan.
+   - instCrear(tipo, semilla) la apunta (su plan: lo que decide la semilla) y la registra en MAPAS; aún no hay nada.
+   - instEntrar(I) guarda por dónde has entrado (I.vuelta) y viaja a ella: al abrirla (instAbrir) se crea su terreno
+     por celdas (la fuente de su tipo, en los hilos como los mundos) y sus entidades.
+   - instSalir() te devuelve a donde entraste; al quitarse la zona (zonaQuitar), la instancia se borra entera
+     (instOlvidar): terreno, entidades, mobs y su entrada en MAPAS. Caerte o morir dentro también te saca.
+   Un tipo: instTipo(clave, { nombre, lado (m, múltiplo de 16), plan(I) → lo que decide la semilla, fuente(I, T, c) →
+   los datos de una celda (como genCelda), altura(I, x, z) (antes de que haya celdas), entrada(I) → [x, z],
+   entidades(I) → [{ id, proto, pos, giro, escala }], sitios(I) → { nombre: [x, y, z] } }). */
+const INST = { lista: new Map(), sig: 1, huecos: 8, ultima: null };
+const INST_Z0 = 6000,
+  INST_PASO = 1000;
+const INST_TIPOS = {};
+function instTipo(clave, def) {
+  INST_TIPOS[clave] = { clave, ...def };
+}
+const instSemilla = () => 1 + Math.floor(Math.random() * 99998);
+// la instancia en la que estás (o null)
+const instAqui = () => (MAPAS[ZONA.actual] && MAPAS[ZONA.actual].inst) || null;
+
+/* ---------------- crear y borrar ---------------- */
+function instCrear(tipo, semilla = instSemilla()) {
+  const D = INST_TIPOS[tipo];
+  if (!D) throw new Error(`No hay ningún tipo de instancia «${tipo}». Hay: ${Object.keys(INST_TIPOS).join(', ')}.`);
+  const usados = new Set([...INST.lista.values()].map(I => I.hueco));
+  let hueco = 0;
+  while (usados.has(hueco)) hueco++;
+  if (hueco >= INST.huecos) throw new Error('No caben más instancias a la vez.');
+  const id = `inst-${INST.sig++}`,
+    I = {
+      id,
+      tipo,
+      semilla: semilla | 0,
+      hueco,
+      x: 0,
+      z: INST_Z0 + hueco * INST_PASO,
+      y: GY,
+      lado: D.lado,
+      T: null,
+      plan: null,
+      vuelta: null, // { zona, pos: [x, y, z] }: a dónde vuelves al salir
+      creada: performance.now(),
+      ms: { plan: 0 }
+    };
+  const t0 = performance.now();
+  I.plan = D.plan ? D.plan(I) : null;
+  I.ms.plan = Math.round((performance.now() - t0) * 10) / 10;
+  INST.lista.set(id, I);
+  const L = I.lado / 2;
+  MAPAS[id] = {
+    nombre: D.nombre,
+    inst: I,
+    temporal: true,
+    dentro: (x, z) => Math.abs(x - I.x) < L + 40 && Math.abs(z - I.z) < L + 40,
+    aparicion: () => instSitio(I, ...D.entrada(I)),
+    sitios: () => ({ entrada: instSitio(I, ...D.entrada(I)), ...(D.sitios ? D.sitios(I) : {}) }),
+    ruta: () => (D.ruta ? D.ruta(I) : [D.entrada(I)]),
+    entidades: () => (D.entidades ? D.entidades(I) : []),
+    generar: () => instAbrir(I),
+    quitar: () => instCerrar(I),
+    cargado: () => !!I.T
+  };
+  return I;
+}
+// la altura del suelo en un punto (de sus celdas si ya están; si no, del tipo)
+function instAltura(I, x, z) {
+  return (I.T && terrenoAltura(I.T, x, z)) ?? INST_TIPOS[I.tipo].altura(I, x, z);
+}
+const instSitio = (I, x, z) => [x, instAltura(I, x, z), z];
+// abrirla: su terreno (celdas alrededor de ti, como un mundo) y sus entidades (sin guardar nada: son de paso)
+function instAbrir(I) {
+  const D = INST_TIPOS[I.tipo],
+    n = I.lado / TER_CELDA,
+    t0 = performance.now();
+  I.T = terrenoNuevo(I.id, I.x - I.lado / 2, I.z - I.lado / 2, {
+    fuente: (T, c) => D.fuente(I, T, c),
+    limites: [0, 0, n, n]
+  });
+  I.T.inst = I;
+  entCargar(I.id, {
+    version: ENT_VERSION,
+    entidades: MAPAS[I.id].entidades().map(d => ({ ...d, guardar: false }))
+  });
+  I.ms.abrir = Math.round((performance.now() - t0) * 10) / 10;
+}
+function instCerrar(I) {
+  entBorrarMapa(I.id);
+  if (I.T) terrenoQuitar(I.T);
+  I.T = null;
+}
+// borrarla del todo (al quitarse su zona: mundo/zonas.js)
+function instOlvidar(id) {
+  const I = INST.lista.get(id);
+  if (!I) return;
+  if (I.T) instCerrar(I);
+  INST.lista.delete(id);
+  delete MAPAS[id];
+  INST.ultima = { id, tipo: I.tipo, semilla: I.semilla, s: Math.round((performance.now() - I.creada) / 100) / 10 };
+}
+
+/* ---------------- entrar y salir ---------------- */
+function instEntrar(I) {
+  if (ZONA.viaje) return false;
+  const aqui = instAqui();
+  // (desde otra instancia, se vuelve a donde se entró a la primera)
+  I.vuelta = aqui ? aqui.vuelta : { zona: ZONA.actual, pos: [hero.x, hero.y, hero.z] };
+  return zonaIr(I.id);
+}
+function instSalir() {
+  const I = instAqui();
+  if (!I || ZONA.viaje) return false;
+  const v = I.vuelta || { zona: 'isla', pos: null };
+  if (!MAPAS[v.zona]) v.zona = 'isla';
+  return zonaIr(v.zona, v.pos);
+}
+// caerte (o morir) dentro te saca (jugador/jugador.js: respawn)
+function instMorir() {
+  if (!instAqui()) return false;
+  hero.vx = hero.vy = hero.vz = 0;
+  instSalir();
+  return true;
+}
+
+/* ---------------- F dentro: la salida ---------------- */
+function instZona() {
+  if (ZONA.viaje || ED.on || !instAqui()) return null;
+  for (const e of ENTS.values())
+    if (
+      e.mapa === ZONA.actual &&
+      e.proto === 'inst_salida' &&
+      Math.hypot(hero.x - e.pos[0], hero.z - e.pos[2]) < 1.3 * e.escala &&
+      Math.abs(hero.y - e.pos[1]) < 1.5
+    )
+      return 'inst:salir';
+  return null;
+}
+const instTexto = z => (z === 'inst:salir' ? '<kbd>F</kbd> Salir de aquí' : '');
+function instUsar(z) {
+  if (z === 'inst:salir') instSalir();
+}
+
+/* ---------------- para medir (/instancia estado) ---------------- */
+function instEstado() {
+  const libres = espacioHuecos().reduce((s, [, n]) => s + n, 0);
+  return {
+    instancias: INST.lista.size,
+    mapas: Object.keys(MAPAS).length,
+    terrenos: TERRENOS.length,
+    entidades: ENTS.size,
+    mobs: MOBS.size,
+    espacioLibre: libres,
+    hilosEnCurso: TER_HILOS.enCurso.size
+  };
+}
+
+/* ---------------- tipo de prueba: una llanura con pinos y rocas ---------------- */
+// (la F0 del plan: probar crear, entrar, salir y borrar con el generador base)
+instTipo('prueba', {
+  nombre: 'Llanura de prueba',
+  lado: 64,
+  plan: I => ({
+    gen: genNuevo({
+      ...GEN_RECETAS.llano,
+      pinos: 0.5,
+      rocas: 0.4,
+      semilla: I.semilla % 997,
+      x: I.x,
+      z: I.z,
+      y: I.y,
+      lado: I.lado
+    })
+  }),
+  fuente: (I, T, c) => genCelda(I.plan.gen, T, c),
+  altura: (I, x, z) => genAltura(I.plan.gen, x, z),
+  entrada: I => [I.x, I.z + 1],
+  entidades: I => [{ id: `${I.id}-salida`, proto: 'inst_salida', pos: instSitio(I, I.x, I.z - 3), giro: 0, escala: 1 }]
+});

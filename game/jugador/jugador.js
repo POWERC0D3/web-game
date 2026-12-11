@@ -111,6 +111,7 @@ function updateAttacks(t, dt) {
 }
 function respawn() {
   vbCancelar(true);
+  if (instMorir()) return; // (caerte dentro de una instancia te saca: mundo/instancias.js)
   // en otro mapa, a su punto de aparición
   if (mapaEn(hero.x, hero.z) !== 'isla') {
     irAMapa(mapaEn(hero.x, hero.z));

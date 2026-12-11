@@ -115,12 +115,13 @@ function zoneAt() {
   if (DORM.on) return null;
   if (Math.hypot(hero.x - DC[0], hero.z - DC[2]) < 2.3 && hero.y < GY + 2) return 'abil';
   if (Math.hypot(hero.x - C[0], hero.z - (C[2] - 0.55)) < 1.35 && hero.y < GY + 1.5) return 'char';
-  return rinZona() || viajeZona();
+  return rinZona() || viajeZona() || instZona();
 }
 // usar la zona en la que se está (F o tocar el aviso)
 function usarZona(z) {
   if (z === 'abil' || z === 'char') openInv(z);
   else if (z === 'portal') viajeMenu();
+  else if (z && z.startsWith('inst:')) instUsar(z);
   else if (z) rinUsar(z);
 }
 const zoneEl = document.getElementById('zonep'),
@@ -137,7 +138,9 @@ function updateZone() {
             ? '<kbd>F</kbd> Cambiar de personaje'
             : z === 'portal'
               ? '<kbd>F</kbd> Viajar'
-              : rinTexto(z);
+              : z.startsWith('inst:')
+                ? instTexto(z)
+                : rinTexto(z);
       zoneEl.classList.add('on');
       if (z === 'musica') rinCampanita();
       else Snd.tone(500, 800, 0.15, 0.025, 'triangle');

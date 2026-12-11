@@ -653,6 +653,26 @@ cmd(
   },
   prev => (prev.length ? ['tinte', 'brillo', 'opacidad', 'pulso', 'nombre', 'reset'] : CAPAS.map((c, n) => String(n)))
 );
+cmd(
+  ['instancia', 'inst'],
+  '/instancia [crear <tipo> [semilla] | salir | lista | estado | tipos]',
+  'salas temporales: se generan al entrar y se borran al salir (mundo/instancias.js)',
+  ([a, b, c]) => {
+    if (a === 'crear' || a === 'nueva') {
+      const I = instCrear(b || 'prueba', c ? +c : undefined);
+      instEntrar(I);
+      return `Entrando en «${MAPAS[I.id].nombre}» (${I.id}, semilla ${I.semilla}).`;
+    }
+    if (a === 'salir') return instSalir() ? 'Saliendo…' : 'No estás en ninguna instancia.';
+    if (a === 'tipos') return 'Tipos: ' + Object.keys(INST_TIPOS).join(', ');
+    if (a === 'estado') return JSON.stringify(instEstado());
+    const L = [...INST.lista.values()].map(
+      I => `${I.id}: ${I.tipo}, semilla ${I.semilla}, hueco ${I.hueco}${I.id === ZONA.actual ? ' (aquí)' : ''}`
+    );
+    return L.length ? L.join('\n') : 'No hay ninguna instancia. /instancia crear <tipo> [semilla]';
+  },
+  () => ['crear', 'salir', 'lista', 'estado', 'tipos', ...Object.keys(INST_TIPOS)]
+);
 cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado; «quitar» vacía el de prueba', ([a]) => {
   if (a && sinTilde(a) === 'quitar') {
     if (mapaEn(hero.x, hero.z) === 'prueba') irAMapa('isla');
