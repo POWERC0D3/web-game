@@ -400,3 +400,21 @@ El navegador en el mapa de prueba con los bots alrededor (perfil de rendimiento 
 - Con la sala llena solo se dibujan los 15 más cercanos: el coste es el mismo que con 15.
 - El fotograma va al ritmo de la pantalla (~170 Hz en este PC); la CPU sube ~2,6 ms con 15 remotos.
 
+### Fluidez de los remotos (11 de diciembre de 2026)
+
+Un emisor en Node manda su posición como un navegador (cada ~50 ms, en pasos de fotograma de 60 Hz), andando en corro
+a 2 m/s; el navegador mide su títere 400 fotogramas (`herramientas-claude/c1-fluidez.mjs`). Retraso de red de
+mentira: de 0 a «JIT» ms al azar en la subida, sin desordenar. Servidor y navegador en el mismo PC.
+
+| Cómo | JIT | Fotogramas parados | Avance por fotograma (p10–p90, máx.) | Velocidad de la animación | Colchón |
+|---|---|---|---|---|---|
+| Antes (hora de la foto, colchón fijo) | 0 | 7 de 400 | 1,4–2,8 m/s, 6,7 | — | 100 ms |
+| Con la hora de quien la manda | 0 | 0 | 1,7–2,4 m/s, 3,6 | — | 100 ms |
+| + colchón que se adapta y corrección suave | 0 / 40 / 100 ms | 0 | 1,7–2,4 m/s, 3,0–4,5 | — | 135 / 155–180 / 190–215 ms |
+| + animación con la velocidad del tramo | 0 / 100 ms | 0 | 1,7–2,4 m/s, 4,5 | 2,0 m/s fijos | 138 / 191 ms |
+
+- Medido con su propia hora, el títere avanza a 1,9–2,1 m/s. Lo que queda del 1,7–2,4 por fotograma es cuándo se
+  ejecuta el bucle dentro de cada fotograma (a ~170 Hz, 1 ms es un 15 %); a 60 Hz es un 6 % y no se ve.
+- El colchón en local se queda en ~135 ms: la espera a la siguiente foto (hasta 50 ms) más el hueco entre dos
+  posiciones del emisor (45–64 ms). Con ping, sube lo que tarde la red.
+- Bajada: 6 + 19 bytes por jugador → 5,8 KB/s con 15 cercanos; subida, 22 × 20 = 0,44 KB/s.

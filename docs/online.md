@@ -20,8 +20,11 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
   - Tu isla no tiene sala: es solo tuya.
 - **Quién manda:** cada cliente dice dónde está y el servidor lo vigila (velocidad, saltos de sitio, mensajes por
   segundo, chat). La autoridad del servidor llega con el combate (etapa C).
-- **Lo rápido** (posiciones, 20 por segundo) va en binario y cuantizado (`compartido/protocolo.js`): 18 bytes de
-  subida y 6 + 17 bytes por jugador cercano de bajada. Cada uno recibe solo los 15 más cercanos a menos de 48 m.
+- **Lo rápido** (posiciones, 20 por segundo) va en binario y cuantizado (`compartido/protocolo.js`): 22 bytes de
+  subida y 6 + 19 bytes por jugador cercano de bajada. Cada uno recibe solo los 15 más cercanos a menos de 48 m.
+- **Cada posición lleva la hora común en que se mandó**, y los demás se dibujan un poco en el pasado (el colchón, de
+  60 a 400 ms según lo que tarden en llegar), entre dos posiciones y a su ritmo, no al de la red. Si algo se dibujó
+  mal (faltaba una posición y giró), se corrige poco a poco.
 - **Lo lento** (jugadores, puertas abiertas, cofres) va en el estado de Colyseus, por diferencias.
 - **Hora y clima** salen del reloj común (el del servidor): todos los de un mapa ven lo mismo sin mandar nada.
 - **Chat:** lo que dices va a tu sala, con bocadillo y voz encima de tu personaje; los comandos son solo tuyos.
