@@ -35,7 +35,7 @@ document.addEventListener('pointerlockchange', () => {
 addEventListener(
   'keydown',
   e => {
-    if (invOpen) return;
+    if (invOpen || NOMBRE.abierta) return;
     if (e.code === 'Escape' && panelEl) {
       e.preventDefault();
       closeMenu(false);

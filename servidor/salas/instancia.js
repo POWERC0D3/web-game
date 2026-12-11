@@ -19,7 +19,13 @@ export const EstadoInstancia = schema(
     tipo: t.string(),
     semilla: t.uint32(),
     puerta: t.string(),
-    abiertos: t.array('uint8') // los cofres abiertos (su número en el plan)
+    abiertos: t.array('uint8'), // los cofres abiertos (su número en el plan)
+    // la hora y el clima de la sala (los cambia cualquiera con /time, /weather o el menú de admin; ver cambiarCielo)
+    horaDesfase: t.float64(), // lo que la hora de la sala va por delante de la común (fracción del día)
+    horaParada: t.boolean(),
+    horaDia: t.float64(), // (con la hora parada, la hora en que se paró)
+    clima: t.string(), // '' = el de siempre (el del reloj común); si no, uno fijo
+    cieloVez: t.uint16() // (sube con cada cambio)
   },
   'EstadoInstancia'
 );

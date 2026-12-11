@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Client } from '@colyseus/sdk';
 import { arrancarServidor } from '../servidor/arrancar.js';
 import { PROTO, TXT, BYTES, codificarEstado, decodificarFoto, hora32 } from '../compartido/protocolo.js';
+import { diaEn } from '../compartido/reloj.js';
 import { cuantEstado, BIT } from '../compartido/cuantizar.js';
 import { TIPOS_PUERTA } from '../compartido/instancias.js';
 
@@ -160,5 +161,32 @@ test('servidor: dónde está alguien (para /tp)', async () => {
   a.send(TXT.donde, { id: idB });
   await espera(200);
   assert.deepEqual(resp[1], { id: idB, x: 900, y: 2, z: -40 });
+  await Promise.all([a.leave(), b.leave()]);
+});
+test('servidor: la hora y el clima son de la sala', async () => {
+  const a = await entrar({ nombre: 'Cambia' }, 'cielo'),
+    b = await entrar({ nombre: 'Mira' }, 'cielo'),
+    avisos = [];
+  b.onMessage(TXT.cielo, m => avisos.push(m));
+  await espera(200);
+  const diaSala = s => (s.horaParada ? s.horaDia : (diaEn(Date.now()) + s.horaDesfase) % 1);
+  a.send(TXT.cielo, { dia: 0.5, clima: 'lluvia' });
+  await espera(250);
+  assert.ok(Math.abs(diaSala(b.state) - 0.5) < 0.001);
+  assert.equal(b.state.clima, 'lluvia');
+  assert.equal(avisos.length, 1);
+  assert.equal(avisos[0].clima, 'lluvia');
+  // dos por segundo como mucho; un clima que no existe no vale
+  a.send(TXT.cielo, { clima: 'nieve' });
+  await espera(600);
+  a.send(TXT.cielo, { clima: 'nieve' });
+  await espera(250);
+  assert.equal(b.state.clima, 'lluvia');
+  // parar la hora: se queda donde estaba; seguir: corre desde ahí
+  a.send(TXT.cielo, { parada: true, clima: '' });
+  await espera(250);
+  assert.ok(b.state.horaParada);
+  assert.ok(Math.abs(b.state.horaDia - 0.5) < 0.01);
+  assert.equal(b.state.clima, '');
   await Promise.all([a.leave(), b.leave()]);
 });

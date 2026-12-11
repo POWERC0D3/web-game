@@ -139,6 +139,7 @@ chatIn.addEventListener('input', () => {
 addEventListener(
   'keydown',
   e => {
+    if (NOMBRE.abierta) return; // (la ventana del nombre se queda con las teclas: red/nombre.js)
     if (CHAT.abierto) {
       e.stopImmediatePropagation();
       if (document.activeElement !== chatIn) chatIn.focus();

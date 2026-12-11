@@ -13,12 +13,15 @@
      de 16 m, los LIMITES.cercanos más cercanos), sin él mismo.
    - Puertas: { id } → el servidor sortea tipo y semilla (compartido/instancias.js), crea la sala de la instancia y
      la pone en puertas (todos la ven abierta); responde { id, nueva } a quien la abrió. Se cierra al vaciarse.
+   - Cielo: { dia?, parada?, clima? } → cambia la hora o el clima de toda la sala (en el estado) y se avisa a los
+     demás { id, … } (vigilarCielo: dos por segundo).
    - Si alguien se cae, se le guarda el sitio 20 s (allowReconnection). */
 import { Room, ServerError, matchMaker } from '@colyseus/core';
 import { schema, t, MapSchema } from '@colyseus/schema';
 import {
   PROTO,
   TXT,
+  CLIMAS,
   LIMITES,
   HZ,
   BYTES,
@@ -29,7 +32,8 @@ import {
 } from '../../compartido/protocolo.js';
 import { BIT } from '../../compartido/cuantizar.js';
 import { sorteoPuerta } from '../../compartido/instancias.js';
-import { vigilarHora, vigilarPose, vigilarChat, vigilarPuerta, vigilarDonde } from '../vigilar.js';
+import { vigilarHora, vigilarPose, vigilarChat, vigilarPuerta, vigilarDonde, vigilarCielo } from '../vigilar.js';
+import { diaEn } from '../../compartido/reloj.js';
 import { instanciaAlCerrar } from '../instancias.js';
 import { ESTADISTICAS } from '../estadisticas.js';
 
@@ -55,7 +59,13 @@ export const EstadoMundo = schema(
   {
     mapa: t.string(),
     jugadores: t.map(Jugador), // por sessionId
-    puertas: t.map(Puerta) // las abiertas, por id de la puerta (el id de su marco en el mapa)
+    puertas: t.map(Puerta), // las abiertas, por id de la puerta (el id de su marco en el mapa)
+    // la hora y el clima de la sala (los cambia cualquiera con /time, /weather o el menú de admin; ver cambiarCielo)
+    horaDesfase: t.float64(), // lo que la hora de la sala va por delante de la común (fracción del día)
+    horaParada: t.boolean(),
+    horaDia: t.float64(), // (con la hora parada, la hora en que se paró)
+    clima: t.string(), // '' = el de siempre (el del reloj común); si no, uno fijo
+    cieloVez: t.uint16() // (sube con cada cambio)
   },
   'EstadoMundo'
 );
@@ -106,6 +116,8 @@ export class SalaMundo extends Room {
         p = sid && this.poses.get(sid);
       client.send(TXT.donde, p ? { id, x: p.x, y: p.y, z: p.z } : { id, nada: true });
     });
+    Object.assign(this.state, { horaDesfase: 0, horaParada: false, horaDia: 0, clima: '', cieloVez: 0 });
+    this.onMessage(TXT.cielo, (client, m) => this.cambiarCielo(client, m));
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
     // 20 fotos por segundo de media: con un temporizador más fino y la hora de la siguiente (en Windows los
     // temporizadores van a saltos de 15,6 ms y uno de 50 ms da solo 16 por segundo)
@@ -188,6 +200,32 @@ export class SalaMundo extends Room {
       malas: antes?.malas ?? 0,
       avisoT: antes?.avisoT ?? 0
     });
+  }
+
+  /**
+   * La hora o el clima de la sala: dia (0–1, la hora que se quiere ya), parada (parar o seguir) y clima ('' = el de
+   * siempre, o uno fijo). La hora se guarda como desfase respecto a la común, así sigue corriendo sola.
+   * @param {any} client @param {any} m
+   */
+  cambiarCielo(client, m) {
+    const j = this.state.jugadores.get(client.sessionId),
+      c = j && vigilarCielo(client, m, CLIMAS);
+    if (!c) return;
+    const s = this.state,
+      base = diaEn(Date.now()),
+      ahora = s.horaParada ? s.horaDia : (base + s.horaDesfase) % 1;
+    if (c.parada !== undefined && c.parada !== s.horaParada) {
+      if (c.parada) s.horaDia = ahora;
+      else s.horaDesfase = (((s.horaDia - base) % 1) + 1) % 1;
+      s.horaParada = c.parada;
+    }
+    if (c.dia !== undefined) {
+      if (s.horaParada) s.horaDia = c.dia;
+      else s.horaDesfase = (((c.dia - base) % 1) + 1) % 1;
+    }
+    if (c.clima !== undefined) s.clima = c.clima;
+    s.cieloVez = (s.cieloVez + 1) & 0xffff;
+    this.broadcast(TXT.cielo, { id: j.id, ...c }, { except: client });
   }
 
   // a cada uno, los cercanos (sin él), los más cercanos primero

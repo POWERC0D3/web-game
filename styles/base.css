@@ -241,3 +241,13 @@ body.editando :is(#stam, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, 
 #loadRed.on{color:#7fc79a}
 #loadRed.mal{color:#e0a07a}
 #loadRed.off{color:#8f86c8}
+#nombreVentana{display:none;position:fixed;inset:0;z-index:20;place-items:center;background:rgba(5,4,10,.45);font-family:var(--pf)}
+#nombreVentana.on{display:grid}
+#nombreVentana .nv-caja{width:min(360px,86vw);padding:18px 20px 16px;display:flex;flex-direction:column;gap:10px;color:#f4ecd8;background:linear-gradient(180deg,#22163a,#140c26);border:1px solid rgba(201,138,58,.7);border-radius:4px;box-shadow:inset 0 0 0 2px rgba(10,5,20,.9),0 6px 24px rgba(0,0,0,.6)}
+#nombreVentana .nv-tit{font-size:18px;color:#ffd98a}
+#nombreVentana .nv-txt{font-size:12px;color:#bcb8fa;line-height:1.4}
+#nombreVentana .nv-in{font:inherit;font-size:16px;padding:7px 9px;color:#fff8e6;background:rgba(0,0,0,.35);border:1px solid rgba(201,138,58,.55);border-radius:3px;outline:0;caret-color:#ffd98a}
+#nombreVentana .nv-in:focus{border-color:#ffd98a}
+#nombreVentana .nv-err{min-height:14px;font-size:12px;color:#ff8a7a}
+#nombreVentana .nv-ok{align-self:flex-end;font:inherit;font-size:14px;padding:6px 16px;color:#1a1226;background:#ffd98a;border:0;border-radius:3px;cursor:pointer}
+#nombreVentana .nv-ok:hover{background:#ffe9b8}

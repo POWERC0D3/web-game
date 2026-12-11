@@ -283,13 +283,18 @@ cmd(
   },
   () => ['on', 'off']
 );
-cmd(['name'], '/name [nuevo]', 'tu nombre en el online (3–16 letras, números o _)', async ([a]) => {
-  if (!a) return `Te llamas ${redNombre()}.`;
-  if (!PROTOCOLO.nombreValido(a)) throw new Error('Nombre: de 3 a 16 letras, números o _.');
-  guardadoPoner('nombre', a);
-  if (RED.sala || RED.prep) await redSalir(); // (redPaso vuelve a entrar con el nombre nuevo)
-  return `Ahora te llamas ${a}.`;
-});
+cmd(
+  ['name', 'setname'],
+  '/name [nuevo]',
+  'tu nombre en el online (3–16 letras, números o _); sin nada, abre la ventana del nombre',
+  ([a]) => {
+    if (!a) {
+      setTimeout(nombreAbrir, 0); // (después de que se cierre el chat)
+      return `Te llamas ${redNombre()}.`;
+    }
+    return nombrePoner(a);
+  }
+);
 cmd(['ping'], '/ping', 'lo que tarda en ir y volver un mensaje al servidor', () => {
   if (RED.estado !== 'conectado') return 'Ahora no hay sala: no hay a quién medir.';
   RED.sala.ping(ms => chatLinea(`Ping: ${Math.round(ms)} ms.`, 'sis'));

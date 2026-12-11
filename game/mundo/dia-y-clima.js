@@ -1,7 +1,8 @@
 /* ciclo de día y clima que va rotando. Los dos salen del reloj común (compartido/reloj.js): son funciones del tiempo,
    así que todos los jugadores de una zona ven la misma hora y el mismo tiempo sin mandarse nada. Sin servidor, el
    reloj es el del equipo. WX.desfase es lo que esta partida se ha separado de la hora común (dormir, /time, el menú de
-   admin, la hora parada); el clima fijado a mano (WX.lock) también es solo tuyo. */
+   admin, la hora parada); el clima fijado a mano (WX.lock) también es solo tuyo. En una sala del online, en cambio,
+   la hora y el clima son los de la sala (red/cielo-red.js: cieloRed). */
 const RELOJ = crearReloj(() => performance.timeOrigin + performance.now()),
   ahoraComun = () => RELOJ.ahora(),
   MUNDO_SEMILLA = 1; // (con el online, cada mundo o zona la suya)
@@ -35,17 +36,11 @@ function stepWeather(dt) {
     WX.ultBase = base;
     WX.ultDia = WX.day;
   }
-  // alguien puso la hora a mano (/time, el menú, la prueba de rendimiento): eso pasa a ser el desfase
-  if (WX.day !== WX.ultDia) WX.desfase = WX.day - WX.ultBase;
-  // lo que corre la hora común y lo que tendría que correr aquí: si no es lo mismo (dormir, con WX.prisa; la hora
-  // parada; otra duración del día), la diferencia se suma al desfase
-  const corre = (((base - WX.ultBase) % 1) + 1) % 1,
-    quiere = WX.stopDay ? 0 : (dt * (WX.prisa || 1)) / WX.len;
-  if (WX.stopDay || (WX.prisa || 1) !== 1 || WX.len !== DAY_LEN) WX.desfase += quiere - corre;
-  WX.desfase = ((WX.desfase % 1) + 1) % 1;
-  WX.day = (base + WX.desfase) % 1;
-  WX.ultDia = WX.day;
-  WX.ultBase = base;
+  // en una sala del online, la hora y el clima son los de la sala (red/cielo-red.js)
+  if (cieloRed(base)) {
+    WX.ultDia = WX.day;
+    WX.ultBase = base;
+  } else stepDia(dt, base);
   // el clima: el del reloj común (casi siempre despejado o nublado; la lluvia y la tormenta, raras y nunca seguidas),
   // salvo que esté fijado a mano
   if (!WX.lock) {
@@ -57,6 +52,20 @@ function stepWeather(dt) {
     }
   }
   for (const k of ['rain', 'fog', 'wind']) WX[k] += (WX.tgt[k] - WX[k]) * (1 - Math.exp(-dt / 6));
+}
+// la hora sin sala: la común más el desfase de esta partida
+function stepDia(dt, base) {
+  // alguien puso la hora a mano (/time, el menú, la prueba de rendimiento): eso pasa a ser el desfase
+  if (WX.day !== WX.ultDia) WX.desfase = WX.day - WX.ultBase;
+  // lo que corre la hora común y lo que tendría que correr aquí: si no es lo mismo (dormir, con WX.prisa; la hora
+  // parada; otra duración del día), la diferencia se suma al desfase
+  const corre = (((base - WX.ultBase) % 1) + 1) % 1,
+    quiere = WX.stopDay ? 0 : (dt * (WX.prisa || 1)) / WX.len;
+  if (WX.stopDay || (WX.prisa || 1) !== 1 || WX.len !== DAY_LEN) WX.desfase += quiere - corre;
+  WX.desfase = ((WX.desfase % 1) + 1) % 1;
+  WX.day = (base + WX.desfase) % 1;
+  WX.ultDia = WX.day;
+  WX.ultBase = base;
 }
 const SKY = [
   // [fase, multiplicar(tinte), fondo(cielo), brillo]

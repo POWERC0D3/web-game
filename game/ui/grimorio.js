@@ -204,6 +204,7 @@ invEl.querySelectorAll('[data-tab]').forEach(
 addEventListener(
   'keydown',
   e => {
+    if (NOMBRE.abierta) return; // (la ventana del nombre se queda con las teclas)
     // F con el menú de música (desde la cajita) o el del portal abiertos lo cierra
     if (e.code === 'KeyF' && !e.repeat && (panelEl === musicEl || panelEl === viajeMenuEl)) {
       e.preventDefault();

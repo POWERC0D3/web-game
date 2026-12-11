@@ -5,11 +5,21 @@
    - Lo lento (entrar, chat, hora, puertas) va como mensajes de Colyseus con nombre (TXT) o en el estado de la sala.
    Si cambia algo de aquí, se sube PROTO: el servidor echa a los clientes con otra versión («recarga la página»). */
 import { cuantPos, descuantPos } from './cuantizar.js';
+import { CLIMA_PESOS } from './reloj.js';
 
-export const PROTO = 4;
+export const PROTO = 5;
 export const MSG = { ESTADO: 1, FOTO: 2 };
-export const TXT = { hora: 'hora', chat: 'chat', aviso: 'aviso', puerta: 'puerta', cofre: 'cofre', donde: 'donde' };
+export const TXT = {
+  hora: 'hora',
+  chat: 'chat',
+  aviso: 'aviso',
+  puerta: 'puerta',
+  cofre: 'cofre',
+  donde: 'donde',
+  cielo: 'cielo'
+};
 export const BYTES = { estado: 'e', foto: 'f' }; // (los tipos con los que viajan los mensajes binarios)
+export const CLIMAS = Object.keys(CLIMA_PESOS); // los climas que se pueden fijar en una sala
 export const HZ = 20; // posiciones por segundo, en los dos sentidos
 
 export const LIMITES = {

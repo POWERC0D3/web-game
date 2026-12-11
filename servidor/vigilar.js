@@ -62,6 +62,25 @@ export function vigilarDonde(client) {
   return true;
 }
 
+const ultimoCielo = new WeakMap();
+/**
+ * Un cambio de hora o clima: como mucho dos por segundo; dia entre 0 y 1, parada sí o no, clima uno de los del juego
+ * o '' (el de siempre). Devuelve solo lo que vale, o null.
+ * @param {object} client @param {any} m @param {string[]} climas
+ */
+export function vigilarCielo(client, m, climas) {
+  const ahora = Date.now();
+  if (!m || typeof m !== 'object' || ahora - (ultimoCielo.get(client) ?? -Infinity) < 500) return null;
+  /** @type {{ dia?: number, parada?: boolean, clima?: string }} */
+  const c = {};
+  if (typeof m.dia === 'number' && m.dia >= 0 && m.dia <= 1) c.dia = m.dia % 1;
+  if (typeof m.parada === 'boolean') c.parada = m.parada;
+  if (typeof m.clima === 'string' && (m.clima === '' || climas.includes(m.clima))) c.clima = m.clima;
+  if (!Object.keys(c).length) return null;
+  ultimoCielo.set(client, ahora);
+  return c;
+}
+
 export const TP_CADA = 2000; // ms mínimos entre dos saltos de sitio (portal, traspaso)
 
 /**

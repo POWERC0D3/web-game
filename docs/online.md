@@ -26,7 +26,9 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
   60 a 400 ms según lo que tarden en llegar), entre dos posiciones y a su ritmo, no al de la red. Si algo se dibujó
   mal (faltaba una posición y giró), se corrige poco a poco.
 - **Lo lento** (jugadores, puertas abiertas, cofres) va en el estado de Colyseus, por diferencias.
-- **Hora y clima** salen del reloj común (el del servidor): todos los de un mapa ven lo mismo sin mandar nada.
+- **Hora y clima** salen del reloj común (el del servidor): todos los de un mapa ven lo mismo sin mandar nada. Si
+  alguien los cambia (`/time`, `/weather`, el menú de admin), cambian para toda su sala.
+- **Nombre:** la primera vez sale una ventana para elegirlo; luego, `/name`.
 - **Chat:** lo que dices va a tu sala, con bocadillo y voz encima de tu personaje; los comandos son solo tuyos.
 - **Sin servidor**, el juego va igual que siempre, en solitario. Si se corta, sigue y vuelve a probar solo.
 - **Versión del protocolo** (`PROTO`): si el juego y el servidor no coinciden, el servidor pide recargar la página.
