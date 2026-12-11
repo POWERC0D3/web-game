@@ -348,3 +348,83 @@ function arteProtoPanza(nombre, { R, alto, capas, cuelga = null, paso = 0.3, bul
     { crudo: true, choque: false }
   );
 }
+
+// un marco que gira lo local (x radial, y arriba, z tangente) hacia el ángulo a (para S.box y demás con o.ax)
+const arteEje = a => [
+  [Math.cos(a), 0, Math.sin(a)],
+  [0, 1, 0],
+  [-Math.sin(a), 0, Math.cos(a)]
+];
+
+/* Nubes de verdad (cúmulos): un montón de bolas ([x, y, z, r]) rellenas de splats blandos y medio transparentes, más
+   juntos hacia la superficie, con la luz del sol (más claro arriba y del lado del sol, gris azulado abajo). Lo que
+   queda muy dentro de otra bola no se pone. rampa: de sombra a luz; paso: tamaño de los splats (m); den: splats por m²
+   de superficie; alfa: opacidad; abajo: lo que se oscurece la base. */
+function arteProtoCumulo(
+  nombre,
+  { bolas, rampa, paso = 0.9, den = 0.9, alfa = 0.5, sol = [-0.45, 0.7, 0.35], abajo = 0.45 }
+) {
+  proto(
+    nombre,
+    'decoración',
+    ({ azar }) => {
+      const L = [],
+        S = norm(sol),
+        B = typeof bolas === 'function' ? bolas(azar) : bolas;
+      let y0 = Infinity,
+        y1 = -Infinity;
+      for (const [, y, , r] of B) {
+        y0 = Math.min(y0, y - r);
+        y1 = Math.max(y1, y + r);
+      }
+      for (let j = 0; j < B.length; j++) {
+        const [bx, by, bz, br] = B[j],
+          n = Math.ceil(4 * Math.PI * br * br * den);
+        for (let i = 0; i < n; i++) {
+          const yy = azar() * 2 - 1,
+            q = Math.sqrt(1 - yy * yy),
+            a = azar() * TAU,
+            nx = q * Math.cos(a),
+            nz = q * Math.sin(a),
+            d = br * (1 - Math.pow(azar(), 3) * 0.35),
+            x = bx + nx * d,
+            y = by + yy * d * 0.9,
+            z = bz + nz * d;
+          // (lo que queda muy dentro de otra bola no se ve)
+          if (B.some((o, k) => k !== j && Math.hypot(x - o[0], y - o[1], z - o[2]) < o[3] * 0.8)) continue;
+          const alto = (y - y0) / Math.max(1, y1 - y0),
+            l = clamp(
+              0.38 + 0.42 * (nx * S[0] + yy * S[1] + nz * S[2]) + (alto - 0.4) * abajo + (azar() - 0.5) * 0.14,
+              0,
+              0.999
+            ),
+            s = paso * (0.7 + azar() * 0.5);
+          L.push([x, y, z, s, s * 0.8, s, PACK_TODO[rampa[Math.floor(l * rampa.length)]], alfa, 0]);
+        }
+      }
+      return L;
+    },
+    { crudo: true, choque: false }
+  );
+}
+// bolas para un cúmulo: una base ancha y torres que suben (ancho, alto en m; centrado, la base en y = 0)
+function arteBolasCumulo(ancho, alto, { torres = 4, base = 7 } = {}) {
+  return azar => {
+    const B = [];
+    for (let k = 0; k < base; k++) {
+      const t = k / (base - 1) - 0.5,
+        r = ancho * (0.11 + azar() * 0.06);
+      B.push([t * ancho * 0.85, r * 0.55, (azar() - 0.5) * ancho * 0.25, r]);
+    }
+    for (let k = 0; k < torres; k++) {
+      const t = (azar() - 0.5) * 0.6,
+        h = alto * (0.4 + azar() * 0.6);
+      for (let y = 0; y < h; y += ancho * 0.07) {
+        const f = y / h,
+          r = ancho * (0.13 + azar() * 0.05) * (1 - f * 0.45);
+        B.push([t * ancho + (azar() - 0.5) * ancho * 0.08, y + r * 0.6, (azar() - 0.5) * ancho * 0.18, r]);
+      }
+    }
+    return B;
+  };
+}

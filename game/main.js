@@ -34,6 +34,7 @@
 //@include mundo/instancia-orbes.js
 //@include mundo/mapas-arte.js
 //@include mundo/mapa-castillo.js
+//@include mundo/mapa-amapolas.js
 //@include mundo/puertas.js
 //@include mundo/pincel.js
 //@include mundo/vidriera.js

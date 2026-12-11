@@ -155,6 +155,9 @@ const PAL_ARTE = {
   tejaGris1: 0x6c6a6c,
   tejaGris2: 0x98969a,
   tejaGris3: 0xc6c4c6,
+  ocaso1: 0xf6b27a,
+  ocaso2: 0xe0846a,
+  ocaso3: 0xa86486,
   // templo colgante: roca parda, musgo, laca roja, tejas de pizarra, piedra gris, cascadas y niebla del abismo
   pardo1: 0x2a2224,
   pardo2: 0x44342e,

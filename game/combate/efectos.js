@@ -164,7 +164,7 @@ function fxUpdate(dt) {
     D[o + 1] = q.y;
     D[o + 2] = q.z;
     D[o + 3] = al;
-    D[o + 7] = PACK[c];
+    D[o + 7] = PACK_TODO[c]; // (también los colores de los mapas de arte: PA)
     // forma: bolita (la de siempre), bolita que crece (humo) o estirada en la dirección en que va (chispas, gotas)
     let r = q.r;
     if (m & FXM.HUMO) r *= 1 + 2.2 * u;
