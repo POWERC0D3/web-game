@@ -44,16 +44,15 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
 | Momento | Dónde | Coste |
 |---|---|---|
 | Desarrollo | El PC: `npm run online` en el puerto 2567 | 0 € |
-| Que entre alguien de fuera | El PC + `cloudflared` (túnel de Cloudflare), con `wss://ws-game.alvaro.cloud` | 0 € |
+| Que entre alguien de fuera | El PC + `cloudflared` (túnel de Cloudflare), con `wss://game.alvaro.cloud` | 0 € |
 | Siempre encendido | EC2 `t4g.small` (ARM, 2 GB) con los créditos de AWS y el mismo túnel dentro | Créditos |
 | Producción | EC2 o Lightsail con 2 GB o más; al acabarse los créditos, comparar con Hetzner | ~5–12 $/mes |
 | Archivos del juego | S3 detrás de Cloudflare, en `game.alvaro.cloud` | 0 € |
 | Cuentas y progreso (etapa C) | PostgreSQL (el guardado del jugador como JSONB); Supabase ya está disponible | 0 € al empezar |
 
-- **El túnel** (ya creado en el PC): `isla-online`, que lleva `ws-game.alvaro.cloud` al puerto 2567. Su configuración está en
+- **El túnel** (ya creado en el PC): `isla-online`, que lleva `game.alvaro.cloud` al puerto 2567. Su configuración está en
   `%USERPROFILE%\.cloudflared\config.yml` (y su clave, junto a ella: no se sube). Para que entre gente de fuera:
-  `npm run online` y `npm run tunel`; se comprueba en https://ws-game.alvaro.cloud/salud. Es un nombre de un solo nivel
-  (`ws-game`, no `ws.game`) porque el certificado gratis de Cloudflare cubre solo `*.alvaro.cloud`.
+  `npm run online` y `npm run tunel`; se comprueba en https://game.alvaro.cloud/salud.
 - El juego se conecta solo al servidor en `game.alvaro.cloud` (`RED_POR_DEFECTO` en `game/red/red.js`).
 - La demo de claude.ai (artifact) sigue siendo en solitario: no puede abrir un WebSocket a un servidor de fuera.
 - El túnel evita abrir puertos y gestionar certificados, y oculta la IP. Cloudflare corta los WebSocket callados: el
