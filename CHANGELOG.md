@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.5.5 — 11 de diciembre de 2026
+
+- New: los demás ven tus habilidades (y tú las suyas)
+- New: los mobs los mueve el servidor: todos ven los mismos slimes y animales
+- New: golpes, muerte y división de los slimes, iguales para toda la sala
+- New: lo que pones a mano (mobs, objetos, editor) se ve en tu sala
+- New: los demás ven tus gestos (sentarse, dormir…) y tu cambio de personaje
+- New: aviso en el chat de quién entra, quién se va y quién pierde la conexión
+- New: tu isla es una sala online: los demás pueden visitarla mientras estás dentro (/visit)
+- New: /island private on|off para cerrar tu isla a visitas
+- Perf: los mobs quietos no se mandan en cada foto (la mitad de datos)
+- New: npm run carga -- 50 --mobs 60 --habilidades
+
 ## 0.5 — 11 de diciembre de 2026 (multijugador lite)
 
 - New: online: servidor propio (Colyseus) y salas por mapa de hasta 50 jugadores
