@@ -231,3 +231,7 @@ body.editando :is(#stam, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, 
 
 /* la luz al entrar o salir de una instancia (game/mundo/instancias.js) */
 #instLuz{position:fixed;inset:0;z-index:40;display:none;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fffdf6 0%,#fff3e0 35%,#e9dcff 70%,#b89ae8 100%)}
+
+/* el marcador de «Orbes en el cielo» (game/mundo/instancia-orbes.js) */
+#instReloj{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:none;padding:5px 14px;border-radius:8px;background:rgba(20,14,34,.82);color:#ffe9a8;font:600 15px/1.4 system-ui,sans-serif;pointer-events:none}
+#instReloj.poco{color:#ff8a7a}

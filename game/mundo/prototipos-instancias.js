@@ -260,3 +260,110 @@ proto(
   },
   { choque: false, luz: { y: 1, r: 4.5, color: [1, 0.9, 0.95], k: 1.4, parpadeo: 0.08 } }
 );
+
+// flores gigantes (instancia «Flores gigantes»): un tallo alto y curvado con dos hojas y una corola enorme algo
+// inclinada hacia delante, para verla desde arriba. Tres colores. Choca el tallo
+for (const [v, petalo, centro, alto] of [
+  [1, [63, 37, 41, 38], [48, 47, 59], 3.4],
+  [2, [38, 49, 32, 39], [47, 59, 21], 4.2],
+  [3, [62, 61, 36, 58], [32, 48, 47], 3.0]
+])
+  proto(
+    `flor_gigante_${v}`,
+    'árbol',
+    ({ S, B, P, azar }) => {
+      const verde = { r: [11, 12, 13, 14] },
+        curva = (azar() - 0.5) * 0.5,
+        tallo = t => [Math.sin(t * 1.4) * curva, t * alto, Math.sin(t * 1.1) * 0.25 * t],
+        N = 8;
+      for (let k = 0; k < N; k++)
+        S.tube([tallo(k / N), tallo((k + 1) / N)], 0.11 - k * 0.006, 0.105 - k * 0.006, verde, { res: 0.04 });
+      // dos hojas
+      for (const [t, lado] of [
+        [0.3, 1],
+        [0.5, -1]
+      ]) {
+        const b = tallo(t);
+        for (let k = 0; k < 14; k++) {
+          const f = k / 13,
+            ancho = Math.sin(f * Math.PI) * 0.22;
+          for (const w of [-1, 0, 1])
+            B.iso(
+              b[0] + lado * f * 1.1,
+              b[1] + Math.sin(f * 2.2) * 0.35,
+              b[2] + w * ancho * 0.6,
+              0.07,
+              P(12 + (w ? 0 : 1)),
+              2.4
+            );
+        }
+      }
+      // la corola: el centro y los pétalos alrededor, inclinada hacia +z
+      const c = tallo(1),
+        inc = 0.45,
+        ci = Math.cos(inc),
+        si = Math.sin(inc),
+        en = (x, y, z) => [c[0] + x, c[1] + y * ci - z * si, c[2] + y * si + z * ci];
+      S.ball(en(0, 0.05, 0), [0.42, 0.16, 0.42], { r: centro }, { res: 0.04 });
+      const np = 9 + v;
+      for (let p = 0; p < np; p++) {
+        const a = (p / np) * TAU + azar() * 0.1;
+        for (let k = 0; k < 16; k++) {
+          const f = k / 15,
+            r = 0.35 + f * 1.15,
+            ancho = Math.sin(f * Math.PI) * 0.28 + 0.05,
+            sube = f * f * 0.35;
+          for (const w of [-1, -0.33, 0.33, 1]) {
+            const aa = a + (w * ancho) / r,
+              q = en(Math.cos(aa) * r, sube, Math.sin(aa) * r);
+            B.iso(q[0], q[1], q[2], 0.075, P(petalo[Math.min(3, Math.floor(f * 3.2 + (w === 1 ? 0.5 : 0)))]), 2.3);
+          }
+        }
+      }
+      // polen que brilla en el centro
+      for (let k = 0; k < 24; k++) {
+        const a = azar() * TAU,
+          r = azar() * 0.35,
+          q = en(Math.cos(a) * r, 0.2, Math.sin(a) * r);
+        B.iso(q[0], q[1], q[2], 0.03, P(k % 2 ? 38 : 48), 2.6, { em: true });
+      }
+    },
+    { choque: { r: 0.14, alto: alto } }
+  );
+
+// plataforma flotante (instancia «Orbes en el cielo»): un disco de hierba encima de un cono de roca, como una islita.
+// La cara de arriba está en y = 0,25 (sobre ella se está de pie)
+proto(
+  'plataforma',
+  'decoración',
+  ({ S, B, P, azar }) => {
+    const piedra = { r: [3, 4, 5, 6, 7] },
+      hierba = { r: [11, 12, 13, 14] };
+    S.lathe([0, -1.7, 0], 1.75, [0.15, 1.25], piedra, { res: 0.05, bump: [0.05, 5] });
+    S.lathe([0, 0.05, 0], 0.2, [1.28, 1.3], hierba, { res: 0.04, bump: [0.01, 8] });
+    for (let k = 0; k < 7; k++) {
+      const a = azar() * TAU,
+        r = 0.3 + azar() * 0.5;
+      B.iso(Math.cos(a) * r, -1.2 - azar() * 0.6, Math.sin(a) * r, 0.04, P(k % 2 ? 57 : 39), 2.4, { em: true });
+    }
+  },
+  { choque: { r: 1.2, alto: 0.25 } }
+);
+// un orbe para recoger: una bola de luz con un halo
+proto(
+  'orbe',
+  'decoración',
+  ({ B, P, azar }) => {
+    for (let k = 0; k < 90; k++) {
+      const u = azar() * 2 - 1,
+        a = azar() * TAU,
+        r = Math.sqrt(1 - u * u) * 0.16;
+      B.iso(Math.cos(a) * r, u * 0.16, Math.sin(a) * r, 0.04, P(k % 3 ? 49 : 38), 2.6, { em: true });
+    }
+    for (let k = 0; k < 40; k++) {
+      const a = (k / 40) * TAU;
+      B.iso(Math.cos(a) * 0.3, Math.sin(a * 3) * 0.03, Math.sin(a) * 0.3, 0.018, P(58), 1.6, { em: true });
+    }
+  },
+  { choque: false, luz: { y: 0, r: 2.6, color: [1, 0.85, 0.45], k: 1.1, parpadeo: 0.1 } }
+);

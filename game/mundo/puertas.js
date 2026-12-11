@@ -118,8 +118,9 @@ function puertasBuscar() {
 }
 
 /* ---------------- abrir, entrar, cerrar ---------------- */
-// el tipo de instancia de una puerta (fijo para cada una; más adelante, que lo diga la puerta)
-const puertaTipo = P => 'canones';
+// el tipo de instancia de una puerta: uno al azar cada vez que se abre (más adelante, que lo pueda decir la puerta)
+const PUERTA_TIPOS = ['canones', 'flores', 'orbes'];
+const puertaTipo = () => PUERTA_TIPOS[Math.floor(Math.random() * PUERTA_TIPOS.length)];
 function puertaAbrir(P) {
   if (P.estado !== 'cerrada') return;
   if (LLAVES.n <= 0) {
@@ -129,7 +130,7 @@ function puertaAbrir(P) {
   }
   llavesCambiar(-1);
   Object.assign(P, { estado: 'abriendo', t: 0, fase: 'llave', desde: [hero.x, hero.y + 0.55, hero.z] });
-  const I = instCrear(puertaTipo(P));
+  const I = instCrear(puertaTipo());
   I.puerta = P.id;
   P.inst = I.id;
   // (se empieza a generar ya, alrededor de su entrada: al cruzar, casi todo está hecho)

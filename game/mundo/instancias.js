@@ -83,6 +83,7 @@ function instCrear(tipo, semilla = instSemilla()) {
       plan: null,
       vuelta: null, // { zona, pos: [x, y, z] }: a dónde vuelves al salir
       abiertos: new Set(), // los cofres ya abiertos (por su número en plan.cofres)
+      vistos: new Set(), // los cofres ocultos que ya han salido
       anim: [], // lo que se está moviendo (la tapa de un cofre al abrirse…)
       creada: performance.now(),
       ms: { plan: 0 }
@@ -103,7 +104,7 @@ function instCrear(tipo, semilla = instSemilla()) {
     entidades: () => (D.entidades ? D.entidades(I) : []),
     generar: () => instAbrir(I),
     quitar: () => instCerrar(I),
-    cargado: () => !!I.T
+    cargado: () => !!I.abierta
   };
   return I;
 }
@@ -117,11 +118,15 @@ function instAbrir(I) {
   const D = INST_TIPOS[I.tipo],
     n = I.lado / TER_CELDA,
     t0 = performance.now();
-  I.T = terrenoNuevo(I.id, I.x - I.lado / 2, I.z - I.lado / 2, {
-    fuente: (T, c) => D.fuente(I, T, c),
-    limites: [0, 0, n, n]
-  });
-  I.T.inst = I;
+  I.abierta = true;
+  // (sinTerreno: todo son entidades, como las plataformas sobre el vacío de «Orbes en el cielo»)
+  if (!D.sinTerreno) {
+    I.T = terrenoNuevo(I.id, I.x - I.lado / 2, I.z - I.lado / 2, {
+      fuente: (T, c) => D.fuente(I, T, c),
+      limites: [0, 0, n, n]
+    });
+    I.T.inst = I;
+  }
   entCargar(I.id, {
     version: ENT_VERSION,
     entidades: [...MAPAS[I.id].entidades(), ...instCofresEnts(I)].map(d => ({ ...d, guardar: false }))
@@ -132,12 +137,15 @@ function instCerrar(I) {
   entBorrarMapa(I.id);
   if (I.T) terrenoQuitar(I.T);
   I.T = null;
+  I.abierta = false;
 }
 // borrarla del todo (al quitarse su zona: mundo/zonas.js)
 function instOlvidar(id) {
   const I = INST.lista.get(id);
   if (!I) return;
-  if (I.T) instCerrar(I);
+  if (I.abierta) instCerrar(I);
+  const D = INST_TIPOS[I.tipo];
+  if (D.salir) D.salir(I); // (lo suyo que no sea del mapa: su marcador en pantalla…)
   INST.lista.delete(id);
   delete MAPAS[id];
   INST.ultima = { id, tipo: I.tipo, semilla: I.semilla, s: Math.round((performance.now() - I.creada) / 100) / 10 };
@@ -264,6 +272,7 @@ function instTapaPos(I, k) {
 function instCofresEnts(I) {
   const L = [];
   for (const [k, C] of ((I.plan && I.plan.cofres) || []).entries()) {
+    if (C.oculto && !I.vistos.has(k)) continue; // (aún no ha salido: instCofreMostrar)
     const abierto = I.abiertos.has(k);
     L.push(
       { id: `${I.id}-cofre-${k}`, proto: 'cofre', pos: instSitio(I, C.x, C.z), giro: C.giro, escala: 1 },
@@ -282,8 +291,36 @@ function instCofresEnts(I) {
 function instCofreCerca(I) {
   const L = (I.plan && I.plan.cofres) || [];
   for (let k = 0; k < L.length; k++)
-    if (!I.abiertos.has(k) && Math.hypot(hero.x - L[k].x, hero.z - L[k].z) < 1.4) return k;
+    if (
+      !I.abiertos.has(k) &&
+      (!L[k].oculto || I.vistos.has(k)) &&
+      Math.hypot(hero.x - L[k].x, hero.z - L[k].z) < 1.4 &&
+      Math.abs(hero.y - instAltura(I, L[k].x, L[k].z)) < 1.5
+    )
+      return k;
   return -1;
+}
+// sacar un cofre oculto (un premio que se gana: «Orbes en el cielo»)
+function instCofreMostrar(I, k) {
+  if (I.vistos.has(k)) return;
+  I.vistos.add(k);
+  const ids = new Set([`${I.id}-cofre-${k}`, `${I.id}-cofre-${k}-tapa`]);
+  for (const d of instCofresEnts(I)) if (ids.has(d.id)) entCrear({ ...d, mapa: I.id, guardar: false });
+  const C = I.plan.cofres[k],
+    p = [C.x, instAltura(I, C.x, C.z) + 0.3, C.z];
+  for (let q = 0; q < 30; q++)
+    fx(
+      p,
+      [(Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3],
+      1,
+      [39, 38, 49],
+      0,
+      -2,
+      0.6,
+      2.4,
+      FXM.TITILA,
+      1.2
+    );
 }
 function instCofreAbrir(I, k) {
   if (I.abiertos.has(k)) return;
@@ -316,7 +353,10 @@ function instPremio(I, k) {
 function instPaso(dt) {
   if (INST.viaje) instViajePaso(dt);
   const I = instAqui();
-  if (!I || !I.anim.length) return;
+  if (!I) return;
+  const D = INST_TIPOS[I.tipo];
+  if (D.paso && I.abierta) D.paso(I, dt);
+  if (!I.anim.length) return;
   for (const a of I.anim) {
     a.t += dt;
     if (a.tipo === 'cofre') {

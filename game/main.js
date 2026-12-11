@@ -29,6 +29,8 @@
 //@include mundo/mob-animal.js
 //@include mundo/instancias.js
 //@include mundo/instancia-canones.js
+//@include mundo/instancia-flores.js
+//@include mundo/instancia-orbes.js
 //@include mundo/puertas.js
 //@include mundo/pincel.js
 //@include mundo/vidriera.js
