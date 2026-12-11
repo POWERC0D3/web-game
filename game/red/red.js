@@ -22,7 +22,7 @@ const RED = {
   oyentes: new Map(), // tipo de mensaje → [funciones]
   horaT: 0
 };
-const RED_POR_DEFECTO = { 'game.alvaro.cloud': 'wss://game.alvaro.cloud' },
+const RED_POR_DEFECTO = { 'game.alvaro.cloud': 'wss://ws-game.alvaro.cloud' },
   RED_REINTENTO = 15000,
   RED_PREP_DURA = 60000; // una sala preparada que no se usa en este tiempo se deja
 const redAhora = () => performance.timeOrigin + performance.now(); // (la misma base que RELOJ)
