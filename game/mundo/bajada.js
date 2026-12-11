@@ -135,6 +135,7 @@ function bajadaDestino() {
 // mientras caes, el mundo de abajo ya se va generando alrededor de donde caerás (T.foco: mundo/terreno-anillos.js):
 // al cambiar de zona casi todo está hecho
 function bajadaPreparar() {
+  redPreparar(MUNDO_PRINCIPAL); // (y su sala del online, en segundo plano)
   const m = MAPAS[MUNDO_PRINCIPAL];
   if (!m.cargado()) m.generar();
   if (m.mundo.T) m.mundo.T.foco = bajadaDestino();

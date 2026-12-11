@@ -1,22 +1,30 @@
 /* ---- red: la única parte del juego que conoce Colyseus ----
-   Sin servidor el juego va solo, como siempre (RED.estado 'solo'). Se conecta si se pide (/online; ?servidor=… en la
-   dirección) o, sin pedirlo, en la web del juego (RED_POR_DEFECTO). El cliente de Colyseus (vendor/colyseus.js, que
-   copia scripts/build.mjs) se carga solo al conectar.
+   Sin servidor el juego va solo, como siempre (RED.estado 'solo'). El online se enciende si se pide (/online;
+   ?servidor=… en la dirección) o, sin pedirlo, en la web del juego (RED_POR_DEFECTO): RED.quiere. El cliente de
+   Colyseus (vendor/colyseus.js, que copia scripts/build.mjs) se carga solo al conectar.
+   - Cada mapa del mundo tiene su sala (redSalaDe); tu isla es privada, sin sala (RED.estado 'privado'). Cada fotograma
+     (redPaso) se mira si la zona en la que estás pide otra sala, y se cambia sola.
+   - Sin pantalla de carga: mientras bajas por las nubes ya se entra en la sala de abajo, en segundo plano
+     (redPreparar, desde bajada.js); al cambiar de zona (bajadaTraspaso) solo hay que empezar a usarla.
+   - Al entrar en una sala: la hora común (RELOJ.muestra, cada 10 s). Si se cae la conexión, Colyseus reintenta solo
+     y, si no vuelve, se sigue en solitario sin parar el juego (y se vuelve a probar cada RED_REINTENTO ms).
    El resto del juego habla con funciones propias: redEnviar(tipo, datos), redBytes(tipo, bytes),
-   redAlRecibir(tipo, fn), redJugadores(); así, si un día se cambia de librería, solo cambia este archivo.
-   Al entrar en una sala: la hora común (RELOJ.muestra, cada 10 s); si se cae la conexión, Colyseus reintenta solo y,
-   si no vuelve, se sigue en solitario sin parar el juego. */
+   redAlRecibir(tipo, fn), redJugadores(); así, si un día se cambia de librería, solo cambia este archivo. */
 const RED = {
-  estado: 'solo', // 'solo' | 'conectando' | 'conectado' | 'reconectando'
+  estado: 'solo', // 'solo' | 'privado' | 'conectando' | 'conectado' | 'reconectando'
+  quiere: false, // el online encendido (aunque ahora mismo no haya sala)
   url: null,
   cliente: null,
   sala: null,
   mapa: null,
+  prep: null, // la sala que se va preparando: { mapa, promesa, sala, t }
+  fallo: null, // { mapa, t }: el último intento que no salió (para no reintentar en cada fotograma)
   oyentes: new Map(), // tipo de mensaje → [funciones]
-  horaT: 0,
-  ping: null
+  horaT: 0
 };
-const RED_POR_DEFECTO = { 'game.alvaro.cloud': 'wss://ws.game.alvaro.cloud' };
+const RED_POR_DEFECTO = { 'game.alvaro.cloud': 'wss://ws.game.alvaro.cloud' },
+  RED_REINTENTO = 15000,
+  RED_PREP_DURA = 60000; // una sala preparada que no se usa en este tiempo se deja
 const redAhora = () => performance.timeOrigin + performance.now(); // (la misma base que RELOJ)
 // a qué servidor: el de la dirección (?servidor=), el que se eligió con /online, o el de la web del juego
 function redUrl() {
@@ -33,7 +41,8 @@ function redNombre() {
   }
   return n;
 }
-const redMapa = () => ZONA.actual;
+// la sala de cada zona: tu isla y lo de pruebas (el banco de terreno) no tienen; las instancias, aún no (B5)
+const redSalaDe = mapa => (!mapa || mapa === 'isla' || mapa === 'banco' || MAPAS[mapa]?.temporal ? null : mapa);
 async function redSdk() {
   if (globalThis.Colyseus) return globalThis.Colyseus;
   await new Promise((ok, mal) => {
@@ -47,29 +56,74 @@ async function redSdk() {
 }
 const redConTiempo = (p, ms) =>
   Promise.race([p, new Promise((_, mal) => setTimeout(() => mal(new Error('no responde')), ms))]);
-
-async function redConectar(url = redUrl(), mapa = redMapa()) {
-  if (!url || RED.estado === 'conectando') return false;
-  if (RED.sala) await redSalir();
-  RED.estado = 'conectando';
+async function redUnirse(mapa) {
+  const { Client } = await redSdk();
+  if (!RED.cliente || RED.clienteUrl !== RED.url) {
+    RED.cliente = new Client(RED.url);
+    RED.clienteUrl = RED.url;
+  }
+  return redConTiempo(
+    RED.cliente.joinOrCreate('mundo', { mapa, nombre: redNombre(), proto: PROTOCOLO.PROTO, pj: CHI }),
+    8000
+  );
+}
+const redDejar = async s => {
   try {
-    const { Client } = await redSdk();
-    if (!RED.cliente || RED.url !== url) RED.cliente = new Client(url);
-    RED.url = url;
-    const sala = await redConTiempo(
-      RED.cliente.joinOrCreate('mundo', { mapa, nombre: redNombre(), proto: PROTOCOLO.PROTO, pj: CHI }),
-      8000
-    );
+    await s?.leave(true);
+  } catch {
+    /* ya estaba cerrada */
+  }
+};
+
+// entrar en la sala de un mapa (la preparada, si es esa)
+async function redConectar(mapa) {
+  if (!RED.url || RED.estado === 'conectando') return false;
+  const vieja = RED.sala;
+  RED.sala = null;
+  RED.estado = 'conectando';
+  redDejar(vieja);
+  try {
+    const p = RED.prep;
+    let sala = null;
+    if (p && p.mapa === mapa) {
+      RED.prep = null;
+      sala = await p.promesa;
+    }
+    sala = sala || (await redUnirse(mapa));
+    if (!RED.quiere || redSalaDe(ZONA.actual) !== mapa) {
+      // (mientras entraba se apagó el online o se cambió de zona: el siguiente redPaso decide)
+      redDejar(sala);
+      RED.estado = RED.quiere ? 'privado' : 'solo';
+      return false;
+    }
     redSala(sala, mapa);
+    RED.fallo = null;
     const n = sala.state?.jugadores?.size ?? 1;
-    chatLinea(`Online: en «${mapa}»${n > 1 ? ` con ${n - 1} más` : ''}.`, 'sis');
+    chatLinea(`Online: en «${MAPAS[mapa]?.nombre ?? mapa}»${n > 1 ? ` con ${n - 1} más` : ''}.`, 'sis');
     return true;
   } catch (e) {
     RED.estado = 'solo';
-    RED.sala = null;
-    chatLinea(`Sin conexión con el servidor (${e.message}). Sigues en solitario.`, 'error');
+    if (RED.fallo?.mapa !== mapa)
+      chatLinea(`Sin conexión con el servidor (${e.message}). Sigues en solitario.`, 'error');
+    RED.fallo = { mapa, t: performance.now() };
     return false;
   }
+}
+// ir entrando ya en la sala de un mapa, en segundo plano (cada fotograma de la bajada: solo hace algo la primera vez)
+function redPreparar(mapa) {
+  mapa = redSalaDe(mapa);
+  if (!RED.quiere || !RED.url || !mapa || (RED.sala && RED.mapa === mapa) || RED.prep?.mapa === mapa) return;
+  if (RED.prep) redDejar(RED.prep.sala);
+  const p = { mapa, sala: null, t: performance.now() };
+  p.promesa = redUnirse(mapa).then(
+    s => {
+      if (RED.prep === p) return (p.sala = s);
+      redDejar(s);
+      return null;
+    },
+    () => null
+  );
+  RED.prep = p;
 }
 function redSala(sala, mapa) {
   remotosQuitarTodos(); // (los ids cortos son de cada sala)
@@ -77,6 +131,7 @@ function redSala(sala, mapa) {
   RED.mapa = mapa;
   RED.estado = 'conectado';
   sala.onMessage('*', (tipo, datos) => {
+    if (RED.sala !== sala) return;
     for (const f of RED.oyentes.get(tipo) || []) f(datos);
   });
   sala.onDrop(() => {
@@ -94,35 +149,54 @@ function redSala(sala, mapa) {
     if (RED.sala !== sala) return;
     RED.sala = null;
     RED.estado = 'solo';
+    RED.fallo = { mapa, t: performance.now() };
     if (code !== 4000) chatLinea('Fuera del servidor: sigues en solitario.', 'error');
   });
   sala.onError((code, msg) => chatLinea(`Error del servidor (${code}${msg ? ': ' + msg : ''}).`, 'error'));
   redHora();
 }
+// salir de la sala (y de la preparada); con el online encendido se queda en 'privado' hasta la siguiente sala
 async function redSalir() {
-  const s = RED.sala;
+  const s = RED.sala,
+    p = RED.prep;
   RED.sala = null;
-  RED.estado = 'solo';
-  if (s)
-    try {
-      await s.leave(true);
-    } catch {
-      /* ya estaba cerrada */
-    }
+  RED.prep = null;
+  RED.estado = RED.quiere ? 'privado' : 'solo';
+  await Promise.all([redDejar(s), p && p.promesa.then(redDejar)]);
 }
 function redHora() {
   RED.horaT = 0;
   RED.sala?.send(PROTOCOLO.TXT.hora, { t: redAhora() });
 }
-// cada fotograma (desde bucle.js)
+// cada fotograma (desde bucle.js): la sala que toca según la zona, la hora común y los remotos
 function redPaso(dt) {
   remotosPaso(dt);
-  if (RED.estado !== 'conectado') return;
-  if ((RED.horaT += dt) > 10) redHora();
+  if (!RED.quiere) return;
+  if (RED.estado !== 'conectando' && RED.estado !== 'reconectando') {
+    const toca = redSalaDe(ZONA.actual),
+      hay = RED.sala ? RED.mapa : null;
+    if (toca !== hay) {
+      if (!toca) redSalir();
+      else if (!(RED.fallo?.mapa === toca && performance.now() - RED.fallo.t < RED_REINTENTO)) redConectar(toca);
+    } else if (!toca && RED.estado !== 'privado') RED.estado = 'privado';
+  }
+  if (RED.prep && performance.now() - RED.prep.t > RED_PREP_DURA) {
+    RED.prep.promesa.then(redDejar);
+    RED.prep = null;
+  }
+  if (RED.estado === 'conectado' && (RED.horaT += dt) > 10) redHora();
+}
+// encender el online con un servidor (desde redArrancar o /online)
+function redEncender(url) {
+  if (RED.url !== url && (RED.sala || RED.prep)) redSalir();
+  RED.url = url;
+  RED.quiere = true;
+  RED.fallo = null;
+  if (RED.estado === 'solo') RED.estado = 'privado'; // (redPaso entra en la sala de la zona, si tiene)
 }
 // al arrancar: solo si hay a dónde (si no, el juego sigue en solitario sin intentar nada)
 function redArrancar() {
-  if (redUrl()) redConectar();
+  if (redUrl()) redEncender(redUrl());
 }
 
 /* ---------------- lo que usa el resto del juego ---------------- */
@@ -142,8 +216,10 @@ cmd(
   'el online: cómo está, conectar (al servidor de este equipo, o a una dirección) o volver a jugar en solitario',
   async ([a]) => {
     if (!a) {
-      if (RED.estado === 'solo')
-        return `En solitario.${redUrl() ? ` Servidor: ${redUrl()}.` : ''} /online on para conectar.`;
+      if (!RED.quiere) return `En solitario.${redUrl() ? ` Servidor: ${redUrl()}.` : ''} /online on para conectar.`;
+      if (RED.estado === 'privado')
+        return `Online, en tu isla (es solo tuya: los demás se ven abajo). Servidor: ${RED.url}.`;
+      if (RED.estado === 'solo') return `Online, pero sin conexión (se vuelve a probar sola). Servidor: ${RED.url}.`;
       const n = redJugadores().length;
       return `${RED.estado === 'conectado' ? 'Online' : 'Online (' + RED.estado + ')'} en «${RED.mapa}», ${n} jugador${n === 1 ? '' : 'es'}: ${redJugadores()
         .map(([, j]) => j.nombre)
@@ -154,26 +230,29 @@ cmd(
     const s = sinTilde(a);
     if (s === 'off' || s === 'no' || s === 'solo') {
       guardadoQuitar('servidor');
+      RED.quiere = false;
       await redSalir();
       return 'En solitario.';
     }
     const url = s === 'on' || s === 'si' ? redUrl() || redUrlLocal() : a;
     if (!/^wss?:\/\//.test(url)) throw new Error('La dirección empieza por ws:// o wss://.');
     guardadoPoner('servidor', url);
-    redConectar(url);
-    return `Conectando con ${url}…`;
+    redEncender(url);
+    return redSalaDe(ZONA.actual)
+      ? `Conectando con ${url}…`
+      : `Online con ${url}. Tu isla es solo tuya: a los demás los verás al bajar.`;
   },
   () => ['on', 'off']
 );
-cmd(['nombre', 'name'], '/nombre [nuevo]', 'tu nombre en el online (3–16 letras, números o _)', ([a]) => {
+cmd(['nombre', 'name'], '/nombre [nuevo]', 'tu nombre en el online (3–16 letras, números o _)', async ([a]) => {
   if (!a) return `Te llamas ${redNombre()}.`;
   if (!PROTOCOLO.nombreValido(a)) throw new Error('Nombre: de 3 a 16 letras, números o _.');
   guardadoPoner('nombre', a);
-  if (RED.sala) redConectar(RED.url, RED.mapa);
+  if (RED.sala || RED.prep) await redSalir(); // (redPaso vuelve a entrar con el nombre nuevo)
   return `Ahora te llamas ${a}.`;
 });
 cmd(['ping'], '/ping', 'lo que tarda en ir y volver un mensaje al servidor', () => {
-  if (RED.estado !== 'conectado') return 'En solitario: no hay servidor.';
+  if (RED.estado !== 'conectado') return 'Ahora no hay sala: no hay a quién medir.';
   RED.sala.ping(ms => chatLinea(`Ping: ${Math.round(ms)} ms.`, 'sis'));
   return 'Midiendo…';
 });

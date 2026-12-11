@@ -110,7 +110,7 @@ function remotosQuitarTodos() {
 // cada fotograma (desde redPaso): mandar lo tuyo y mover a los demás
 function remotosPaso(dt) {
   if (RED.estado !== 'conectado') {
-    if (RED.estado === 'solo' && REMOTOS.size) remotosQuitarTodos();
+    if (RED.estado !== 'reconectando' && REMOTOS.size) remotosQuitarTodos();
     return;
   }
   remMandar(dt);
