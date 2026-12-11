@@ -418,3 +418,19 @@ mentira: de 0 a «JIT» ms al azar en la subida, sin desordenar. Servidor y nave
 - El colchón en local se queda en ~135 ms: la espera a la siguiente foto (hasta 50 ms) más el hueco entre dos
   posiciones del emisor (45–64 ms). Con ping, sube lo que tarde la red.
 - Bajada: 6 + 19 bytes por jugador → 5,8 KB/s con 15 cercanos; subida, 22 × 20 = 0,44 KB/s.
+
+### Mobs en el servidor (50 bots y 60 mobs, 11 de diciembre de 2026)
+
+`npm run carga -- 50 --mobs 60 --habilidades`: 20 focos de 3 slimes sobre una rejilla plana de 45 × 45, todos los bots
+cerca de los mobs, lanzando habilidades. Servidor y bots en el mismo PC, 15 s por medida.
+
+| Cómo | CPU del servidor | Memoria | Mobs (simular + fotos) | Fotos de mobs (sala) | Mobs por cliente | Jugadores por cliente |
+|---|---|---|---|---|---|---|
+| Sin mobs | 9,5 % de un núcleo | — | — | — | — | 5,68 KB/s |
+| Foto de todos los mobs cada vez | 8,2 % | — | — | 471,9 KB/s | 9,44 KB/s | 5,68 KB/s |
+| Solo los que cambian (o cada 1 s) | ~15 % (ruidoso) | 99 MB | 33,6 ms/s | 233,6 KB/s | 4,67 KB/s | 5,68 KB/s |
+
+- Mandar solo los mobs que se han movido (y cada uno al menos una vez por segundo) deja la mitad de datos.
+- En el navegador (`herramientas-claude/c6-mobs.mjs`), el paso por fotograma de un mob interpolado: medio 0,003 m,
+  máximo 0,017 m en 900 fotogramas (sin saltos).
+- Por cliente, con la sala llena y 60 mobs a la vista: ~10 KB/s de bajada en total.

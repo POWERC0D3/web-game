@@ -234,7 +234,7 @@ test('servidor: mobs (foco, fotos, golpes, mueren y se parten)', async () => {
   const pose = { x: 0, y: 0, z: 0, giro: 0, estado: 0, fase: 0 };
   a.sendBytes(BYTES.estado, codificarEstado(0, pose, Date.now()));
   b.sendBytes(BYTES.estado, codificarEstado(0, { ...pose, x: 3 }, Date.now()));
-  // un foco de un slime grande, en suelo llano (rejilla de 21 × 21 a 0,5 m, a 0 cm), a 10 m: se llena solo
+  // un foco de un slime grande, en suelo llano (rejilla de 61 × 61 a 0,5 m, a 123,45 m), a 10 m: se llena solo
   const n = 61, // (una rejilla grande: más de 4 KB)
     rej = { x0: -5, z0: -15, paso: 0.5, n, h: new Array(n * n).fill(12345) },
     foco = { clave: 'prueba-1', mob: 'slime', opc: { color: 'azul', tam: 'g' }, p: [10, 0, 0], r: 0, max: 1, cada: 30 };
@@ -248,10 +248,13 @@ test('servidor: mobs (foco, fotos, golpes, mueren y se parten)', async () => {
   assert.deepEqual(JSON.parse(M.opc), { color: 'azul', tam: 'g' });
   assert.equal(M.vida, 6);
   const ult = fotos.at(-1);
-  assert.ok(fotos.length >= 3, 'llegan fotos de mobs');
+  assert.ok(fotos.length >= 1, 'llegan fotos de mobs (los quietos, solo al cambiar o cada segundo)');
   assert.equal(ult.lista.length, 1);
   assert.equal(ult.lista[0].id, Number(id));
-  assert.ok(Math.abs(ult.lista[0].x - 10) < 4 && Math.abs(ult.lista[0].y - 123.45) < 0.2, 'en su sitio, sobre el suelo');
+  assert.ok(
+    Math.abs(ult.lista[0].x - 10) < 4 && Math.abs(ult.lista[0].y - 123.45) < 0.2,
+    'en su sitio, sobre el suelo'
+  );
   // golpes: los cuenta el servidor; el otro ve el destello; al morir, todos lo saben y salen los hijos
   a.send(TXT.mob, { golpes: [[Number(id), 2, 1, 0, 2]] });
   await espera(200);

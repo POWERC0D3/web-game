@@ -38,6 +38,7 @@ export const Mob = schema(
 );
 export const MOB_LEJOS = 40; // sin nadie más cerca, quietos
 const MOB_VISTA = 48, // a cada cliente, los de este cuadrado alrededor
+  MOB_REPITE = 1000, // un mob quieto se vuelve a mandar cada tanto (si no, solo al cambiar)
   GOLPE_LEJOS = 15; // un golpe a un mob más lejos que esto de quien golpea no vale
 
 export class MobsSala {
@@ -201,31 +202,42 @@ export class MobsSala {
       this.crear(h.tipo, m.pos, h.opc, m.suelo, { giro: h.giro, vel: h.vel, casa: m.casa, inmune: 0.3 });
   }
 
-  /** A cada cliente, los mobs cercanos (los más cercanos primero). */
+  /**
+   * A cada cliente, los mobs cercanos (los más cercanos primero) que han cambiado desde lo último que se le mandó, o
+   * que hace MOB_REPITE ms que no se le mandan (los quietos casi no gastan). Sin nada que mandar, nada.
+   */
   fotos() {
     if (!this.mobs.size) return;
     const t = Date.now(),
-      L = [...this.mobs.values()];
+      L = [];
+    for (const m of this.mobs.values()) {
+      const giro = cuantGiro(m.giroObj ?? m.giro),
+        est = Math.max(0, MOB_ESTADOS.indexOf(m.est));
+      m._foto = { id: m.id, x: m.pos[0], y: m.pos[1], z: m.pos[2], giro, est };
+      m._clave = `${Math.round(m.pos[0] * 100)},${Math.round(m.pos[1] * 100)},${Math.round(m.pos[2] * 100)},${giro},${est}`;
+      L.push(m);
+    }
     for (const client of this.sala.clients) {
       const yo = this.sala.poses.get(client.sessionId);
       if (!yo) continue;
-      const cerca = [];
+      /** @type {Map<number, { k: string, t: number }>} */
+      const env = ((client.userData ??= {}).mobsEnv ??= new Map()),
+        cerca = [];
       for (const m of L) {
         const dx = Math.abs(m.pos[0] - yo.x),
           dz = Math.abs(m.pos[2] - yo.z);
-        if (dx <= MOB_VISTA && dz <= MOB_VISTA) cerca.push({ d: dx * dx + dz * dz, m });
+        if (dx > MOB_VISTA || dz > MOB_VISTA) continue;
+        const e = env.get(m.id);
+        if (e && e.k === m._clave && t - e.t < MOB_REPITE) continue;
+        cerca.push({ d: dx * dx + dz * dz, m });
       }
-      if (!cerca.length && !client.userData?.mobsVistos) continue;
-      (client.userData ??= {}).mobsVistos = cerca.length;
+      if (env.size > this.mobs.size * 2 + 50) for (const id of env.keys()) if (!this.mobs.has(id)) env.delete(id);
+      if (!cerca.length) continue;
       cerca.sort((a, b) => a.d - b.d);
-      const lista = cerca.slice(0, LIMITES.mobsFoto).map(({ m }) => ({
-          id: m.id,
-          x: m.pos[0],
-          y: m.pos[1],
-          z: m.pos[2],
-          giro: cuantGiro(m.giroObj ?? m.giro),
-          est: Math.max(0, MOB_ESTADOS.indexOf(m.est))
-        })),
+      const lista = cerca.slice(0, LIMITES.mobsFoto).map(({ m }) => {
+          env.set(m.id, { k: m._clave, t });
+          return m._foto;
+        }),
         b = codificarMobs(t, lista);
       client.sendBytes(BYTES.mobs, b);
       ESTADISTICAS.mobsBytes += b.byteLength;

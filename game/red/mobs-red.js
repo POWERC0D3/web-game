@@ -4,7 +4,7 @@
    - Al entrar en la sala se quitan los mobs de aquí y se avisa al servidor de los focos que se conocen (los del
      terreno cargado y los fijos del mapa, MOB_FIJOS), cada uno con la rejilla de alturas de alrededor (el servidor no
      tiene el terreno). Él los llena y los mueve.
-   - Llegan ~10 fotos por segundo con los cercanos (posición, giro, estado). Cada mob del servidor es un mob de aquí
+   - Llegan ~10 fotos por segundo con los cercanos que han cambiado (los quietos, una vez por segundo). Cada mob del servidor es un mob de aquí
      (m.red, con sus piezas de siempre) que se dibuja ~MOBR_RETRASO ms en el pasado, entre dos fotos (mobRedMover, desde
      el paso de su tipo: así el aplastón, los sonidos y la sombra son los de siempre). Su tipo, opciones y vida, del
      estado de la sala.
@@ -176,8 +176,11 @@ function mobsRedFoto(b) {
       MOBR.porId.set(o.id, m);
     }
     const B = m.buf;
-    if (B.length && t - B[B.length - 1].t > 1000) B.length = 0; // (estuvo fuera de la vista: de golpe)
-    if ((B.length && t <= B[B.length - 1].t) || t < (m.esperar ?? 0)) continue;
+    if (B.length && t - B[B.length - 1].t > 1600) B.length = 0; // (estuvo fuera de la vista: de golpe)
+    // (quieto, el servidor no lo manda: que siga quieto hasta justo antes de esta, no que se mueva despacio desde allí)
+    const u = B[B.length - 1];
+    if ((u && t <= u.t) || t < (m.esperar ?? 0)) continue;
+    if (u && t - u.t > 150) B.push({ ...u, t: t - 100 });
     B.push({ t, x: o.x, y: o.y, z: o.z, giro, est });
     if (B.length > 12) B.shift();
   }
