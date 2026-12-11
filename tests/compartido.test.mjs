@@ -101,7 +101,8 @@ test('cuantizar: posición al centímetro, giro y estado', () => {
     anim: 'planea',
     suelo: false,
     agua: true,
-    golpe: false
+    golpe: false,
+    tp: false
   });
 });
 

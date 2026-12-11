@@ -5,11 +5,24 @@
      comprueba y, si ya hay otro igual en la sala, se le añade #1234.
    - Estado (lo lento, por diferencias): los jugadores { id corto, nombre, personaje }.
    - Hora: el cliente manda { t } y recibe { t, s } (su hora y la del servidor), para su reloj común.
+   - Posiciones (lo rápido, en binario: compartido/protocolo.js): cada cliente manda su ESTADO ~20 veces por segundo
+     (se vigila: vigilarPose) y recibe 20 veces por segundo una FOTO con los jugadores cercanos (a ≤ radioCeldas celdas
+     de 16 m, los LIMITES.cercanos más cercanos), sin él mismo.
    - Si alguien se cae, se le guarda el sitio 20 s (allowReconnection). */
 import { Room, ServerError } from '@colyseus/core';
 import { schema, t, MapSchema } from '@colyseus/schema';
-import { PROTO, TXT, LIMITES, nombreValido } from '../../compartido/protocolo.js';
-import { vigilarHora } from '../vigilar.js';
+import {
+  PROTO,
+  TXT,
+  LIMITES,
+  HZ,
+  BYTES,
+  nombreValido,
+  decodificarEstado,
+  codificarFoto
+} from '../../compartido/protocolo.js';
+import { BIT } from '../../compartido/cuantizar.js';
+import { vigilarHora, vigilarPose } from '../vigilar.js';
 import { ESTADISTICAS } from '../estadisticas.js';
 
 export const Jugador = schema(
@@ -35,6 +48,8 @@ export class SalaMundo extends Room {
   /** @type {any} */
   state = new EstadoMundo();
   sigId = 1;
+  /** @type {Map<string, { x: number, y: number, z: number, giro: number, estado: number, fase: number, t: number, tpT?: number, malas: number, avisoT: number }>} */
+  poses = new Map(); // por sessionId (no va en el estado de Colyseus: es lo rápido)
 
   /** @param {{ mapa?: string }} opc */
   onCreate(opc) {
@@ -46,6 +61,8 @@ export class SalaMundo extends Room {
       if (!vigilarHora(client)) return;
       client.send(TXT.hora, { t: Number(m?.t) || 0, s: Date.now() });
     });
+    this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
+    this.clock.setInterval(() => this.mandarFotos(), 1000 / HZ);
   }
 
   /** @param {any} client @param {{ nombre?: string, proto?: number, pj?: number }} opc */
@@ -82,8 +99,60 @@ export class SalaMundo extends Room {
     if (j) j.conectado = true;
   }
 
+  /** @param {any} client @param {Uint8Array} b */
+  recibirEstado(client, b) {
+    const e = decodificarEstado(new Uint8Array(b.buffer, b.byteOffset, b.byteLength)),
+      antes = this.poses.get(client.sessionId),
+      ahora = Date.now();
+    if (!e) return;
+    const mal = vigilarPose(antes, e, ahora);
+    if (mal) {
+      // no se acepta (los demás lo ven donde estaba); se avisa en el registro como mucho una vez por segundo
+      if (antes && ahora - antes.avisoT > 1000) {
+        antes.avisoT = ahora;
+        console.warn(`[${this.state.mapa}] ${this.state.jugadores.get(client.sessionId)?.nombre}: ${mal}`);
+      }
+      if (antes) antes.malas++;
+      return;
+    }
+    this.poses.set(client.sessionId, {
+      ...e,
+      t: ahora,
+      tpT: e.estado & BIT.tp ? ahora : antes?.tpT,
+      malas: antes?.malas ?? 0,
+      avisoT: antes?.avisoT ?? 0
+    });
+  }
+
+  // a cada uno, los cercanos (sin él), los más cercanos primero
+  mandarFotos() {
+    if (!this.poses.size) return;
+    const R = LIMITES.radioCeldas * 16,
+      t = Date.now(),
+      todos = [];
+    for (const [sid, p] of this.poses) {
+      const j = this.state.jugadores.get(sid);
+      if (j) todos.push({ sid, p, id: j.id });
+    }
+    for (const client of this.clients) {
+      const yo = this.poses.get(client.sessionId);
+      if (!yo) continue;
+      const cerca = [];
+      for (const o of todos) {
+        if (o.sid === client.sessionId) continue;
+        const dx = Math.abs(o.p.x - yo.x),
+          dz = Math.abs(o.p.z - yo.z);
+        if (dx <= R && dz <= R) cerca.push({ d: dx * dx + dz * dz, o });
+      }
+      cerca.sort((a, b) => a.d - b.d);
+      const lista = cerca.slice(0, LIMITES.cercanos).map(({ o }) => ({ id: o.id, ...o.p }));
+      client.sendBytes(BYTES.foto, codificarFoto(t, lista));
+    }
+  }
+
   /** @param {any} client */
   onLeave(client) {
+    this.poses.delete(client.sessionId);
     const j = this.state.jugadores.get(client.sessionId);
     if (!j) return;
     this.state.jugadores.delete(client.sessionId);

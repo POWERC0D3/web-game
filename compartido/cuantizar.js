@@ -19,13 +19,13 @@ export const descuantFase = n => (n / 256) * TAU;
 
 /** Lo que hace el personaje, en los 4 bits bajos del byte de estado. */
 export const ANIM = { quieto: 0, anda: 1, salta: 2, cae: 3, planea: 4, sentado: 5, duerme: 6 };
-/** Banderas, en los 4 bits altos. */
-export const BIT = { suelo: 16, agua: 32, golpe: 64 };
+/** Banderas, en los 4 bits altos. tp: ha saltado de sitio (portal, traspaso, /tp): no interpolar. */
+export const BIT = { suelo: 16, agua: 32, golpe: 64, tp: 128 };
 const ANIM_NOMBRE = Object.fromEntries(Object.entries(ANIM).map(([k, v]) => [v, k]));
 
 /**
  * @param {keyof typeof ANIM} anim
- * @param {{ suelo?: boolean, agua?: boolean, golpe?: boolean }} [banderas]
+ * @param {{ suelo?: boolean, agua?: boolean, golpe?: boolean, tp?: boolean }} [banderas]
  */
 export function cuantEstado(anim, banderas = {}) {
   let n = ANIM[anim] ?? 0;
@@ -38,6 +38,7 @@ export function descuantEstado(n) {
     anim: ANIM_NOMBRE[n & 15] ?? 'quieto',
     suelo: !!(n & BIT.suelo),
     agua: !!(n & BIT.agua),
-    golpe: !!(n & BIT.golpe)
+    golpe: !!(n & BIT.golpe),
+    tp: !!(n & BIT.tp)
   };
 }

@@ -3,7 +3,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from '@colyseus/sdk';
 import { arrancarServidor } from '../servidor/arrancar.js';
-import { PROTO, TXT } from '../compartido/protocolo.js';
+import { PROTO, TXT, BYTES, codificarEstado, decodificarFoto } from '../compartido/protocolo.js';
+import { cuantEstado, BIT } from '../compartido/cuantizar.js';
 
 const PUERTO = 25670,
   URL = `ws://localhost:${PUERTO}`;
@@ -53,4 +54,33 @@ test('servidor: cada mapa, su sala', async () => {
   assert.notEqual(a.roomId, b.roomId);
   await a.leave();
   await b.leave();
+});
+test('servidor: posiciones (fotos con los cercanos) y vigilancia', async () => {
+  const a = await entrar({ nombre: 'Cerca' }),
+    b = await entrar({ nombre: 'Otro' }),
+    c = await entrar({ nombre: 'Lejos' }),
+    fotos = [];
+  a.onMessage(BYTES.foto, f => fotos.push(decodificarFoto(f)));
+  const pose = (x, z, tp = false) => ({ x, y: 1, z, giro: 0, estado: cuantEstado('anda', { tp }), fase: 0 });
+  a.sendBytes(BYTES.estado, codificarEstado(0, pose(0, 0)));
+  b.sendBytes(BYTES.estado, codificarEstado(0, pose(3, 4)));
+  c.sendBytes(BYTES.estado, codificarEstado(0, pose(500, 0)));
+  await espera(300);
+  const idB = b.state.jugadores.get(b.sessionId).id,
+    ult = () => fotos[fotos.length - 1];
+  assert.ok(fotos.length >= 3);
+  assert.deepEqual(
+    ult().lista.map(p => p.id),
+    [idB]
+  );
+  assert.equal(ult().lista[0].x, 3);
+  // un salto de 100 m sin aviso no vale; con la bandera tp, sí
+  b.sendBytes(BYTES.estado, codificarEstado(1, pose(100, 4)));
+  await espera(200);
+  assert.equal(ult().lista[0].x, 3);
+  b.sendBytes(BYTES.estado, codificarEstado(2, pose(10, 4, true)));
+  await espera(200);
+  assert.equal(ult().lista[0].x, 10);
+  assert.ok(ult().lista[0].estado & BIT.tp);
+  await Promise.all([a.leave(), b.leave(), c.leave()]);
 });

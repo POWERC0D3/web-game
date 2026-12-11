@@ -359,3 +359,18 @@ los títeres andando, saltando y planeando a menos de 8 m, 7 s por medida (perfi
   en la CPU cuando hay orden propio, estilo pixel o capas, que el juego usa siempre. No se ha tocado el motor.
 - Si hiciera falta bajar: los títeres quietos o lejanos (más de ~15 m), cada 2–3 fotogramas; menos detalle de lejos;
   límite de títeres en los ajustes gráficos. Más allá de 45 m de la cámara ya no se vuelven a estampar.
+
+### B2: jugadores remotos (15 bots, 11 de diciembre de 2026)
+
+15 bots en Node (`scripts/bots.mjs`) en la sala de la isla, andando, saltando y planeando a menos de 7 m; el navegador
+los recibe a 20 Hz, los interpola 100 ms en el pasado y los dibuja como títeres. 7 s por medida:
+
+| Remotos | Fotograma medio | p99 | CPU (hilo principal) | De ella, títeres | Subido a la GPU por fotograma | GPU |
+|---|---|---|---|---|---|---|
+| 0 | 6,7 ms | 17,7 ms | 4,3 ms | — | 4,0 MB | 6,3 ms |
+| 15 | 8,0 ms | 23,5 ms | 7,0 ms | 2,2 ms | 8,8 MB | 7,4 ms |
+
+- Lo mismo que los títeres de A1: la red (recibir, interpolar) no se nota frente a estamparlos.
+- Bajada: una foto con 15 son 261 bytes (6 + 17 por jugador) → **5,2 KB/s** a 20 Hz; subida, 18 bytes × 20 = 0,36 KB/s.
+- Suavidad: el títere se mueve en todos los fotogramas (ninguno parado entre fotos), a pasos de 6 mm de media.
+

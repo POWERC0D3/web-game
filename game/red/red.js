@@ -72,6 +72,7 @@ async function redConectar(url = redUrl(), mapa = redMapa()) {
   }
 }
 function redSala(sala, mapa) {
+  remotosQuitarTodos(); // (los ids cortos son de cada sala)
   RED.sala = sala;
   RED.mapa = mapa;
   RED.estado = 'conectado';
@@ -115,6 +116,7 @@ function redHora() {
 }
 // cada fotograma (desde bucle.js)
 function redPaso(dt) {
+  remotosPaso(dt);
   if (RED.estado !== 'conectado') return;
   if ((RED.horaT += dt) > 10) redHora();
 }

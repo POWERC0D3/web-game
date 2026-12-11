@@ -9,6 +9,7 @@ import { cuantPos, descuantPos } from './cuantizar.js';
 export const PROTO = 1;
 export const MSG = { ESTADO: 1, FOTO: 2 };
 export const TXT = { hora: 'hora', chat: 'chat', aviso: 'aviso' };
+export const BYTES = { estado: 'e', foto: 'f' }; // (los tipos con los que viajan los mensajes binarios)
 export const HZ = 20; // posiciones por segundo, en los dos sentidos
 
 export const LIMITES = {

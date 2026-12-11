@@ -1,6 +1,8 @@
 // @ts-check
 /* Vigilar lo que mandan los clientes (aunque cada uno diga dónde está, el servidor pone límites).
    Colyseus ya echa a quien mande más de LIMITES.mensajesPorSeg mensajes por segundo (maxMessagesPerSecond). */
+import { LIMITES } from '../compartido/protocolo.js';
+import { BIT } from '../compartido/cuantizar.js';
 
 /** @type {WeakMap<object, number>} */
 const ultimaHora = new WeakMap();
@@ -11,4 +13,28 @@ export function vigilarHora(client) {
   if (ahora - antes < 1000) return false;
   ultimaHora.set(client, ahora);
   return true;
+}
+
+export const TP_CADA = 2000; // ms mínimos entre dos saltos de sitio (portal, traspaso)
+
+/**
+ * ¿Vale esta posición nueva? Mira la distancia en horizontal desde la anterior frente al tiempo que ha pasado (con
+ * margen por los mensajes que llegan juntos) y los saltos de sitio (con la bandera tp, y no más de uno cada TP_CADA).
+ * Devuelve null si vale, o el motivo si no.
+ * @param {{ x: number, z: number, t: number, tpT?: number } | undefined} antes
+ * @param {{ x: number, y: number, z: number, estado: number }} nueva
+ * @param {number} ahora
+ */
+export function vigilarPose(antes, nueva, ahora) {
+  if (![nueva.x, nueva.y, nueva.z].every(Number.isFinite)) return 'posición rota';
+  if (!antes) return null;
+  const d = Math.hypot(nueva.x - antes.x, nueva.z - antes.z),
+    dt = Math.max(0, ahora - antes.t) / 1000;
+  if (nueva.estado & BIT.tp) {
+    if (ahora - (antes.tpT ?? -Infinity) < TP_CADA && d > LIMITES.saltoMax) return 'demasiados saltos de sitio';
+    return null;
+  }
+  if (d > LIMITES.saltoMax && d > LIMITES.velMax * (dt + 0.25)) return `salto de ${d.toFixed(1)} m sin aviso`;
+  if (d > LIMITES.velMax * (dt + 0.25)) return `demasiado rápido (${(d / Math.max(dt, 0.05)).toFixed(1)} m/s)`;
+  return null;
 }

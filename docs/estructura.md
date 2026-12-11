@@ -12,7 +12,7 @@ engine/                    la parte del motor Ink Studio que usamos (MIT) + camb
 servidor/                  el servidor del online (Node + Colyseus): npm run online [puerto]. arrancar.js (salas y /salud),
                            salas/mundo.js (la sala de un mapa), vigilar.js (límites), estadisticas.js
 vendor/                    el cliente de Colyseus para el navegador (generado: lo copia scripts/build.mjs de node_modules)
-scripts/bots.mjs           bots del online: clientes de Colyseus en Node (npm run bots -- 5 --mapa prueba)
+scripts/bots.mjs           bots del online: clientes de Colyseus en Node que andan en corro (npm run bots -- 5 --mapa prueba --centro x,y,z)
 compartido/                módulos ES puros (sin DOM ni motor) que usan el juego y el servidor: azar con semilla, reloj
                            común (hora y clima), cuantización y protocolo de red. Los importa game/nucleo/utilidades.js
 scripts/build.mjs          junta game/ en game-app.mjs (lo que carga index.html) y llama a novedades.mjs
@@ -117,6 +117,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Lo guardado (el único sitio que toca `localStorage`): dos grupos con su versión, **equipo** (gráficos, sonido, música, voz, estilo, chat, depurar, banco: se queda en el navegador) y **progreso** (personaje, grimorio, llaves, isla propia, entidades de cada mapa, posición: irá al servidor). Cada clave va como `isla-<grupo>.<clave>`; al arrancar se lee todo a memoria (`GUARDADO`) y se pasan a su grupo las claves sueltas de antes. `guardadoLeer`, `guardadoJSON`, `guardadoPoner`, `guardadoQuitar`, `guardadoClaves`, `guardadoGrupo` (un grupo entero como objeto). Una clave nueva de progreso: añadirla a `GUARDADO_PROGRESO` | `game/nucleo/guardar.js` |
 | Arranque, estado global, bucle principal | `game/nucleo/` |
 | La red (la única parte del juego que conoce Colyseus): sin servidor, en solitario (`RED.estado` `solo`); conecta con `/online on` (el servidor de este equipo, :2567), `/online ws://…`, `?servidor=…` en la dirección o, sin pedirlo, en la web del juego (`RED_POR_DEFECTO`). Entra en la sala `mundo` de su mapa con su nombre (`/nombre`, guardado en el progreso), su personaje y la versión del protocolo; pone en hora el reloj común cada 10 s; si se cae, Colyseus reintenta y, si no, se sigue en solitario. El resto del juego usa `redEnviar`, `redBytes`, `redAlRecibir`, `redJugadores`. `/ping` | `game/red/red.js` |
+| Los otros jugadores: tu estado sale 20 veces por segundo (ESTADO; con la bandera tp si saltas más de 5 m); de cada FOTO del servidor (los cercanos), cada remoto guarda un búfer con la hora común y se dibuja 100 ms en el pasado entre dos fotos (o en línea recta, como mucho 250 ms, si faltan; un salto se pone sin interpolar). Cada remoto es un títere con su personaje y su nombre (gris si se le ha caído la conexión) y está en `jugadores` (`r<id>`); se quita si deja de llegar 1,2 s. Medir: `REM` (fotos y bytes) | `game/red/remotos.js` |
 
 ## Rendimiento
 
