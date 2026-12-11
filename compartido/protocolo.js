@@ -7,7 +7,7 @@
 import { cuantPos, descuantPos } from './cuantizar.js';
 import { CLIMA_PESOS } from './reloj.js';
 
-export const PROTO = 8;
+export const PROTO = 9;
 export const MSG = { ESTADO: 1, FOTO: 2, MOBS: 3 };
 export const TXT = {
   hora: 'hora',
@@ -19,12 +19,16 @@ export const TXT = {
   cielo: 'cielo',
   hab: 'hab',
   mob: 'mob',
-  ent: 'ent'
+  ent: 'ent',
+  gesto: 'gesto',
+  pj: 'pj'
 };
 export const BYTES = { estado: 'e', foto: 'f', mobs: 'm' }; // (los tipos con los que viajan los mensajes binarios)
 export const CLIMAS = Object.keys(CLIMA_PESOS); // los climas que se pueden fijar en una sala
 export const HZ = 20; // posiciones por segundo, en los dos sentidos
 export const HZ_MOBS = 10; // fotos de los mobs por segundo
+// la pose de los gestos (saludar, aburrirse, sentarse, dormir…), lo que se suma a la animación: viaja como lista
+export const GESTO_CAMPOS = ['dy', 'ox', 'oz', 'pitch', 'roll', 'yaw', 'sx', 'sy', 'legL', 'legR', 'hood', 'cape'];
 
 export const LIMITES = {
   nombre: /^[\p{L}\p{N}_]{3,16}$/u,

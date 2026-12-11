@@ -316,3 +316,18 @@ test('servidor: puesto a mano (entidades y mobs)', async () => {
   assert.equal(b.state.mobs.size, 0);
   await Promise.all([a.leave(), b.leave()]);
 });
+test('servidor: gestos (a los demás) y cambio de personaje (en el estado)', async () => {
+  const a = await entrar({ nombre: 'Saluda' }, 'gestos'),
+    b = await entrar({ nombre: 'Mira' }, 'gestos'),
+    vistos = [];
+  b.onMessage(TXT.gesto, m => vistos.push(m));
+  a.send(TXT.gesto, { g: [0.1, 0, 0, 0.3] });
+  a.send(TXT.gesto, { g: [9] }); // (demasiado grande: no)
+  a.send(TXT.pj, { pj: 3 });
+  a.send(TXT.pj, { pj: 1.5 }); // (no)
+  await espera(250);
+  const idA = a.state.jugadores.get(a.sessionId).id;
+  assert.deepEqual(vistos, [{ id: idA, g: [0.1, 0, 0, 0.3] }]);
+  assert.equal(b.state.jugadores.get(a.sessionId).pj, 3);
+  await Promise.all([a.leave(), b.leave()]);
+});

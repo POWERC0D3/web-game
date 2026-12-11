@@ -3,7 +3,8 @@
    articulación: cuerpo (con la cara), falda, capucha, piernas y los dos trozos de capa; el parapente es uno para todos.
    Un títere es una entidad por pieza (no choca, no se guarda, no se elige en el editor) que se vuelve a estampar cada
    fotograma con su matriz, con la misma cuenta que la animación de tu personaje (actualizar/16-personaje.part.js),
-   más sencilla: andar, saltar, caer y planear, sin gestos ni muelles de verdad.
+   más sencilla: andar, saltar, caer y planear, sin muelles de verdad; los gestos llegan hechos (t.gestoObj: la pose
+   que se suma a la animación, ver red/gestos-red.js).
    Quien lo mueve solo pone t.pos, t.face (o nada: mira hacia donde va), t.suelo y t.planea; la velocidad sale sola
    de cómo cambia la posición, o de t.velObj si la sabe (los remotos: la de su tramo entre dos posiciones, sin el
    temblor de los fotogramas). titereCrear, titereBorrar, titeresPaso (cada fotograma, desde bucle.js). */
@@ -56,6 +57,7 @@ function titereCrear({ pj = 0, pos, face = 0, nombre = '' }) {
     t = {
       id: 'tit-' + titSig++,
       pj: c.id,
+      pjN: pj,
       an: c.anim,
       nombre,
       pos: [...pos],
@@ -69,6 +71,8 @@ function titereCrear({ pj = 0, pos, face = 0, nombre = '' }) {
       fase: Math.random() * TAU,
       flut: Math.random() * TAU,
       k: { lean: 0, sk: 0, sr: 0, hp: 0, hr: 0, p1: 0.26, r1: 0, p2: 0.2, planeo: 0 },
+      gesto: PROTOCOLO.GESTO_CAMPOS.map(() => 0), // la pose de los gestos (la de ahora, hacia t.gestoObj)
+      gestoObj: null,
       piezas: {},
       mapa
     };
@@ -170,6 +174,11 @@ function titPosar(t, time, dt) {
   const flut = Math.sin(time * 7.3 + t.flut * 0.5) * 0.06 + Math.sin(time * 11.1 + t.flut) * 0.03,
     s = Math.abs(Math.sin(t.fase));
   suave('lean', clamp(sp * 0.045, -0.25, 0.4));
+  // los gestos (saludar, sentarse, dormir…: lo que manda su dueño, GESTO_CAMPOS), suavizados
+  const kg = 1 - Math.exp(-10 * dt),
+    G_ = t.gesto;
+  for (let j = 0; j < G_.length; j++) G_[j] = lerp(G_[j], t.gestoObj?.[j] ?? 0, kg);
+  const [gdy, gox, goz, gpitch, groll, gyaw, gsx, gsy, glegL, glegR, ghood, gcape] = G_;
   const bob = t.suelo ? s * AN.bob * mv01 + s * s * AN.hop * mv01 : 0,
     stretch =
       1 +
@@ -180,10 +189,14 @@ function titPosar(t, time, dt) {
     sqx = 1 / Math.sqrt(sq),
     sway = AN.sway * Math.sin(t.fase) * mv01;
   const YB = mul(
-      rotM([0, 1, 0], t.face),
-      mul(titRx(k.lean * AN.lean), mul(titRz(sway), [sqx, 0, 0, 0, sq, 0, 0, 0, sqx]))
+      rotM([0, 1, 0], t.face + gyaw),
+      mul(
+        titRx(k.lean * AN.lean + gpitch),
+        mul(titRz(sway + groll), [sqx * (1 + gsx), 0, 0, 0, sq * (1 + gsy), 0, 0, 0, sqx * (1 + gsx)])
+      )
     ),
-    HP = [t.pos[0], t.pos[1] + bob, t.pos[2]],
+    gof = [Math.cos(t.face) * gox + Math.sin(t.face) * goz, -Math.sin(t.face) * gox + Math.cos(t.face) * goz],
+    HP = [t.pos[0] + gof[0], t.pos[1] + bob + gdy, t.pos[2] + gof[1]],
     en = o => {
       const w = mv(YB, o);
       return [HP[0] + w[0], HP[1] + w[1], HP[2] + w[2]];
@@ -200,7 +213,7 @@ function titPosar(t, time, dt) {
     clamp(-0.1 - sp * 0.12 - Math.max(0, -vy) * 0.1 + Math.max(0, vy) * 0.08, -1, 0.5) + stepW * 0.12 + flut * 0.5,
     8
   );
-  titPieza(P.capucha, mul(YB, titRx(k.hp * (AN.stiff ? 0.4 : 1))), en(TIT_ART.capucha));
+  titPieza(P.capucha, mul(YB, titRx(k.hp * (AN.stiff ? 0.4 : 1) + ghood)), en(TIT_ART.capucha));
   // piernas
   const swg = t.suelo ? Math.sin(t.fase) * 0.75 * mv01 : -0.5;
   for (const [n, sg] of [
@@ -209,7 +222,10 @@ function titPosar(t, time, dt) {
   ])
     titPieza(
       P[n],
-      mul(YB, titRx((t.suelo ? swg * sg : swg * (sg > 0 ? 1 : 0.4)) * (AN.stiff ? 0.55 : 1))),
+      mul(
+        YB,
+        titRx((t.suelo ? swg * sg : swg * (sg > 0 ? 1 : 0.4)) * (AN.stiff ? 0.55 : 1) + (sg > 0 ? glegL : glegR))
+      ),
       en(TIT_ART[n])
     );
   // capa en dos trozos: el aire la levanta al avanzar y al caer
@@ -221,7 +237,7 @@ function titPosar(t, time, dt) {
   suave('p2', clamp(0.08 + k.p1 * 0.45 + sp * 0.12 + flut * 1.4, -0.4, 1), 8);
   const c1 = TIT_ART.capa1,
     c2 = TIT_ART.capa2,
-    R1 = mul(YB, titRx(k.p1)),
+    R1 = mul(YB, titRx(k.p1 + gcape)),
     P1 = en(c1),
     d12 = mv(R1, [c2[0] - c1[0], c2[1] - c1[1], c2[2] - c1[2]]);
   titPieza(P.capa1, R1, P1);

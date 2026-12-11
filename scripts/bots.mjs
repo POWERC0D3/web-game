@@ -31,6 +31,7 @@ export async function botEntrar(
   sala.onMessage(TXT.hab, () => {}); // (lo que lanzan los demás y los cambios de hora: los bots no lo usan)
   sala.onMessage(TXT.cielo, () => {});
   sala.onMessage(TXT.mob, () => {});
+  sala.onMessage(TXT.gesto, m => (bot.gesto = m));
   sala.onMessage(BYTES.mobs, b => (bot.mobsBytes = (bot.mobsBytes ?? 0) + b.byteLength));
   sala.onMessage(TXT.hora, m => reloj.muestra(m.t, m.s, Date.now()));
   sala.onMessage(BYTES.foto, b => {

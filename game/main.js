@@ -83,6 +83,7 @@
 //@include red/habilidades-red.js
 //@include red/mobs-red.js
 //@include red/ents-red.js
+//@include red/gestos-red.js
 //@include ui/mapa-mundo.js
 //@include ui/viaje.js
 //@include editor/editor.js

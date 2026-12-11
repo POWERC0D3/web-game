@@ -15,6 +15,7 @@
      la pone en puertas (todos la ven abierta); responde { id, nueva } a quien la abrió. Se cierra al vaciarse.
    - Cielo: { dia?, parada?, clima? } → cambia la hora o el clima de toda la sala (en el estado) y se avisa a los
      demás { id, … } (vigilarCielo: dos por segundo).
+   - Gesto: { g } (GESTO_CAMPOS) → a los demás con su id. Personaje: { pj } → en el estado.
    - Habilidad: { h, f?, x, y, z, a, d?, t } → a los demás con el id de quien la lanzó (vigilarHab).
    - Entidades: { id, datos } o { id, borrar } → en ents (los demás las ponen igual; vigilarEnt).
    - Mobs: los mueve el servidor (servidor/mobs.js): focos y golpes por TXT.mob, fotos de mobs a HZ_MOBS.
@@ -45,7 +46,8 @@ import {
   vigilarCielo,
   vigilarHab,
   vigilarMob,
-  vigilarEnt
+  vigilarEnt,
+  vigilarGesto
 } from '../vigilar.js';
 import { diaEn } from '../../compartido/reloj.js';
 import { instanciaAlCerrar } from '../instancias.js';
@@ -171,6 +173,17 @@ export class SalaMundo extends Room {
       const j = this.state.jugadores.get(client.sessionId),
         h = j && vigilarHab(client, m, this.poses.get(client.sessionId));
       if (h) this.broadcast(TXT.hab, { id: j.id, ...h }, { except: client });
+    });
+    // gestos (a los demás) y cambio de personaje (en el estado)
+    this.onMessage(TXT.gesto, (client, m) => {
+      const j = this.state.jugadores.get(client.sessionId),
+        g = j && vigilarGesto(client, m, 'gesto');
+      if (g) this.broadcast(TXT.gesto, { id: j.id, ...g }, { except: client });
+    });
+    this.onMessage(TXT.pj, (client, m) => {
+      const j = this.state.jugadores.get(client.sessionId),
+        g = j && vigilarGesto(client, m, 'pj');
+      if (g) j.pj = g.pj;
     });
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
     // 20 fotos por segundo de media: con un temporizador más fino y la hora de la siguiente (en Windows los

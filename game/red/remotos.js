@@ -185,6 +185,11 @@ function remotosPaso(dt) {
     r.rt = rt;
     for (let a = 0; a < 3; a++) r.err[a] *= ks;
     const pos = [d.x + r.err[0], d.y + r.err[1], d.z + r.err[2]];
+    // (si ha cambiado de personaje, su títere se rehace con el nuevo)
+    if (r.tit && TITERES.has(r.tit.id) && r.tit.pjN !== r.jug.pj) {
+      titereBorrar(r.tit);
+      r.tit = null;
+    }
     if (!r.tit || !TITERES.has(r.tit.id)) {
       r.tit = titereCrear({ pj: r.jug.pj, pos, face: d.face, nombre: r.jug.nombre });
       jugadores.set('r' + r.id, r.obj);

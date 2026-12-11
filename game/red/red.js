@@ -200,6 +200,7 @@ function redPaso(dt) {
   if (RED.estado === 'conectado' && (RED.horaT += dt) > 10) redHora();
   chatRedGente();
   habRedPaso(dt);
+  gestosRedPaso();
   // para el medidor de arriba a la izquierda: ping y paquetes por segundo
   const P = RED.paq;
   if ((P.t += dt) >= 1) {

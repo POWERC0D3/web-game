@@ -241,3 +241,23 @@ export function vigilarEnt(client, m, pose) {
   for (const k of ENT_CAMPOS) if (d[k] !== undefined) limpio[k] = k === 'visible' ? !!d[k] : d[k];
   return { id: m.id, datos: JSON.stringify(limpio) };
 }
+
+/** @type {WeakMap<object, Record<string, { t: number, n: number }>>} */
+const gestosCuenta = new WeakMap();
+/**
+ * Un gesto (la pose que se suma a la animación: GESTO_CAMPOS, en ese orden) o un cambio de personaje. Gestos: 8 por
+ * segundo como mucho, números pequeños (±4). Personaje: 0–255, dos por segundo. Devuelve lo limpio o null.
+ * @param {object} client @param {any} m @param {'gesto' | 'pj'} tipo
+ */
+export function vigilarGesto(client, m, tipo) {
+  const ahora = Date.now(),
+    cuentas = gestosCuenta.get(client) ?? {},
+    c = (cuentas[tipo] ??= { t: ahora, n: 0 });
+  if (ahora - c.t > 1000) [c.t, c.n] = [ahora, 0];
+  gestosCuenta.set(client, cuentas);
+  if (++c.n > (tipo === 'pj' ? 2 : 8)) return null;
+  if (tipo === 'pj') return Number.isInteger(m?.pj) && m.pj >= 0 && m.pj <= 255 ? { pj: m.pj } : null;
+  const g = m?.g;
+  if (!Array.isArray(g) || g.length > 16 || !g.every(x => fin(x) && Math.abs(Number(x)) <= 4)) return null;
+  return { g: g.map(Number) };
+}
