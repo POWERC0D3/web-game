@@ -1,5 +1,25 @@
 # Cambios
 
+## 0.4 — 11 de diciembre de 2026
+
+- New: terreno por celdas, generado en otros hilos y cargado alrededor tuyo
+- New: mundo «principal» (Las tierras de abajo, 1280 m)
+- New: bajas al mundo tirándote de tu isla, entre nubes en 3D
+- New: corrientes de viento que te suben a tu isla por una tormenta
+- New: agua, luces, sonidos y mobs en las celdas del terreno
+- New: editor de terreno: esculpir, pintar material y poner agua
+- New: mundos guardados en archivos (/mundo, npm run serve)
+- New: portal de viaje y pantalla de viaje entre zonas
+- New: bruma en el borde y mapa del mundo en 2D
+- New: tu isla partida en trozos que se pueden bloquear (/isla)
+- New: instancias: salas temporales que se generan con una semilla
+- New: puerta con candado y llaves; dentro, cofres con premio
+- New: tres instancias: «Cañones», «Flores gigantes» y «Orbes en el cielo»
+- New: entrar y salir de una instancia por la luz, sin pantalla de carga
+- New: mapa de calor de splats (/ver calor) y herramientas de medida (/stream, /ruta)
+- Buff: ordenar cuesta según lo que se ve, no según el tamaño del mundo
+- Fix: la primera bajada y la primera instancia ya no dan un tirón
+
 ## 0.3 — 10 de diciembre de 2026
 
 - New: mapa de prueba, aparte de la isla (/tp mapa prueba)
