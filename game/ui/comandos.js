@@ -673,6 +673,13 @@ cmd(
   },
   () => ['crear', 'salir', 'lista', 'estado', 'tipos', ...Object.keys(INST_TIPOS)]
 );
+cmd(['llave', 'llaves'], '/llave [n]', 'cuántas llaves tienes; con un número, te da (o quita) esas', ([n]) => {
+  if (n !== undefined) {
+    if (!Number.isFinite(+n)) return 'Uso: /llave [n]';
+    llavesCambiar(Math.round(+n));
+  }
+  return `Tienes ${LLAVES.n} llave${LLAVES.n === 1 ? '' : 's'}.`;
+});
 cmd(['mapa', 'mapas'], '/mapa [quitar]', 'en qué mapa estás y qué hay cargado; «quitar» vacía el de prueba', ([a]) => {
   if (a && sinTilde(a) === 'quitar') {
     if (mapaEn(hero.x, hero.z) === 'prueba') irAMapa('isla');

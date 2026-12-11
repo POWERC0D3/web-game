@@ -144,11 +144,11 @@ function instOlvidar(id) {
 }
 
 /* ---------------- entrar y salir ---------------- */
-function instEntrar(I) {
+// (vuelta: a dónde se vuelve al salir; si no, adonde estás ahora o, desde otra instancia, a donde se entró a la primera)
+function instEntrar(I, vuelta = null) {
   if (ZONA.viaje) return false;
   const aqui = instAqui();
-  // (desde otra instancia, se vuelve a donde se entró a la primera)
-  I.vuelta = aqui ? aqui.vuelta : { zona: ZONA.actual, pos: [hero.x, hero.y, hero.z] };
+  I.vuelta = vuelta || (aqui ? aqui.vuelta : { zona: ZONA.actual, pos: [hero.x, hero.y, hero.z] });
   return zonaIr(I.id);
 }
 function instSalir() {
@@ -224,6 +224,7 @@ function instPremio(I, k) {
       1.2
     );
   Snd.chime();
+  if (C.premio === 'llave') llavesCambiar(1);
   toast(C.premio === 'llave' ? '¡Una llave!' : '¡Un puñado de cristales brillantes!');
 }
 // cada fotograma: lo que se mueve dentro (tapas que se abren)
@@ -251,8 +252,9 @@ function instPaso(dt) {
 
 /* ---------------- F dentro: la salida y los cofres ---------------- */
 function instZona() {
+  if (ZONA.viaje || ED.on) return null;
   const I = instAqui();
-  if (ZONA.viaje || ED.on || !I) return null;
+  if (!I) return puertaZona();
   const k = instCofreCerca(I);
   if (k >= 0) return 'inst:cofre:' + k;
   for (const e of ENTS.values())
@@ -266,11 +268,21 @@ function instZona() {
   return null;
 }
 const instTexto = z =>
-  z === 'inst:salir' ? '<kbd>F</kbd> Salir de aquí' : z.startsWith('inst:cofre:') ? '<kbd>F</kbd> Abrir el cofre' : '';
+  z === 'inst:salir'
+    ? '<kbd>F</kbd> Salir de aquí'
+    : z.startsWith('inst:cofre:')
+      ? '<kbd>F</kbd> Abrir el cofre'
+      : z.startsWith('inst:puerta:')
+        ? puertaTexto()
+        : '';
 function instUsar(z) {
   const I = instAqui();
   if (z === 'inst:salir') instSalir();
   else if (I && z.startsWith('inst:cofre:')) instCofreAbrir(I, +z.split(':')[2]);
+  else if (z.startsWith('inst:puerta:')) {
+    const P = PUERTAS.get(z.split(':').slice(2).join(':'));
+    if (P) puertaAbrir(P);
+  }
 }
 
 /* ---------------- para medir (/instancia estado) ---------------- */

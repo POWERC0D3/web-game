@@ -117,3 +117,146 @@ proto(
   },
   { choque: false }
 );
+
+/* ---------------- la puerta de una instancia (mundo/puertas.js) ----------------
+   El marco es la entidad que se pone en el mapa (puerta_instancia); las hojas, el candado, la llave de la animación y
+   la luz de dentro las pone mundo/puertas.js a su lado. Mira a +z (por delante se abre). Medidas en PUERTA_DIM */
+const PUERTA_DIM = { hw: 0.8, alto: 2.1, pilar: 0.24 };
+proto(
+  'puerta_instancia',
+  'decoración',
+  ({ S, B, P }) => {
+    const { hw, alto, pilar } = PUERTA_DIM,
+      piedra = { r: [3, 4, 5, 6, 7] },
+      oscura = { r: [2, 3, 4, 5] },
+      RUNA = [62, 61, 58];
+    // escalón, pilares y dintel
+    S.box([0, 0.06, 0.32], [hw + pilar * 2 + 0.12, 0.06, 0.28], oscura, { res: 0.035, bump: [0.01, 5] });
+    for (const sx of [-1, 1]) {
+      S.box([sx * (hw + pilar), (alto + 0.2) / 2, 0], [pilar, (alto + 0.2) / 2, 0.3], piedra, {
+        res: 0.035,
+        bump: [0.014, 5]
+      });
+      S.box([sx * (hw + pilar), 0.12, 0], [pilar + 0.05, 0.12, 0.34], oscura, { res: 0.03 });
+    }
+    S.box([0, alto + 0.32, 0], [hw + pilar * 2 + 0.08, 0.22, 0.34], piedra, { res: 0.035, bump: [0.014, 5] });
+    S.box([0, alto + 0.62, 0], [hw * 0.55, 0.1, 0.26], oscura, { res: 0.03 });
+    // la piedra clave, con un ojo de luz
+    S.box([0, alto + 0.36, 0.33], [0.16, 0.2, 0.04], oscura, { res: 0.02 });
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * TAU;
+      B.iso(Math.cos(a) * 0.08, alto + 0.36 + Math.sin(a) * 0.1, 0.38, 0.016, P(RUNA[k % 2]), 2.6, { em: true });
+    }
+    B.iso(0, alto + 0.36, 0.38, 0.035, P(58), 2.6, { em: true });
+    // runas por delante de los pilares
+    for (const sx of [-1, 1])
+      for (let y = 0.4; y < alto; y += 0.22)
+        B.iso(sx * (hw + pilar), y, 0.31, 0.02 + ((y * 7) % 1) * 0.01, P(RUNA[Math.floor(y * 5) % 3]), 2.6, {
+          em: true
+        });
+  },
+  {
+    choque: {
+      cajas: [
+        [-PUERTA_DIM.hw - PUERTA_DIM.pilar * 2, -PUERTA_DIM.hw, -0.3, 0.3],
+        [PUERTA_DIM.hw, PUERTA_DIM.hw + PUERTA_DIM.pilar * 2, -0.3, 0.3]
+      ],
+      alto: PUERTA_DIM.alto + 0.6
+    },
+    luz: { y: PUERTA_DIM.alto + 0.36, r: 3.2, color: [0.75, 0.5, 1], k: 0.8, parpadeo: 0.1 }
+  }
+);
+// una hoja: la bisagra en el origen y la hoja hacia +x. Choca (cerrada tapa el hueco)
+proto(
+  'puerta_hoja',
+  'decoración',
+  ({ S, B, P }) => {
+    const { hw, alto } = PUERTA_DIM,
+      madera = { r: [20, 21, 20, 21] },
+      hierro = { r: [1, 2, 3, 4] };
+    S.box([hw / 2, alto / 2, 0], [hw / 2 - 0.01, alto / 2, 0.045], madera, { res: 0.03, bump: [0.006, 12] });
+    for (const y of [0.35, 1.05, 1.75]) S.box([hw / 2, y, 0], [hw / 2, 0.05, 0.055], hierro, { res: 0.02 });
+    for (const y of [0.35, 1.05, 1.75])
+      for (let x = 0.1; x < hw; x += 0.2) for (const z of [-0.065, 0.065]) B.iso(x, y, z, 0.018, P(5), 2.6);
+  },
+  { choque: { caja: [0, PUERTA_DIM.hw, -0.06, 0.06], alto: PUERTA_DIM.alto } }
+);
+// el candado, colgado en medio por delante
+proto(
+  'candado',
+  'decoración',
+  ({ S, B, P }) => {
+    const oro = { r: [47, 48, 50, 49] },
+      hierro = { r: [2, 3, 4, 5, 6] };
+    S.box([0, 0, 0], [0.12, 0.11, 0.05], oro, { res: 0.018 });
+    const arco = a => [Math.cos(a) * 0.075, 0.11 + Math.sin(a) * 0.1, 0];
+    for (let k = 0; k < 8; k++)
+      S.tube([arco((k / 8) * Math.PI), arco(((k + 1) / 8) * Math.PI)], 0.018, 0.018, hierro, { res: 0.012 });
+    B.iso(0, -0.02, 0.052, 0.018, P(1), 2.6);
+    B.iso(0, -0.05, 0.052, 0.01, P(1), 2.6);
+  },
+  { choque: false }
+);
+// la llave: la caña a lo largo de +x (la punta hacia +x), el ojo en el origen; brilla un poco
+proto(
+  'llave',
+  'decoración',
+  ({ S, B, P }) => {
+    const oro = { r: [47, 48, 50, 49] };
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * TAU,
+        b = ((k + 1) / 10) * TAU;
+      S.tube(
+        [
+          [-0.07 + Math.cos(a) * 0.06, Math.sin(a) * 0.06, 0],
+          [-0.07 + Math.cos(b) * 0.06, Math.sin(b) * 0.06, 0]
+        ],
+        0.014,
+        0.014,
+        oro,
+        { res: 0.01 }
+      );
+    }
+    S.tube(
+      [
+        [0, 0, 0],
+        [0.26, 0, 0]
+      ],
+      0.016,
+      0.016,
+      oro,
+      { res: 0.01 }
+    );
+    S.box([0.22, -0.04, 0], [0.012, 0.035, 0.008], oro, { res: 0.008 });
+    S.box([0.18, -0.03, 0], [0.012, 0.025, 0.008], oro, { res: 0.008 });
+    for (let k = 0; k < 6; k++) B.iso(-0.07, 0, 0, 0.012, P(38), 2.6, { em: true });
+  },
+  { choque: false, luz: { y: 0, r: 1.2, color: [1, 0.85, 0.5], k: 0.8 } }
+);
+// la luz del otro lado: una cortina que llena el hueco de la puerta abierta (por ella se entra)
+proto(
+  'puerta_luz',
+  'decoración',
+  ({ B, P, azar }) => {
+    const { hw, alto } = PUERTA_DIM,
+      COL = [39, 38, 58, 62, 61];
+    for (let k = 0; k < 900; k++) {
+      const x = (azar() * 2 - 1) * hw * 0.98,
+        y = azar() * alto,
+        borde = Math.min(hw - Math.abs(x), y, alto - y) / hw,
+        t = Math.min(1, borde * 2.2);
+      B.iso(
+        x,
+        y,
+        -0.05 - azar() * 0.25,
+        0.04 + 0.03 * azar(),
+        P(COL[Math.min(4, Math.floor((1 - t) * 4.99))]),
+        1.1 + t,
+        {
+          em: true
+        }
+      );
+    }
+  },
+  { choque: false, luz: { y: 1, r: 4.5, color: [1, 0.9, 0.95], k: 1.4, parpadeo: 0.08 } }
+);

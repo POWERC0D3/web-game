@@ -221,3 +221,10 @@ body.editando :is(#stam, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, 
 #calorLeyenda .barra{height:10px;border-radius:3px;margin:6px 0 2px}
 #calorLeyenda .marcas{display:flex;justify-content:space-between;font-size:11px;color:#bdb6e8}
 #calorLeyenda small{display:block;margin-top:4px;color:#a9a2d6;font-size:10.5px}
+
+/* llaves (game/mundo/puertas.js) */
+#llaves{position:fixed;right:12px;top:46px;z-index:5;display:none;align-items:center;gap:6px;padding:3px 9px 3px 6px;border-radius:6px;background:rgba(20,14,34,.78);color:#ffe9a8;font:600 13px/1.4 system-ui,sans-serif;pointer-events:none}
+#llaves.on{display:flex}
+#llaves i{width:18px;height:10px;background:linear-gradient(90deg,transparent 0 3px,#ffc94a 3px 100%);mask:radial-gradient(circle at 4px 5px,transparent 2px,#000 2.5px) left/7px 10px no-repeat,linear-gradient(#000,#000) 7px 4px/11px 2px no-repeat,linear-gradient(#000,#000) 14px 6px/2px 3px no-repeat,linear-gradient(#000,#000) 16px 6px/2px 2px no-repeat;-webkit-mask:radial-gradient(circle at 4px 5px,transparent 2px,#000 2.5px) left/7px 10px no-repeat,linear-gradient(#000,#000) 7px 4px/11px 2px no-repeat,linear-gradient(#000,#000) 14px 6px/2px 3px no-repeat,linear-gradient(#000,#000) 16px 6px/2px 2px no-repeat}
+#llaves.brilla{animation:llavesBrilla .7s}
+@keyframes llavesBrilla{0%{transform:scale(1.35);background:rgba(120,90,30,.9)}100%{transform:scale(1)}}

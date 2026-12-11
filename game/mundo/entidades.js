@@ -232,7 +232,17 @@ function entCerca(x, z, max = 99) {
 // la forma de la entidad en el mundo: cilindro { c: [x, z, r] } o caja girada { o: [x, z, cos, sen, hx, hz] }, con
 // y0 (pie) y top (arriba); también un radio para descartar rápido
 function entFormar(e) {
-  e.forma = e.choca ? formaDe(protoDatos(e.proto).choque, e.pos, e.giro, e.escala, e.eje) : null;
+  const ch = e.choca ? protoDatos(e.proto).choque : null;
+  e.formas = null;
+  if (ch && ch.cajas) {
+    // varias cajas: cada una su forma; la de la reja las abarca todas
+    e.formas = ch.cajas.map(caja => formaDe({ caja, alto: ch.alto }, e.pos, e.giro, e.escala, e.eje));
+    e.forma = {
+      rad: Math.max(...e.formas.map(f => Math.hypot(f.o[0] - e.pos[0], f.o[1] - e.pos[2]) + f.rad)),
+      px: e.pos[0],
+      pz: e.pos[2]
+    };
+  } else e.forma = ch ? formaDe(ch, e.pos, e.giro, e.escala, e.eje) : null;
   entRejaPoner(e);
 }
 // apuntarla en las casillas que toca su forma (con medio metro de más: el radio del personaje y algo)
@@ -305,15 +315,19 @@ function entSuelo(x, z, y) {
   const s = entRejaEn(x, z);
   if (!s) return null;
   for (const e of s) {
-    const t = e.visible ? formaSobre(e.forma, x, z, y) : null;
-    if (t !== null && (top === null || t > top)) top = t;
+    if (!e.visible) continue;
+    for (const f of e.formas || [e.forma]) {
+      const t = formaSobre(f, x, z, y);
+      if (t !== null && (top === null || t > top)) top = t;
+    }
   }
   return top;
 }
 // empuja fuera de las entidades (r: el radio del personaje). Por encima (o por debajo) de una, no choca
 function entChocar(nx, nz, y, r = 0.14) {
   const s = entRejaEn(nx, nz);
-  if (s) for (const e of s) if (e.visible) [nx, nz] = formaEmpujar(e.forma, nx, nz, y, r);
+  if (s)
+    for (const e of s) if (e.visible) for (const f of e.formas || [e.forma]) [nx, nz] = formaEmpujar(f, nx, nz, y, r);
   return [nx, nz];
 }
 

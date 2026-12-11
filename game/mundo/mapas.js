@@ -431,7 +431,8 @@ const ENT_PRUEBA = [
   ['cubo_025', -4.125, -5, 0, 1],
   ['cubo_05', -5.5, -5, 0, 1],
   ['cubo_1', -7.25, -5, 0, 1],
-  ['cubo_2', -9.75, -5, 0, 1]
+  ['cubo_2', -9.75, -5, 0, 1],
+  ['puerta_instancia', 0, -14, 0, 1]
 ];
 // la lista de fábrica, como la guarda entDatos (si hay una guardada en el navegador, se usa esa)
 const entPruebaFabrica = () =>
