@@ -15,7 +15,8 @@
     "online": "node servidor/index.js",
     "bots": "node scripts/bots.mjs",
     "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido servidor tests/*.mjs",
-    "carga": "node scripts/carga.mjs"
+    "carga": "node scripts/carga.mjs",
+    "tunel": "cloudflared tunnel run isla-online"
   },
   "devDependencies": {
     "eslint": "^9.0.0",
