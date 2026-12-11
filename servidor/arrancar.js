@@ -2,7 +2,8 @@
 /* Monta el servidor del online (Colyseus sobre WebSocket) en un puerto. Lo usan servidor/index.js y las pruebas.
    - Salas: «mundo» (un mapa del mundo compartido, hasta 50; se filtra por mapa) e «instancia» (una por puerta
      abierta: la crea la sala del mundo y se entra por su id).
-   - GET /salud: { ok, proto, salas, jugadores, segundos } (para comprobar que está vivo). */
+   - GET /salud: { ok, proto, salas, jugadores, segundos, y para medir: cpuMs, memMB, fotos… } (para comprobar que está
+     vivo). */
 import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { PROTO } from '../compartido/protocolo.js';
@@ -23,7 +24,13 @@ export async function arrancarServidor(puerto) {
           proto: PROTO,
           salas: ESTADISTICAS.salas,
           jugadores: ESTADISTICAS.jugadores,
-          segundos: Math.round((Date.now() - ESTADISTICAS.arrancado) / 1000)
+          segundos: Math.round((Date.now() - ESTADISTICAS.arrancado) / 1000),
+          // (para medir: CPU del proceso en ms, memoria en MB y lo de las fotos)
+          cpuMs: Math.round((process.cpuUsage().user + process.cpuUsage().system) / 1000),
+          memMB: Math.round(process.memoryUsage().rss / 1048576),
+          fotosBytes: ESTADISTICAS.fotosBytes,
+          fotosMs: Math.round(ESTADISTICAS.fotosMs * 10) / 10,
+          fotosRondas: ESTADISTICAS.fotosRondas
         });
       });
     }

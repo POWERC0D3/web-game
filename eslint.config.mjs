@@ -41,7 +41,7 @@ export default [
   { ignores: ['engine/**', 'tests/antiguos/**', 'tests/*.py', 'node_modules/**', 'publicar/**'] },
   // lo compartido, el servidor, los bots y las pruebas: módulos ES de Node (compartido/ tampoco usa nada de Node)
   {
-    files: ['compartido/**/*.js', 'servidor/**/*.js', 'scripts/bots.mjs', 'tests/*.mjs'],
+    files: ['compartido/**/*.js', 'servidor/**/*.js', 'scripts/bots.mjs', 'scripts/carga.mjs', 'tests/*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

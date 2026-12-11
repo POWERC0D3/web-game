@@ -8,13 +8,14 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
     "serve": "node scripts/servir.mjs",
-    "check": "node scripts/build.mjs && eslint game-app.mjs compartido servidor scripts/bots.mjs tests/*.mjs && prettier --check \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido servidor tests/*.mjs && node --test \"tests/*.test.mjs\"",
+    "check": "node scripts/build.mjs && eslint game-app.mjs compartido servidor scripts/bots.mjs scripts/carga.mjs tests/*.mjs && prettier --check \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido servidor tests/*.mjs && node --test \"tests/*.test.mjs\"",
     "test": "node --test \"tests/*.test.mjs\"",
     "humo": "python3 tests/humo.py",
     "publicar": "node scripts/publicar.mjs",
     "online": "node servidor/index.js",
     "bots": "node scripts/bots.mjs",
-    "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido servidor tests/*.mjs"
+    "format": "prettier --write \"game/**/*.js\" \"!game/**/*.part.js\" scripts/*.mjs compartido servidor tests/*.mjs",
+    "carga": "node scripts/carga.mjs"
   },
   "devDependencies": {
     "eslint": "^9.0.0",

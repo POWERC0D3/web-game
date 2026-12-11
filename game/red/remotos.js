@@ -7,8 +7,8 @@
      dos que lo rodean; si faltan, se sigue en línea recta como mucho REM_EXTRA ms. Un salto de más de saltoMax (o con
      tp) no se interpola: aparece allí.
    - Cada remoto es un títere (personajes/titeres.js) con su personaje y su nombre (gris si se le ha caído la
-     conexión), y está en jugadores (mobs: el jugador más cercano). Si deja de llegar en las fotos (se aleja, sale),
-     se quita a los REM_OLVIDO ms. Como mucho LIMITES.cercanos (el servidor ya manda solo esos). */
+     conexión), y está en jugadores (mobs: el jugador más cercano). Si deja de venir en las fotos (ya no es de los
+     cercanos, sale), se quita; si dejan de llegar fotos, a los REM_OLVIDO ms. Como mucho LIMITES.cercanos (el servidor ya manda solo esos). */
 const REM_RETRASO = 100,
   REM_EXTRA = 250,
   REM_OLVIDO = 1200;
@@ -60,6 +60,7 @@ function remFoto(b) {
     }
     r.jug = jug;
     r.visto = ahora;
+    r.foto = REM.fotos;
     const e = CUANT.descuantEstado(p.estado),
       prev = r.buf[r.buf.length - 1];
     if (prev && t <= prev.t) continue; // (repetida o desordenada)
@@ -123,7 +124,8 @@ function remotosPaso(dt) {
   const ahora = ahoraComun(),
     rt = ahora - REM_RETRASO;
   for (const r of [...REMOTOS.values()]) {
-    if (ahora - r.visto > REM_OLVIDO || !r.buf.length) {
+    // (fuera de la última foto: ya no es de los cercanos; sin fotos un rato: se ha ido o se ha cortado)
+    if (REM.fotos - r.foto > 2 || ahora - r.visto > REM_OLVIDO || !r.buf.length) {
       remQuitar(r);
       continue;
     }

@@ -95,7 +95,18 @@ export class SalaMundo extends Room {
       this.onMessage(TXT.puerta, (client, m) => this.abrirPuerta(client, m));
     }
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
-    this.clock.setInterval(() => this.mandarFotos(), 1000 / HZ);
+    // 20 fotos por segundo de media: con un temporizador más fino y la hora de la siguiente (en Windows los
+    // temporizadores van a saltos de 15,6 ms y uno de 50 ms da solo 16 por segundo)
+    let sig = 0;
+    this.setSimulationInterval(
+      () => {
+        const ahora = performance.now();
+        if (ahora < sig) return;
+        sig = Math.max(sig + 1000 / HZ, ahora - 1000 / HZ);
+        this.mandarFotos();
+      },
+      1000 / HZ / 3
+    );
   }
 
   /** @param {any} client @param {{ nombre?: string, proto?: number, pj?: number }} opc */
@@ -160,6 +171,7 @@ export class SalaMundo extends Room {
   // a cada uno, los cercanos (sin él), los más cercanos primero
   mandarFotos() {
     if (!this.poses.size) return;
+    const t0 = performance.now();
     const R = LIMITES.radioCeldas * 16,
       t = Date.now(),
       todos = [];
@@ -179,8 +191,12 @@ export class SalaMundo extends Room {
       }
       cerca.sort((a, b) => a.d - b.d);
       const lista = cerca.slice(0, LIMITES.cercanos).map(({ o }) => ({ id: o.id, ...o.p }));
-      client.sendBytes(BYTES.foto, codificarFoto(t, lista));
+      const b = codificarFoto(t, lista);
+      client.sendBytes(BYTES.foto, b);
+      ESTADISTICAS.fotosBytes += b.byteLength;
     }
+    ESTADISTICAS.fotosMs += performance.now() - t0;
+    ESTADISTICAS.fotosRondas++;
   }
 
   /**

@@ -24,7 +24,7 @@ export async function botEntrar(
     opc = { mapa, nombre, proto: PROTO, pj: k % 8 },
     sala = await (id ? cliente.joinById(id, opc) : cliente.joinOrCreate('mundo', opc)),
     reloj = crearReloj(),
-    bot = { k, sala, reloj, fotos: 0, vistos: 0, sec: 0, oido: [], intervalos: [] };
+    bot = { k, sala, reloj, fotos: 0, bytes: 0, vistos: 0, sec: 0, oido: [], intervalos: [] };
   sala.onMessage(TXT.chat, m => bot.oido.push(m));
   sala.onMessage(TXT.aviso, m => bot.oido.push({ aviso: m.txt }));
   sala.onMessage(TXT.puerta, m => (bot.puerta = m));
@@ -33,6 +33,7 @@ export async function botEntrar(
     const f = decodificarFoto(b);
     if (!f) return;
     bot.fotos++;
+    bot.bytes += b.byteLength;
     bot.vistos = f.lista.length;
   });
   const pedirHora = () => sala.send(TXT.hora, { t: Date.now() });

@@ -374,3 +374,29 @@ los recibe a 20 Hz, los interpola 100 ms en el pasado y los dibuja como títeres
 - Bajada: una foto con 15 son 261 bytes (6 + 17 por jugador) → **5,2 KB/s** a 20 Hz; subida, 18 bytes × 20 = 0,36 KB/s.
 - Suavidad: el títere se mueve en todos los fotogramas (ninguno parado entre fotos), a pasos de 6 mm de media.
 
+### B6: sala llena (50 bots, 11 de diciembre de 2026)
+
+Servidor y bots en el mismo PC (`npm run carga`), todos los bots a menos de 20 m unos de otros: el peor caso, cada
+uno recibe los 15 más cercanos. 15 s por medida. Las fotos son solo el contenido; Colyseus añade unos bytes por mensaje.
+
+| Bots | CPU del servidor | Memoria | Una ronda de fotos | Fotos por segundo | Subida del servidor (fotos) | Bajada por cliente |
+|---|---|---|---|---|---|---|
+| 15 | 2,4 % de un núcleo | 73 MB | 0,48 ms | 20 | 71 KB/s | 4,8 KB/s |
+| 50 | 6,9 % de un núcleo | 80 MB | 1,33 ms | 20 | 256 KB/s | 5,1 KB/s |
+
+- Encaja con lo calculado (~4,2 KB/s por cliente y ~210 KB/s por sala) y con el dosier (~6 KB/s y ~300 KB/s).
+- Una sala llena cabe de sobra en un núcleo; la memoria, en una máquina de 1–2 GB.
+- En Windows un temporizador de 50 ms da solo 16 rondas por segundo (va a saltos de 15,6 ms): el servidor usa uno más
+  fino y la hora de la siguiente ronda.
+
+El navegador en el mapa de prueba con los bots alrededor (perfil de rendimiento abierto, 10 s por medida):
+
+| Bots en la sala | Remotos dibujados | Fotograma medio | p99 | Peor fotograma | CPU | De ella, títeres | GPU | Bajada |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 5,9 ms | 6,1 ms | 17,8 ms | 1,2 ms | — | 0,9 ms | 0,1 KB/s |
+| 15 | 15 | 5,9 ms | 6,2 ms | 11,9 ms | 3,8 ms | 2,0 ms | 1,3 ms | 5,2 KB/s |
+| 50 | 15 | 5,9 ms | 6,1 ms | 11,8 ms | 3,9 ms | 2,2 ms | 1,9 ms | 5,2 KB/s |
+
+- Con la sala llena solo se dibujan los 15 más cercanos: el coste es el mismo que con 15.
+- El fotograma va al ritmo de la pantalla (~170 Hz en este PC); la CPU sube ~2,6 ms con 15 remotos.
+

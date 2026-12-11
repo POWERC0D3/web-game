@@ -1,61 +1,75 @@
-# Preparar el juego para el online
+# El online
 
-Guía a largo plazo. Aún no hay nada de red: esto recoge qué conviene ir cambiando para que, cuando llegue el online,
-no haya que rehacer el juego.
+Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo está montado el código, en
+`docs/estructura.md`; las medidas, en `docs/rendimiento.md`.
 
 ## La idea del juego (a grandes rasgos, puede cambiar)
 
-- Cada jugador tiene su **isla propia**: un mundo aparte que hace de base. La mejora, personaliza su casa y craftea.
-- Desde ahí baja al **mundo principal**, que es compartido. Allí se encuentra con otros jugadores, que pueden
-  atacarle o hacer party con él. Explora, tala, caza bichos y vuelve a la base a mejorar.
+- Cada jugador tiene su **isla propia**: un mundo aparte que hace de base, privado. La mejora, personaliza su casa y
+  craftea.
+- Desde ahí baja al **mundo compartido**: lobbies de unas 50 personas, 10–15 en pantalla. Allí se encuentra con otros
+  jugadores, que pueden atacarle o hacer party con él. Explora, tala, caza bichos y vuelve a la base a mejorar.
+- Las **instancias** se generan por semilla al abrir una puerta y se borran al quedarse vacías.
 - Quizá más adelante: **base contra base**, un modo de asalto a la isla de otro jugador.
-- Escala: no es un MMO. Lobbies de unas 50 personas y combates de 10–15 jugadores a la vez en pantalla.
 
-## Qué reestructurar antes del online (por orden)
+## Qué hay (prototipo, versión 0.5)
 
-1. **El jugador como entidad, no como algo único.**
-   - Hoy `hero` es un objeto global que se usa directamente en unos 40 archivos.
-   - Pasar a una lista `jugadores[id]` donde el jugador local es uno más, con su posición, velocidad, personaje y
-     vida.
-   - Se puede hacer poco a poco: primero `hero` pasa a ser `jugadores[yo]`.
-2. **Separar las teclas de la lógica.**
-   - Cada fotograma se construye una orden pequeña (dirección, salto, habilidad) y la física solo recibe esa orden.
-   - Es lo que se enviará al servidor. De paso permite repeticiones y bots.
-3. **Separar lo que pasa de cómo se ve.**
-   - Lanzar una habilidad crea un evento: `{ quién, qué, dónde, dirección }`.
-   - El daño lo resuelve una parte del código y los efectos visuales otra.
-   - En el online, el servidor decide el daño y cada navegador solo pinta los efectos.
-4. **La lógica, sin depender del navegador.**
-   - La física, las colisiones y las reglas de combate deben poder ejecutarse sin DOM ni WebGL, para que el servidor
-     (Node) use el mismo código.
-   - Hoy todo comparte un único ámbito (`//@include`), así que habrá que ir sacando esa parte a módulos.
-5. **Un único sitio para guardar.**
-   - Hoy hay unas 13 claves `isla-*` de `localStorage` repartidas por 14 archivos.
-   - Separarlas en dos grupos:
-     - **del equipo** (gráficos, sonido, chat): se quedan en el navegador;
-     - **del progreso** (inventario, personaje, la isla): irán al servidor.
-6. **Azar con semilla y un reloj común.**
-   - Lo que afecta al juego (hora del día, clima, fauna, botín) tiene que ser igual para todos: usar azar con semilla
-     y la hora del servidor.
-   - Lo puramente visual (chispas, gotas, salpicaduras) puede seguir con `Math.random()`.
-7. **Medir pronto el coste de 10–15 personajes.**
-   - Un comando tipo `/clones 15` con copias que se mueven solas.
-   - Es el mayor riesgo técnico y se puede medir sin red.
-8. **Lo editable, guardado como datos.**
-   - Lo que el jugador construye en su isla se guarda como una lista de entidades
-     (`{ id, prototipo, posición, giro, escala, nivel }`) que se convierte en splats al cargar.
-   - Esa lista es la que guardará el servidor, y la que se ataca en «base contra base».
-   - Va de la mano del sistema de entidades del editor.
-9. **Identificadores para todo lo que se pueda tocar.**
-   - Árboles, bichos, cofres…: un `id` estable para poder decir «el árbol 37 se ha talado».
+- **Servidor:** Node.js + Colyseus 0.18 (`servidor/`). Dos tipos de sala:
+  - `mundo`: una por mapa del mundo (principal, prueba…), hasta 50 jugadores; si se llena, se abre otra.
+  - `instancia`: una por puerta abierta; se entra por su id y se borra al quedarse vacía.
+  - Tu isla no tiene sala: es solo tuya.
+- **Quién manda:** cada cliente dice dónde está y el servidor lo vigila (velocidad, saltos de sitio, mensajes por
+  segundo, chat). La autoridad del servidor llega con el combate (etapa C).
+- **Lo rápido** (posiciones, 20 por segundo) va en binario y cuantizado (`compartido/protocolo.js`): 18 bytes de
+  subida y 6 + 17 bytes por jugador cercano de bajada. Cada uno recibe solo los 15 más cercanos a menos de 48 m.
+- **Lo lento** (jugadores, puertas abiertas, cofres) va en el estado de Colyseus, por diferencias.
+- **Hora y clima** salen del reloj común (el del servidor): todos los de un mapa ven lo mismo sin mandar nada.
+- **Chat:** lo que dices va a tu sala, con bocadillo y voz encima de tu personaje; los comandos son solo tuyos.
+- **Sin servidor**, el juego va igual que siempre, en solitario. Si se corta, sigue y vuelve a probar solo.
+- **Versión del protocolo** (`PROTO`): si el juego y el servidor no coinciden, el servidor pide recargar la página.
 
-## Infraestructura (para más adelante)
+## Cómo se prueba en casa
 
-| Parte                | Opción recomendada                                                                                      | Alternativa                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Archivos del juego   | Cloudflare Pages: gratis y sin coste por tráfico (los splats pesan)                                     | AWS Amplify: gratis solo al principio, luego cobra el tráfico  |
-| Servidor de partidas | Node.js + Colyseus (salas, sincronización del estado, emparejamiento) en un VPS (Hetzner, unos 5 €/mes) | AWS EC2: también vale, pero hay que montarlo y mantenerlo todo |
-| Cuentas y progreso   | PostgreSQL o Supabase (Postgres con cuentas ya hecho)                                                   | —                                                              |
+1. `npm run serve` (el juego, en http://localhost:8000) y `npm run online` (el servidor, en el puerto 2567).
+2. En el juego, `/online on` conecta con el servidor de este equipo; `/online off` vuelve a solitario. También vale
+   `?servidor=ws://…` en la dirección. Otros comandos: `/nombre`, `/ping`, `/silenciar`.
+3. **Bots** (clientes de Colyseus en Node, sin navegador): `npm run bots -- 5 --mapa prueba --centro x,y,z --hablar`.
+   Con un solo navegador y bots se ve todo; cada Chrome de prueba pesa ~700 MB.
+4. **Carga:** `npm run carga -- 50 --segundos 20` (50 bots a la vista de todos; mide el servidor y la bajada).
+5. **Pruebas automáticas:** `npm test` (compartido y servidor; también en `npm run check`).
+6. El servidor dice cómo está en http://localhost:2567/salud.
 
-Antes de nada, el primer paso sería un prototipo pequeño: dos navegadores viéndose moverse en el mapa de prueba, para
-medir el coste real.
+## Infraestructura
+
+| Momento | Dónde | Coste |
+|---|---|---|
+| Desarrollo | El PC: `npm run online` en el puerto 2567 | 0 € |
+| Que entre alguien de fuera | El PC + `cloudflared` (túnel de Cloudflare), con `wss://ws.game.alvaro.cloud` | 0 € |
+| Siempre encendido | EC2 `t4g.small` (ARM, 2 GB) con los créditos de AWS y el mismo túnel dentro | Créditos |
+| Producción | EC2 o Lightsail con 2 GB o más; al acabarse los créditos, comparar con Hetzner | ~5–12 $/mes |
+| Archivos del juego | S3 detrás de Cloudflare, en `game.alvaro.cloud` | 0 € |
+| Cuentas y progreso (etapa C) | PostgreSQL (el guardado del jugador como JSONB); Supabase ya está disponible | 0 € al empezar |
+
+- El juego se conecta solo al servidor en `game.alvaro.cloud` (`RED_POR_DEFECTO` en `game/red/red.js`).
+- La demo de claude.ai (artifact) sigue siendo en solitario: no puede abrir un WebSocket a un servidor de fuera.
+- El túnel evita abrir puertos y gestionar certificados, y oculta la IP. Cloudflare corta los WebSocket callados: el
+  servidor manda un latido cada 10 s.
+- Despliegue previsto: Node LTS como servicio de `systemd`, `git pull && npm ci --omit=dev` y reiniciar; registros
+  con `journald`.
+- AWS: mirar en Billing → Credits cuándo caducan los créditos, poner una alerta en Budgets y no dejar nada encendido
+  sin necesidad.
+- Un servidor de 50 jugadores necesita más de 0,5 GB de RAM (Lightsail Nano se queda corto).
+
+## Lo que falta (etapa C, cada cosa con su plan)
+
+1. Autoridad del servidor: física y suelo en `compartido/`, el servidor simula con las órdenes (`ordenDeTeclas`),
+   predicción y reconciliación en el cliente.
+2. Mobs en el servidor (hoy cada uno ve los suyos), con rejilla espacial y decisiones en vez de posiciones.
+3. Combate en red: eventos, daño decidido en el servidor; PvP y party.
+4. Cuentas (invitado → Discord o Google) y Postgres; guardar la isla y el progreso en el servidor
+   (`guardadoGrupo('progreso')` ya los separa). Política de privacidad y borrar la cuenta.
+5. Visitar islas; después, base contra base.
+6. NPC con rutina por la hora del reloj común.
+7. Escalar: varios procesos con Redis (los avisos entre salas de `servidor/instancias.js` irían por ahí).
+8. Detalles: comprobar en el servidor que estás cerca de la puerta que abres; sacar de la sala a los inactivos;
+   filtro de palabras del chat; comandos de depuración solo para administradores.
