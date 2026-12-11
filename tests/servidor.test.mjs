@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from '@colyseus/sdk';
 import { arrancarServidor } from '../servidor/arrancar.js';
-import { PROTO, TXT, BYTES, codificarEstado, decodificarFoto } from '../compartido/protocolo.js';
+import { PROTO, TXT, BYTES, codificarEstado, decodificarFoto, hora32 } from '../compartido/protocolo.js';
 import { cuantEstado, BIT } from '../compartido/cuantizar.js';
 import { TIPOS_PUERTA } from '../compartido/instancias.js';
 
@@ -63,9 +63,9 @@ test('servidor: posiciones (fotos con los cercanos) y vigilancia', async () => {
     fotos = [];
   a.onMessage(BYTES.foto, f => fotos.push(decodificarFoto(f)));
   const pose = (x, z, tp = false) => ({ x, y: 1, z, giro: 0, estado: cuantEstado('anda', { tp }), fase: 0 });
-  a.sendBytes(BYTES.estado, codificarEstado(0, pose(0, 0)));
-  b.sendBytes(BYTES.estado, codificarEstado(0, pose(3, 4)));
-  c.sendBytes(BYTES.estado, codificarEstado(0, pose(500, 0)));
+  a.sendBytes(BYTES.estado, codificarEstado(0, pose(0, 0), Date.now()));
+  b.sendBytes(BYTES.estado, codificarEstado(0, pose(3, 4), Date.now()));
+  c.sendBytes(BYTES.estado, codificarEstado(0, pose(500, 0), Date.now()));
   await espera(300);
   const idB = b.state.jugadores.get(b.sessionId).id,
     ult = () => fotos[fotos.length - 1];
@@ -76,13 +76,22 @@ test('servidor: posiciones (fotos con los cercanos) y vigilancia', async () => {
   );
   assert.equal(ult().lista[0].x, 3);
   // un salto de 100 m sin aviso no vale; con la bandera tp, sí
-  b.sendBytes(BYTES.estado, codificarEstado(1, pose(100, 4)));
+  b.sendBytes(BYTES.estado, codificarEstado(1, pose(100, 4), Date.now()));
   await espera(200);
   assert.equal(ult().lista[0].x, 3);
-  b.sendBytes(BYTES.estado, codificarEstado(2, pose(10, 4, true)));
+  b.sendBytes(BYTES.estado, codificarEstado(2, pose(10, 4, true), Date.now()));
   await espera(200);
   assert.equal(ult().lista[0].x, 10);
   assert.ok(ult().lista[0].estado & BIT.tp);
+  // cada posición llega con la hora que le puso quien la mandó; una hora disparatada se cambia por la de llegada
+  const horaDe = () => hora32(ult().t32, Date.now()) - ult().lista[0].antes,
+    t0 = Date.now() - 40;
+  b.sendBytes(BYTES.estado, codificarEstado(3, pose(10.5, 4), t0));
+  await espera(150);
+  assert.equal(horaDe(), t0);
+  b.sendBytes(BYTES.estado, codificarEstado(4, pose(11, 4), Date.now() + 3600e3));
+  await espera(150);
+  assert.ok(Math.abs(horaDe() - Date.now()) < 300);
   await Promise.all([a.leave(), b.leave(), c.leave()]);
 });
 test('servidor: chat (a los demás, como texto, una línea por segundo)', async () => {
@@ -146,7 +155,7 @@ test('servidor: dónde está alguien (para /tp)', async () => {
   a.send(TXT.donde, { id: idB });
   await espera(200);
   assert.deepEqual(resp[0], { id: idB, nada: true });
-  b.sendBytes(BYTES.estado, codificarEstado(0, { x: 900, y: 2, z: -40, giro: 0, estado: 0, fase: 0 }));
+  b.sendBytes(BYTES.estado, codificarEstado(0, { x: 900, y: 2, z: -40, giro: 0, estado: 0, fase: 0 }, Date.now()));
   await espera(600);
   a.send(TXT.donde, { id: idB });
   await espera(200);

@@ -17,7 +17,7 @@ import {
   decodificarEstado,
   codificarFoto,
   decodificarFoto,
-  horaFoto,
+  hora32,
   nombreValido,
   MSG
 } from '../compartido/protocolo.js';
@@ -108,18 +108,21 @@ test('cuantizar: posición al centímetro, giro y estado', () => {
 
 test('protocolo: estado y foto van y vuelven', () => {
   const p = { x: 12.34, y: -5.5, z: 6012.01, giro: 200, estado: 17, fase: 99 };
-  const b = codificarEstado(70000, p);
-  assert.equal(b.byteLength, 18);
+  const b = codificarEstado(70000, p, EPOCA + 5e9 + 7);
+  assert.equal(b.byteLength, 22);
   assert.equal(b[0], MSG.ESTADO);
-  assert.deepEqual(decodificarEstado(b), { sec: 70000 & 0xffff, ...p });
+  const e = decodificarEstado(b);
+  assert.deepEqual(e, { sec: 70000 & 0xffff, t32: e.t32, ...p });
+  assert.equal(hora32(e.t32, EPOCA + 5e9), EPOCA + 5e9 + 7);
   assert.equal(decodificarEstado(b.subarray(0, 10)), null);
-  const lista = Array.from({ length: 15 }, (_, i) => ({ id: i + 1, ...p, x: p.x + i }));
+  const lista = Array.from({ length: 15 }, (_, i) => ({ id: i + 1, ...p, x: p.x + i, tc: EPOCA + 5e9 - 30 - i }));
   const f = codificarFoto(EPOCA + 5e9, lista);
-  assert.equal(f.byteLength, 6 + 15 * 17);
+  assert.equal(f.byteLength, 6 + 15 * 19);
   const d = decodificarFoto(f);
   assert.equal(d.lista.length, 15);
-  assert.deepEqual(d.lista[3], lista[3]);
-  assert.equal(horaFoto(d.t32, EPOCA + 5e9 + 1234), EPOCA + 5e9);
+  const { tc, ...sinHora } = lista[3];
+  assert.deepEqual(d.lista[3], { ...sinHora, antes: 33 });
+  assert.equal(hora32(d.t32, EPOCA + 5e9 + 1234) - d.lista[3].antes, tc);
   assert.equal(decodificarFoto(f.subarray(0, 20)), null);
 });
 test('protocolo: nombres', () => {

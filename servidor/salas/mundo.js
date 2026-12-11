@@ -8,7 +8,8 @@
    - Dónde: { id } → { id, x, y, z } (la última posición de ese jugador; para /tp).
    - Hora: el cliente manda { t } y recibe { t, s } (su hora y la del servidor), para su reloj común.
    - Posiciones (lo rápido, en binario: compartido/protocolo.js): cada cliente manda su ESTADO ~20 veces por segundo
-     (se vigila: vigilarPose) y recibe 20 veces por segundo una FOTO con los jugadores cercanos (a ≤ radioCeldas celdas
+     con su hora común (se vigila: vigilarPose; la hora, que no se vaya más de TC_MARGEN) y recibe 20 veces por
+     segundo una FOTO con los jugadores cercanos, cada uno con su hora (a ≤ radioCeldas celdas
      de 16 m, los LIMITES.cercanos más cercanos), sin él mismo.
    - Puertas: { id } → el servidor sortea tipo y semilla (compartido/instancias.js), crea la sala de la instancia y
      la pone en puertas (todos la ven abierta); responde { id, nueva } a quien la abrió. Se cierra al vaciarse.
@@ -23,7 +24,8 @@ import {
   BYTES,
   nombreValido,
   decodificarEstado,
-  codificarFoto
+  codificarFoto,
+  hora32
 } from '../../compartido/protocolo.js';
 import { BIT } from '../../compartido/cuantizar.js';
 import { sorteoPuerta } from '../../compartido/instancias.js';
@@ -58,6 +60,7 @@ export const EstadoMundo = schema(
   'EstadoMundo'
 );
 export const SEMILLA_MUNDO = 1; // (la misma que MUNDO_SEMILLA en el juego)
+const TC_MARGEN = [5000, 500]; // ms que la hora de una posición puede ir por detrás o por delante de la del servidor
 
 export class SalaMundo extends Room {
   maxClients = LIMITES.jugadoresSala;
@@ -65,7 +68,7 @@ export class SalaMundo extends Room {
   /** @type {any} */
   state = new EstadoMundo();
   sigId = 1;
-  /** @type {Map<string, { x: number, y: number, z: number, giro: number, estado: number, fase: number, t: number, tpT?: number, malas: number, avisoT: number }>} */
+  /** @type {Map<string, { x: number, y: number, z: number, giro: number, estado: number, fase: number, t: number, tc: number, tpT?: number, malas: number, avisoT: number }>} */
   poses = new Map(); // por sessionId (no va en el estado de Colyseus: es lo rápido)
   /** @type {Map<string, number>} */
   veces = new Map(); // cuántas veces se ha abierto cada puerta (para el sorteo)
@@ -168,9 +171,15 @@ export class SalaMundo extends Room {
       if (antes) antes.malas++;
       return;
     }
+    // su hora (la común, la que puso él): si se va demasiado de la del servidor (reloj aún sin poner, trampa), la de
+    // llegada; y siempre hacia delante
+    let tc = hora32(e.t32, ahora);
+    if (tc < ahora - TC_MARGEN[0] || tc > ahora + TC_MARGEN[1]) tc = ahora;
+    if (antes && tc <= antes.tc) tc = antes.tc + 1;
     this.poses.set(client.sessionId, {
       ...e,
       t: ahora,
+      tc,
       tpT: e.estado & BIT.tp ? ahora : antes?.tpT,
       malas: antes?.malas ?? 0,
       avisoT: antes?.avisoT ?? 0

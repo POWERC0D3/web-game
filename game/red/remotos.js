@@ -1,9 +1,10 @@
 /* ---- remotos: los otros jugadores del online ----
-   - Lo tuyo: 20 veces por segundo (PROTOCOLO.HZ) se manda tu estado (ESTADO, 18 bytes: posición, giro, animación,
-     fase). Si te mueves más de LIMITES.saltoMax de golpe (portal, volver a base), va con la bandera tp, para que el
+   - Lo tuyo: 20 veces por segundo (PROTOCOLO.HZ) se manda tu estado (ESTADO, 22 bytes: hora común, posición, giro,
+     animación, fase); hasta tener la hora común, nada. Si te mueves más de LIMITES.saltoMax de golpe (portal, volver a base), va con la bandera tp, para que el
      servidor no lo tome por trampa y los demás no te vean cruzar volando.
-   - Lo de los demás: el servidor manda 20 veces por segundo una FOTO con los cercanos (id corto + pose). Cada remoto
-     guarda las últimas en un búfer con la hora común de la foto, y se dibuja REM_RETRASO ms en el pasado, entre las
+   - Lo de los demás: el servidor manda 20 veces por segundo una FOTO con los cercanos (id corto, hora, pose). Cada
+     remoto guarda las últimas en un búfer con la hora en que las mandó él (así se mueve a su ritmo y no al de la red;
+     las que se repiten porque no ha llegado otra se tiran), y se dibuja REM_RETRASO ms en el pasado, entre las
      dos que lo rodean; si faltan, se sigue en línea recta como mucho REM_EXTRA ms. Un salto de más de saltoMax (o con
      tp) no se interpola: aparece allí.
    - Cada remoto es un títere (personajes/titeres.js) con su personaje y su nombre (gris si se le ha caído la
@@ -32,9 +33,9 @@ function remPoseMia() {
   };
 }
 function remMandar(dt) {
-  if ((REM.t += dt) < 1 / PROTOCOLO.HZ) return;
+  if ((REM.t += dt) < 1 / PROTOCOLO.HZ || !RELOJ.sincronizado) return;
   REM.t = Math.min(REM.t - 1 / PROTOCOLO.HZ, 1 / PROTOCOLO.HZ); // (sin acumular si un fotograma fue largo)
-  redBytes(PROTOCOLO.BYTES.estado, PROTOCOLO.codificarEstado(REM.sec++, remPoseMia()));
+  redBytes(PROTOCOLO.BYTES.estado, PROTOCOLO.codificarEstado(REM.sec++, remPoseMia(), ahoraComun()));
 }
 
 // una foto del servidor: cada pose al búfer de su remoto
@@ -45,7 +46,7 @@ function remFoto(b) {
   REM.fotos++;
   REM.bytes += bytes.byteLength;
   const ahora = ahoraComun(),
-    t = PROTOCOLO.horaFoto(f.t32, ahora),
+    tf = PROTOCOLO.hora32(f.t32, ahora),
     porId = new Map(redJugadores().map(([, j]) => [j.id, j])),
     o = redOrigen();
   for (const p of f.lista) {
@@ -62,7 +63,8 @@ function remFoto(b) {
     r.visto = ahora;
     r.foto = REM.fotos;
     const e = CUANT.descuantEstado(p.estado),
-      prev = r.buf[r.buf.length - 1];
+      prev = r.buf[r.buf.length - 1],
+      t = tf - p.antes; // (cuándo estaba ahí)
     if (prev && t <= prev.t) continue; // (repetida o desordenada)
     r.buf.push({
       t,

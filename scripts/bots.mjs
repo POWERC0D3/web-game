@@ -97,14 +97,18 @@ export function botMover(bot, { centro = [0, 0, 0], r = 3, v = 1.6, modo = 'anda
         estado = cuantEstado(anim, { suelo: modo !== 'planea' && salto === 0 });
       bot.sala.sendBytes(
         BYTES.estado,
-        codificarEstado(bot.sec++, {
-          x,
-          y: centro[1] + alto,
-          z,
-          giro: cuantGiro(giro),
-          estado,
-          fase: cuantFase(fase)
-        })
+        codificarEstado(
+          bot.sec++,
+          {
+            x,
+            y: centro[1] + alto,
+            z,
+            giro: cuantGiro(giro),
+            estado,
+            fase: cuantFase(fase)
+          },
+          bot.reloj.ahora()
+        )
       );
     }, 1000 * dt)
   );
