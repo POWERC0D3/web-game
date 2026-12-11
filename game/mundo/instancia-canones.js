@@ -60,14 +60,14 @@ function canAltura(I, x, z) {
   const { s, L } = canCampo(I, x, z),
     k = I.semilla * 7,
     d = Math.max(s, 0),
-    rugoso = (tpMancha(x, z, 1.6, k + 1) - 0.5) * 0.12,
-    alto = CAN.alto * (0.85 + 0.35 * tpMancha(x, z, 9, k + 2));
+    rugoso = (instMancha(I, x, z, 1.6, k + 1) - 0.5) * 0.12,
+    alto = CAN.alto * (0.85 + 0.35 * instMancha(I, x, z, 9, k + 2));
   return (
     I.y +
     L +
     rugoso +
     alto * smooth01(d / CAN.ancho) +
-    1.4 * (tpMancha(x, z, 5, k + 3) - 0.5) * smooth01((d - CAN.ancho) / 4)
+    1.4 * (instMancha(I, x, z, 5, k + 3) - 0.5) * smooth01((d - CAN.ancho) / 4)
   );
 }
 

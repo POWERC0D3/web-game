@@ -655,8 +655,10 @@ cmd(
 );
 cmd(
   ['instancia', 'inst'],
-  '/instancia [crear <tipo> [semilla] | salir | lista | estado | tipos]',
-  'salas temporales: se generan al entrar y se borran al salir (mundo/instancias.js)',
+  '/instancia [crear <tipo> [semilla] | salir | lista | estado | tipos | gente <+n|-n> | ficha | igual [tipo] [semilla]]',
+  'salas temporales: se generan al entrar y se borran al quedar vacías (mundo/instancias.js). «gente» mete o saca ' +
+    'jugadores de mentira en la tuya (o la última), «ficha» es lo que se repartiría con el online e «igual» comprueba ' +
+    'que la misma semilla da lo mismo en dos huecos',
   ([a, b, c]) => {
     if (a === 'crear' || a === 'nueva') {
       const I = instCrear(b || 'prueba', c ? +c : undefined);
@@ -666,12 +668,35 @@ cmd(
     if (a === 'salir') return instSalir() ? 'Saliendo…' : 'No estás en ninguna instancia.';
     if (a === 'tipos') return 'Tipos: ' + Object.keys(INST_TIPOS).join(', ');
     if (a === 'estado') return JSON.stringify(instEstado());
+    const I = instAqui() || [...INST.lista.values()].pop();
+    if (a === 'gente' || a === 'ficha') {
+      if (!I) return 'No hay ninguna instancia.';
+      if (a === 'ficha') return JSON.stringify(instFicha(I));
+      if (!Number.isFinite(+b) || !+b) return 'Uso: /instancia gente <+n|-n>';
+      instGente(I, Math.round(+b));
+      return INST.lista.has(I.id)
+        ? `Dentro de ${I.id}: ${[...I.dentro].join(', ')}.`
+        : `${I.id} se ha quedado vacía: borrada.`;
+    }
+    if (a === 'igual') {
+      const tipo = b || 'canones',
+        sem = c ? +c : instSemilla(),
+        A = instCrear(tipo, sem),
+        B = instCrear(tipo, sem),
+        t0 = performance.now(),
+        [ha, hb] = [instHuella(A), instHuella(B)],
+        ms = Math.round(performance.now() - t0);
+      instOlvidar(A.id);
+      instOlvidar(B.id);
+      return `${tipo} ${sem}, huecos ${A.hueco} y ${B.hueco}: ${ha.huella} / ${hb.huella} (${ha.n} números, ${ms} ms) → ${ha.huella === hb.huella ? 'iguales' : 'DISTINTAS'}`;
+    }
     const L = [...INST.lista.values()].map(
-      I => `${I.id}: ${I.tipo}, semilla ${I.semilla}, hueco ${I.hueco}${I.id === ZONA.actual ? ' (aquí)' : ''}`
+      I =>
+        `${I.id}: ${I.tipo}, semilla ${I.semilla}, hueco ${I.hueco}, dentro ${I.dentro.size}${I.id === ZONA.actual ? ' (aquí)' : ''}`
     );
     return L.length ? L.join('\n') : 'No hay ninguna instancia. /instancia crear <tipo> [semilla]';
   },
-  () => ['crear', 'salir', 'lista', 'estado', 'tipos', ...Object.keys(INST_TIPOS)]
+  () => ['crear', 'salir', 'lista', 'estado', 'tipos', 'gente', 'ficha', 'igual', ...Object.keys(INST_TIPOS)]
 );
 cmd(['llave', 'llaves'], '/llave [n]', 'cuántas llaves tienes; con un número, te da (o quita) esas', ([n]) => {
   if (n !== undefined) {

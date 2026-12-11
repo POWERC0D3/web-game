@@ -175,7 +175,12 @@ instTipo('orbes', {
       giro: k * 1.7,
       escala: p.e
     })),
-    ...I.plan.orbes.map((p, k) => ({ id: `${I.id}-orbe-${k}`, proto: 'orbe', pos: p, giro: 0, escala: 1 })),
+    // (los ya cogidos no vuelven si sales y entras otra vez)
+    ...I.plan.orbes.flatMap((p, k) =>
+      I.juego && (I.juego.fin || I.juego.cogido.has(k))
+        ? []
+        : [{ id: `${I.id}-orbe-${k}`, proto: 'orbe', pos: p, giro: 0, escala: 1 }]
+    ),
     {
       id: `${I.id}-salida`,
       proto: 'inst_salida',

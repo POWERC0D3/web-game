@@ -9,7 +9,7 @@ function floAltura(I, x, z) {
     v = z - I.z,
     r = Math.hypot(u, v),
     k = I.semilla * 5,
-    lomas = 1.5 * (tpMancha(x, z, 16, k) - 0.5) + 0.5 * (tpMancha(x, z, 6, k + 1) - 0.5),
+    lomas = 1.5 * (instMancha(I, x, z, 16, k) - 0.5) + 0.5 * (instMancha(I, x, z, 6, k + 1) - 0.5),
     llano = smooth01((r - 4) / 8); // (llano en el centro, donde se entra)
   return I.y + lomas * llano + FLO.sube * smooth01((r - FLO.borde) / 7) + 2 * smooth01((r - FLO.borde - 8) / 6);
 }
@@ -51,7 +51,7 @@ function floCelda(I, T, c) {
         z = z0 + b * TER_PASO;
       c.alt[a + b * P] = terCuantizar(h[k]);
       c.mat[a + b * P] =
-        ny < 0.8 ? TER_MAT.roca : tpMancha(x, z, 9, I.semilla * 5 + 7) > 0.62 ? TER_MAT.hierba : TER_MAT.prado;
+        ny < 0.8 ? TER_MAT.roca : instMancha(I, x, z, 9, I.semilla * 5 + 7) > 0.62 ? TER_MAT.hierba : TER_MAT.prado;
     }
   const libre = (x, z) => {
     const r = Math.hypot(x - I.x, z - I.z);

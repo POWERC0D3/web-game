@@ -47,7 +47,7 @@ function zonaQuitar(nombre) {
   entBorrarMapa(nombre);
   if (MM.T && !TERRENOS.includes(MM.T)) Object.assign(MM, { T: null, img: null, ctx: null, hecha: null, cola: [] }); // (la imagen del mapa)
   G.marks = null;
-  if (m.temporal) instOlvidar(nombre); // (una instancia no se guarda: se borra entera, ver mundo/instancias.js)
+  if (m.temporal) instDejar(nombre); // (una instancia no se guarda: se borra al quedar vacía, ver mundo/instancias.js)
 }
 // cada fotograma: si has cambiado de zona sin pasar por zonaIr, se quita la de antes (y se genera la nueva si hace falta)
 function zonaPaso(dt) {

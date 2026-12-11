@@ -5,12 +5,18 @@
    - instCrear(tipo, semilla) la apunta (su plan: lo que decide la semilla) y la registra en MAPAS; aún no hay nada.
    - instEntrar(I) guarda por dónde has entrado (I.vuelta) y viaja a ella: al abrirla (instAbrir) se crea su terreno
      por celdas (la fuente de su tipo, en los hilos como los mundos) y sus entidades.
-   - instSalir() te devuelve a donde entraste; al quitarse la zona (zonaQuitar), la instancia se borra entera
-     (instOlvidar): terreno, entidades, mobs y su entrada en MAPAS. Caerte o morir dentro también te saca.
+   - instSalir() te devuelve a donde entraste. Al quitarse la zona (zonaQuitar → instDejar) sales de I.dentro (quién
+     está dentro); si no queda nadie, la instancia se borra entera (instOlvidar): terreno, entidades, mobs y su entrada
+     en MAPAS. Si queda alguien, solo se descarga lo tuyo y sigue viva (su puerta abierta: puedes volver a la misma).
+     Caerte o morir dentro también te saca.
+   Para el online (aún no hay): instFicha(I) es lo que habría que repartir (tipo, semilla, quién está, cofres abiertos)
+   e instDesdeFicha(f) la monta igual en el hueco que quede libre; todo sale de la semilla y de posiciones dentro de la
+   instancia (instMancha), no del hueco. instHuella(I) resume lo generado para comprobarlo (/instancia igual).
    Un tipo: instTipo(clave, { nombre, lado (m, múltiplo de 16), plan(I) → lo que decide la semilla, fuente(I, T, c) →
    los datos de una celda (como genCelda), altura(I, x, z) (antes de que haya celdas), entrada(I) → [x, z],
    entidades(I) → [{ id, proto, pos, giro, escala }], sitios(I) → { nombre: [x, y, z] } }). */
-const INST = { lista: new Map(), sig: 1, huecos: 8, ultima: null };
+const INST = { lista: new Map(), sig: 1, huecos: 8, ultima: null, invitados: 0 };
+const INST_YO = 'yo'; // (tú en I.dentro; los demás, con el online, por su nombre)
 const INST_Z0 = 6000,
   INST_PASO = 1000;
 const INST_TIPOS = {};
@@ -33,6 +39,9 @@ function instAzar(semilla) {
   };
 }
 // piezas (prototipos) repartidas por casillas de un lado fijo, contadas desde la esquina de la instancia: como mucho
+// ruido suave (tpMancha) con la posición dentro de la instancia, no la del mundo: así sale igual en cualquier hueco
+// (con el online, cada uno la tendría en el hueco que le quede libre)
+const instMancha = (I, x, z, escala, k) => tpMancha(x - I.x, z - I.z, escala, k);
 // una por casilla, en un sitio al azar de ella (fijo para la semilla). Cada celda se queda con las que caen dentro
 // (cosa: 'nombre' → van como cosas de la celda, entidades con su id, para lo que da luz o se mueve)
 function instPiezas(I, c, x0, z0, { casilla, prob, protos, escala = [0.8, 1.3], ok = () => true, sal = 0, cosa = '' }) {
@@ -84,6 +93,7 @@ function instCrear(tipo, semilla = instSemilla()) {
       vuelta: null, // { zona, pos: [x, y, z] }: a dónde vuelves al salir
       abiertos: new Set(), // los cofres ya abiertos (por su número en plan.cofres)
       vistos: new Set(), // los cofres ocultos que ya han salido
+      dentro: new Set(), // quién está dentro (INST_YO y, con el online, los demás)
       anim: [], // lo que se está moviendo (la tapa de un cofre al abrirse…)
       creada: performance.now(),
       ms: { plan: 0 }
@@ -139,7 +149,23 @@ function instCerrar(I) {
   I.T = null;
   I.abierta = false;
 }
-// borrarla del todo (al quitarse su zona: mundo/zonas.js)
+// al irte (se quita su zona: mundo/zonas.js): si no queda nadie dentro se borra; si queda, solo se descarga lo tuyo
+function instDejar(id) {
+  const I = INST.lista.get(id);
+  if (!I) return;
+  I.dentro.delete(INST_YO);
+  if (!I.dentro.size) return instOlvidar(id);
+  if (I.abierta) instCerrar(I);
+  const D = INST_TIPOS[I.tipo];
+  if (D.salir) D.salir(I);
+}
+// otros dentro, de mentira (para probar sin online: /instancia gente +n|-n). Si se van todos y tú no estás, se borra
+function instGente(I, n) {
+  if (n > 0) for (let k = 0; k < n; k++) I.dentro.add(`invitado-${++INST.invitados}`);
+  else for (const q of [...I.dentro].filter(q => q !== INST_YO).slice(0, -n)) I.dentro.delete(q);
+  if (!I.dentro.size) instOlvidar(I.id);
+}
+// borrarla del todo
 function instOlvidar(id) {
   const I = INST.lista.get(id);
   if (!I) return;
@@ -224,6 +250,12 @@ function instViajePaso(dt) {
     ZONA.actual = V.destino;
     zonaQuitar(antes);
     instSinFoco(V.destino);
+    const I = instAqui();
+    if (I) {
+      I.dentro.add(INST_YO);
+      if (I.dentro.size > 1)
+        toast(I.dentro.size === 2 ? 'Hay alguien más dentro.' : `Hay ${I.dentro.size - 1} más dentro.`);
+    }
     const [x, y, z] = V.pos;
     irA(x, (groundAt(x, z, y + 2) ?? y) - 0.4, z);
     cam.ty = hero.y;
@@ -409,6 +441,64 @@ function instUsar(z) {
     const P = PUERTAS.get(z.split(':').slice(2).join(':'));
     if (P) puertaAbrir(P);
   }
+}
+
+/* ---------------- para el online ---------------- */
+// lo que habría que repartir de una instancia viva (lo demás sale de la semilla)
+const instFicha = I => ({
+  id: I.id,
+  tipo: I.tipo,
+  semilla: I.semilla,
+  puerta: I.puerta || null,
+  dentro: [...I.dentro],
+  abiertos: [...I.abiertos],
+  vistos: [...I.vistos]
+});
+// montarla igual a partir de su ficha (en el hueco libre que toque: da igual cuál)
+function instDesdeFicha(f) {
+  const I = instCrear(f.tipo, f.semilla);
+  I.puerta = f.puerta;
+  for (const k of f.abiertos) I.abiertos.add(k);
+  for (const k of f.vistos) I.vistos.add(k);
+  for (const q of f.dentro) if (q !== INST_YO) I.dentro.add(q);
+  return I;
+}
+// un resumen de todo lo que sale de la semilla: el plan y los datos de cada celda (alturas, materiales, piezas, cosas),
+// con las posiciones respecto a la instancia. Dos instancias con la misma semilla deben dar la misma huella. (Los
+// huecos solo se separan en z, muy lejos de todo: cualquier número dentro de la franja de la suya es una z)
+function instHuella(I) {
+  const D = INST_TIPOS[I.tipo],
+    nums = [],
+    txt = [],
+    andar = v => {
+      if (typeof v === 'number') nums.push(Math.round((Math.abs(v - I.z) < I.lado ? v - I.z : v) * 1000));
+      else if (typeof v === 'string') txt.push(v.split(I.id).join('#'));
+      else if (Array.isArray(v) || ArrayBuffer.isView(v)) v.forEach(w => andar(w));
+      else if (v && typeof v === 'object') for (const k of Object.keys(v).sort()) andar(v[k]);
+    };
+  andar(I.plan);
+  if (!D.sinTerreno) {
+    const n = I.lado / TER_CELDA,
+      T = { x: I.x - I.lado / 2, z: I.z - I.lado / 2 },
+      M = (TER_N + 1) ** 2;
+    for (let cz = 0; cz < n; cz++)
+      for (let cx = 0; cx < n; cx++) {
+        const c = { cx, cz, alt: new Float32Array(M), mat: new Uint8Array(M), piezas: [], cosas: [] };
+        D.fuente(I, T, c);
+        andar(c);
+      }
+  }
+  andar(D.entidades ? D.entidades(I) : []);
+  let h = 2166136261;
+  for (const v of [
+    ...nums,
+    ...txt
+      .join('|')
+      .split('')
+      .map(ch => ch.charCodeAt(0))
+  ])
+    h = Math.imul(h ^ (v | 0), 16777619);
+  return { n: nums.length, huella: (h >>> 0).toString(16) };
 }
 
 /* ---------------- para medir (/instancia estado) ---------------- */
