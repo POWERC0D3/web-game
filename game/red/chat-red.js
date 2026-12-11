@@ -82,3 +82,30 @@ cmd(
     return quita ? `Vuelves a ver lo que dice ${n}.` : `Ya no ves lo que dice ${n}.`;
   }
 );
+
+/* ---- quién entra y sale de tu sala: avisos en el chat ----
+   Se compara la lista de jugadores del estado de la sala con la de antes (cada cuarto de segundo): entra, se va (a otra
+   zona o sale del online), se desconecta (se le cae o cierra el juego: le guardan el sitio 20 s) o vuelve. Al llegar a una sala, la primera lista se toma tal cual, sin avisar
+   de cada uno; de uno mismo, nunca. */
+const CHAT_GENTE = { sala: null, antes: null, t: 0 };
+function chatRedGente() {
+  const sala = RED.estado === 'conectado' || RED.estado === 'reconectando' ? RED.sala : null;
+  if (!sala?.state?.jugadores) return (CHAT_GENTE.sala = CHAT_GENTE.antes = null);
+  if ((CHAT_GENTE.t += 1) % 15 && CHAT_GENTE.sala === sala) return;
+  const ahora = new Map();
+  for (const [sid, j] of sala.state.jugadores.entries())
+    if (sid !== sala.sessionId) ahora.set(sid, { nombre: j.nombre, conectado: j.conectado });
+  const antes = CHAT_GENTE.sala === sala ? CHAT_GENTE.antes : null;
+  CHAT_GENTE.sala = sala;
+  CHAT_GENTE.antes = ahora;
+  if (!antes) return;
+  const decir = t => chatLinea(t, 'sis');
+  for (const [sid, j] of ahora) {
+    const a = antes.get(sid);
+    if (!a) decir(`${j.nombre} ha entrado.`);
+    else if (a.conectado && !j.conectado) decir(`${j.nombre} se ha desconectado.`);
+    else if (!a.conectado && j.conectado) decir(`${j.nombre} ha vuelto.`);
+  }
+  // (si se fue sin despedirse ya se dijo que se desconectó; si no, se ha ido a otra zona o ha salido del online)
+  for (const [sid, a] of antes) if (!ahora.has(sid) && a.conectado) decir(`${a.nombre} se ha ido.`);
+}
