@@ -446,7 +446,8 @@ const entPruebaFabrica = () =>
 function zonaEntidades() {
   entCargarMapa('prueba', entPruebaFabrica());
 }
-// slimes: tres grandes de colores en el rincón libre del noroeste (no se guardan: salen de nuevo cada vez)
+// slimes: tres grandes de colores en el rincón libre del noroeste (no se guardan: salen de nuevo cada vez; con online,
+// del servidor)
 function zonaSlimes() {
   const X = PRUEBA.x - 12,
     Z = PRUEBA.z - 15;
@@ -454,7 +455,9 @@ function zonaSlimes() {
     ['verde', -2.5, 0],
     ['azul', 2.5, 0.5],
     ['rosa', 0, 2.5]
-  ].forEach(([color, dx, dz]) => mobCrear('slime', [X + dx, PRUEBA.y, Z + dz], { color, tam: 'g' }));
+  ].forEach(([color, dx, dz]) =>
+    mobFijo(`prueba-slime-${color}`, 'slime', [X + dx, PRUEBA.y, Z + dz], { color, tam: 'g' })
+  );
 }
 // físicas: rampas, escaleras, plataformas a varias alturas, huecos, paredes para el wall jump y una torre
 function zonaFisicas(X, Y, Z) {

@@ -3,7 +3,15 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from '@colyseus/sdk';
 import { arrancarServidor } from '../servidor/arrancar.js';
-import { PROTO, TXT, BYTES, codificarEstado, decodificarFoto, hora32 } from '../compartido/protocolo.js';
+import {
+  PROTO,
+  TXT,
+  BYTES,
+  codificarEstado,
+  decodificarFoto,
+  decodificarMobs,
+  hora32
+} from '../compartido/protocolo.js';
 import { diaEn } from '../compartido/reloj.js';
 import { cuantEstado, BIT } from '../compartido/cuantizar.js';
 import { TIPOS_PUERTA } from '../compartido/instancias.js';
@@ -210,5 +218,61 @@ test('servidor: habilidades (a los demás, vigiladas)', async () => {
       [idA, 'barrier', 'mantener']
     ]
   );
+  await Promise.all([a.leave(), b.leave()]);
+});
+test('servidor: mobs (foco, fotos, golpes, mueren y se parten)', async () => {
+  const a = await entrar({ nombre: 'Cazador' }, 'mobs'),
+    b = await entrar({ nombre: 'Testigo' }, 'mobs'),
+    fotos = [],
+    avisosA = [],
+    avisosB = [];
+  a.onMessage(BYTES.mobs, m => fotos.push(decodificarMobs(m)));
+  a.onMessage(TXT.mob, m => avisosA.push(m));
+  b.onMessage(TXT.mob, m => avisosB.push(m));
+  b.onMessage(BYTES.mobs, () => {});
+  const pose = { x: 0, y: 0, z: 0, giro: 0, estado: 0, fase: 0 };
+  a.sendBytes(BYTES.estado, codificarEstado(0, pose, Date.now()));
+  b.sendBytes(BYTES.estado, codificarEstado(0, { ...pose, x: 3 }, Date.now()));
+  // un foco de un slime grande, en suelo llano (rejilla de 21 × 21 a 0,5 m, a 0 cm), a 10 m: se llena solo
+  const n = 21,
+    rej = { x0: 5, z0: -5, paso: 0.5, n, h: new Array(n * n).fill(0) },
+    foco = { clave: 'prueba-1', mob: 'slime', opc: { color: 'azul', tam: 'g' }, p: [10, 0, 0], r: 0, max: 1, cada: 30 };
+  a.send(TXT.mob, { foco: { ...foco, rej } });
+  a.send(TXT.mob, { foco: { ...foco, rej } }); // (repetido: no cambia nada)
+  a.send(TXT.mob, { foco: { ...foco, clave: 'roto', rej: { ...rej, n: 500 } } }); // (no vale)
+  await espera(600);
+  assert.equal(a.state.mobs.size, 1);
+  const [[id, M]] = [...a.state.mobs.entries()];
+  assert.equal(M.tipo, 'slime');
+  assert.deepEqual(JSON.parse(M.opc), { color: 'azul', tam: 'g' });
+  assert.equal(M.vida, 6);
+  const ult = fotos.at(-1);
+  assert.ok(fotos.length >= 3, 'llegan fotos de mobs');
+  assert.equal(ult.lista.length, 1);
+  assert.equal(ult.lista[0].id, Number(id));
+  assert.ok(Math.abs(ult.lista[0].x - 10) < 4 && Math.abs(ult.lista[0].y) < 0.2, 'en su sitio, sobre el suelo');
+  // golpes: los cuenta el servidor; el otro ve el destello; al morir, todos lo saben y salen los hijos
+  a.send(TXT.mob, { golpes: [[Number(id), 2, 1, 0, 2]] });
+  await espera(200);
+  assert.equal(a.state.mobs.get(id).vida, 4);
+  assert.deepEqual(avisosB, [{ golpe: Number(id) }]);
+  assert.equal(avisosA.length, 0);
+  await espera(400); // (que caiga: sin inmunidad, pero que llegue el siguiente)
+  a.send(TXT.mob, { golpes: [[Number(id), 9, 1, 0, 2]] });
+  await espera(300);
+  assert.ok(avisosA.some(m => m.muere === Number(id)));
+  assert.ok(avisosB.some(m => m.muere === Number(id)));
+  const hijos = [...a.state.mobs.values()];
+  assert.ok(hijos.length === 2 || hijos.length === 3, 'se parte en 2 o 3');
+  assert.ok(hijos.every(h => JSON.parse(h.opc).tam === 'm' && JSON.parse(h.opc).color === 'azul'));
+  // un golpe desde lejos no vale
+  b.sendBytes(BYTES.estado, codificarEstado(1, { ...pose, x: 3, z: 30 }, Date.now() + 1));
+  await espera(150);
+  const [idH, H] = [...a.state.mobs.entries()][0];
+  b.send(TXT.mob, { golpes: [[Number(idH), 1, 1, 0, 1]] });
+  await espera(200);
+  assert.equal(H.vida, 3);
+  const salud = await (await fetch(`http://localhost:${PUERTO}/salud`)).json();
+  assert.ok(salud.mobs >= 2 && salud.mobsBytes > 0);
   await Promise.all([a.leave(), b.leave()]);
 });

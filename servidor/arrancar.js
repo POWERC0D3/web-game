@@ -30,7 +30,10 @@ export async function arrancarServidor(puerto) {
           memMB: Math.round(process.memoryUsage().rss / 1048576),
           fotosBytes: ESTADISTICAS.fotosBytes,
           fotosMs: Math.round(ESTADISTICAS.fotosMs * 10) / 10,
-          fotosRondas: ESTADISTICAS.fotosRondas
+          fotosRondas: ESTADISTICAS.fotosRondas,
+          mobs: ESTADISTICAS.mobs,
+          mobsBytes: ESTADISTICAS.mobsBytes,
+          mobsMs: Math.round(ESTADISTICAS.mobsMs * 10) / 10
         });
       });
     }

@@ -182,6 +182,7 @@ function redHora() {
 // cada fotograma (desde bucle.js): la sala que toca según la zona, la hora común y los remotos
 function redPaso(dt) {
   remotosPaso(dt);
+  mobsRedPaso(dt);
   if (!RED.quiere) return;
   if (RED.estado !== 'conectando' && RED.estado !== 'reconectando') {
     const toca = redSalaDe(ZONA.actual),

@@ -81,6 +81,7 @@
 //@include red/cielo-red.js
 //@include red/nombre.js
 //@include red/habilidades-red.js
+//@include red/mobs-red.js
 //@include ui/mapa-mundo.js
 //@include ui/viaje.js
 //@include editor/editor.js

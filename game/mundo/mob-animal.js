@@ -17,7 +17,6 @@ const ANIMALES = {
   anade: ['duck', 1, 0.3, 2, false, [59, 21, 13]],
   tortuga: ['turtle', 0, 0.15, 5, false, [12, 13, 14]]
 };
-const ANIMAL_HUYE = 1.8; // a esta distancia de ti sale corriendo
 for (const [esp, [kind, k]] of Object.entries(ANIMALES))
   proto(
     `animal_${esp}`,
@@ -63,59 +62,12 @@ mobTipo('animal', {
   alto: m => m.h,
   paso(m, dt, t) {
     const A = ANIMALES[m.especie],
-      p = m.pos,
-      suelo = groundAt(p[0], p[2], p[1] + 0.3) ?? p[1],
-      J = jugadorCerca(p[0], p[2], m.mapa), // (huye del jugador más cercano)
-      cerca = J && J.d < ANIMAL_HUYE;
-    // el cerebro: quieto un rato → va a otro sitio de su zona; si alguien se acerca, se aleja deprisa
-    if (cerca && m.est !== 'huye') {
-      const a = Math.atan2(p[0] - J.j.x, p[2] - J.j.z) + animalAzar(-0.5, 0.5);
-      m.destino = [p[0] + Math.sin(a) * 2, p[2] + Math.cos(a) * 2];
-      m.est = 'huye';
-      m.t = 1.6;
-    } else if (m.est === 'quieto' && (m.t -= dt) <= 0) {
-      const a = Math.random() * TAU,
-        r = Math.random() * 2.5;
-      m.destino = [m.casa[0] + Math.cos(a) * r, m.casa[2] + Math.sin(a) * r];
-      m.est = 'anda';
-      m.t = 6;
-    }
-    let v = 0;
-    if (m.est === 'anda' || m.est === 'huye') {
-      const [ox, oz] = m.destino,
-        dx = ox - p[0],
-        dz = oz - p[2],
-        d = Math.hypot(dx, dz);
-      v = A[2] * (m.est === 'huye' ? 2.6 : 1);
-      if (d < 0.05 || (m.t -= dt) <= 0) {
-        m.est = 'quieto';
-        m.t = animalAzar(1, 4);
-        v = 0;
-      } else {
-        m.giroObj = Math.atan2(dx, dz);
-        const s = Math.min(d, v * dt),
-          nx = p[0] + (dx / d) * s,
-          nz = p[2] + (dz / d) * s,
-          delante = groundAt(nx, nz, p[1] + 0.3);
-        // un borde sin suelo o un escalón alto: se para y piensa otra cosa
-        if (delante === null || delante > p[1] + 0.12) {
-          m.est = 'quieto';
-          m.t = animalAzar(0.3, 1);
-        } else {
-          p[0] = nx;
-          p[2] = nz;
-        }
-      }
-    }
-    // al suelo (con una caída sencilla si se quedó en el aire)
-    if (p[1] > suelo + 0.01) {
-      m.vel[1] -= 12 * dt;
-      p[1] = Math.max(suelo, p[1] + m.vel[1] * dt);
-    } else {
-      p[1] = suelo;
-      m.vel[1] = 0;
-    }
-    if (p[1] < -200) return mobBorrar(m);
+      p = m.pos;
+    // el cerebro (compartido/mobs.js; con online, el del servidor: mobRedMover): pasea por su zona y huye de los
+    // jugadores
+    if ((m.red ? mobRedMover(m, dt) : MOBC.mobPaso(m, dt, mobCtx(m))) === 'fuera') return mobBorrar(m);
+    const v = m.v || 0,
+      suelo = groundAt(p[0], p[2], p[1] + 0.3) ?? p[1];
     if (m.giroObj !== undefined) {
       let dg = ((m.giroObj - m.giro + Math.PI) % TAU) - Math.PI;
       if (dg < -Math.PI) dg += TAU;
@@ -132,13 +84,9 @@ mobTipo('animal', {
     m.sombra.escala = m.r * 1.3 * (1 - Math.min(0.5, alza * 3));
     entPose(m.sombra, [p[0], suelo, p[2]], 0, null);
   },
-  golpe(m, dir) {
+  golpe(m, dir, empuje) {
+    if (!m.red) MOBC.mobEmpujon(m, dir, empuje);
     m.destello = 0.12;
-    m.destino = [m.pos[0] + dir[0] * 2.5, m.pos[2] + dir[1] * 2.5];
-    m.est = 'huye';
-    m.t = 2;
-    m.vel[1] = 2.2;
-    m.pos[1] += 0.02;
     burst([m.pos[0], m.pos[1] + m.h * 0.6, m.pos[2]], 6, 1.2, ANIMALES[m.especie][5], 0, 0.35, 6, 1);
   },
   morir(m) {

@@ -127,3 +127,59 @@ export function vigilarPose(antes, nueva, ahora) {
   if (d > LIMITES.velMax * (dt + 0.25)) return `demasiado rápido (${(d / Math.max(dt, 0.05)).toFixed(1)} m/s)`;
   return null;
 }
+
+/** @type {WeakMap<object, { t: number, n: number }>} */
+const mobsCuenta = new WeakMap();
+const fin = (/** @type {unknown} */ v) => typeof v === 'number' && Number.isFinite(v);
+/**
+ * Lo que manda un cliente sobre los mobs (TXT.mob):
+ * - { foco: { clave, mob, opc, p: [x, y, z], r, max, cada, rej: { x0, z0, paso, n, h } } }: un sitio donde salen mobs
+ *   (con la rejilla de alturas de alrededor: el servidor no tiene el terreno);
+ * - { golpes: [[id, daño, dx, dz, empuje], …] }: golpes a mobs de la sala (los detecta quien golpea).
+ * Como mucho 30 por segundo (cada golpe cuenta uno). El foco, a ≤ 80 m de donde está. Devuelve lo limpio o null.
+ * @param {object} client @param {any} m @param {{ x: number, z: number } | undefined} pose
+ */
+export function vigilarMob(client, m, pose) {
+  if (!m || typeof m !== 'object') return null;
+  const ahora = Date.now(),
+    c = mobsCuenta.get(client) ?? { t: ahora, n: 0 };
+  if (ahora - c.t > 1000) [c.t, c.n] = [ahora, 0];
+  mobsCuenta.set(client, c);
+  if (m.foco) {
+    const f = m.foco,
+      R = f.rej;
+    if (++c.n > 30) return null;
+    if (typeof f.clave !== 'string' || !f.clave.length || f.clave.length > 80 || typeof f.mob !== 'string') return null;
+    if (!Array.isArray(f.p) || f.p.length !== 3 || !f.p.every(fin)) return null;
+    if (pose && Math.hypot(f.p[0] - pose.x, f.p[2] - pose.z) > 80) return null;
+    if (![f.r, f.max, f.cada].every(fin) || f.r < 0 || f.r > 12 || f.max < 1 || f.max > 8) return null;
+    if (!R || ![R.x0, R.z0, R.paso, R.n].every(fin) || R.n < 2 || R.n > 81 || R.paso < 0.25 || R.paso > 2) return null;
+    if (!Array.isArray(R.h) || R.h.length !== R.n * R.n) return null;
+    if (!R.h.every((/** @type {unknown} */ h) => h === null || (fin(h) && Math.abs(Number(h)) < 2e6))) return null;
+    return {
+      foco: {
+        clave: f.clave,
+        mob: f.mob,
+        opc: f.opc && typeof f.opc === 'object' ? f.opc : {},
+        p: f.p.map(Number),
+        r: Number(f.r),
+        max: Math.round(f.max),
+        cada: Math.max(2, Math.min(600, Number(f.cada))),
+        rej: { x0: Number(R.x0), z0: Number(R.z0), paso: Number(R.paso), n: Math.round(R.n), h: R.h }
+      }
+    };
+  }
+  if (Array.isArray(m.golpes)) {
+    const golpes = [];
+    for (const g of m.golpes.slice(0, 16)) {
+      if (++c.n > 30) break;
+      if (!Array.isArray(g) || g.length !== 5 || !g.every(fin)) continue;
+      const [id, dano, dx, dz, empuje] = g.map(Number),
+        l = Math.hypot(dx, dz);
+      if (!Number.isInteger(id) || dano < 0 || dano > 20 || Math.abs(empuje) > 8) continue;
+      golpes.push({ id, dano, dir: l > 1e-4 ? [dx / l, dz / l] : [0, 1], empuje });
+    }
+    return golpes.length ? { golpes } : null;
+  }
+  return null;
+}

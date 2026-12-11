@@ -7,5 +7,8 @@ export const ESTADISTICAS = {
   jugadores: 0,
   fotosBytes: 0,
   fotosMs: 0,
-  fotosRondas: 0
+  fotosRondas: 0,
+  mobs: 0, // vivos ahora, en todas las salas
+  mobsBytes: 0,
+  mobsMs: 0
 };

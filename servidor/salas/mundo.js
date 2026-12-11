@@ -16,6 +16,7 @@
    - Cielo: { dia?, parada?, clima? } → cambia la hora o el clima de toda la sala (en el estado) y se avisa a los
      demás { id, … } (vigilarCielo: dos por segundo).
    - Habilidad: { h, f?, x, y, z, a, d?, t } → a los demás con el id de quien la lanzó (vigilarHab).
+   - Mobs: los mueve el servidor (servidor/mobs.js): focos y golpes por TXT.mob, fotos de mobs a HZ_MOBS.
    - Si alguien se cae, se le guarda el sitio 20 s (allowReconnection). */
 import { Room, ServerError, matchMaker } from '@colyseus/core';
 import { schema, t, MapSchema } from '@colyseus/schema';
@@ -25,6 +26,7 @@ import {
   CLIMAS,
   LIMITES,
   HZ,
+  HZ_MOBS,
   BYTES,
   nombreValido,
   decodificarEstado,
@@ -40,11 +42,13 @@ import {
   vigilarPuerta,
   vigilarDonde,
   vigilarCielo,
-  vigilarHab
+  vigilarHab,
+  vigilarMob
 } from '../vigilar.js';
 import { diaEn } from '../../compartido/reloj.js';
 import { instanciaAlCerrar } from '../instancias.js';
 import { ESTADISTICAS } from '../estadisticas.js';
+import { Mob, MobsSala } from '../mobs.js';
 
 export const Jugador = schema(
   {
@@ -74,7 +78,8 @@ export const EstadoMundo = schema(
     horaParada: t.boolean(),
     horaDia: t.float64(), // (con la hora parada, la hora en que se paró)
     clima: t.string(), // '' = el de siempre (el del reloj común); si no, uno fijo
-    cieloVez: t.uint16() // (sube con cada cambio)
+    cieloVez: t.uint16(), // (sube con cada cambio)
+    mobs: t.map(Mob) // los mobs de la sala, por id (servidor/mobs.js; sus posiciones van en las fotos de mobs)
   },
   'EstadoMundo'
 );
@@ -93,6 +98,8 @@ export class SalaMundo extends Room {
   veces = new Map(); // cuántas veces se ha abierto cada puerta (para el sorteo)
   /** @type {Set<string>} */
   abriendo = new Set(); // (puertas cuya sala se está creando)
+  /** @type {MobsSala | null} */
+  mobsSala = null;
 
   /** @param {{ mapa?: string }} opc */
   onCreate(opc) {
@@ -112,6 +119,17 @@ export class SalaMundo extends Room {
       if (r.aviso) return client.send(TXT.aviso, { txt: r.aviso });
       this.broadcast(TXT.chat, { id: j.id, txt: r.txt }, { except: client });
     });
+    if ('mobs' in this.state) {
+      // (las salas de instancia no tienen mobs)
+      this.state.mobs = new MapSchema();
+      this.mobsSala = new MobsSala(this);
+      this.onMessage(TXT.mob, (client, m) => {
+        if (!this.state.jugadores.get(client.sessionId)) return;
+        const v = vigilarMob(client, m, this.poses.get(client.sessionId));
+        if (v?.foco) this.mobsSala?.foco(v.foco);
+        else if (v?.golpes) for (const g of v.golpes) this.mobsSala?.golpe(client, g);
+      });
+    }
     if ('puertas' in this.state) {
       // (las salas de instancia no tienen puertas)
       this.state.puertas = new MapSchema();
@@ -136,13 +154,22 @@ export class SalaMundo extends Room {
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
     // 20 fotos por segundo de media: con un temporizador más fino y la hora de la siguiente (en Windows los
     // temporizadores van a saltos de 15,6 ms y uno de 50 ms da solo 16 por segundo)
-    let sig = 0;
+    let sig = 0,
+      vuelta = 0,
+      antes = performance.now();
     this.setSimulationInterval(
       () => {
         const ahora = performance.now();
         if (ahora < sig) return;
         sig = Math.max(sig + 1000 / HZ, ahora - 1000 / HZ);
         this.mandarFotos();
+        if (this.mobsSala) {
+          const t0 = performance.now();
+          this.mobsSala.paso(Math.min(0.1, (ahora - antes) / 1000));
+          if (++vuelta % (HZ / HZ_MOBS) === 0) this.mobsSala.fotos();
+          ESTADISTICAS.mobsMs += performance.now() - t0;
+        }
+        antes = ahora;
       },
       1000 / HZ / 3
     );
@@ -317,5 +344,6 @@ export class SalaMundo extends Room {
 
   onDispose() {
     ESTADISTICAS.salas--;
+    if (this.mobsSala) ESTADISTICAS.mobs -= this.mobsSala.mobs.size;
   }
 }

@@ -216,6 +216,7 @@ function terCosasAlSuelo(T, celdas) {
 // cada fotograma: reponer los que faltan (al cargar la celda, de uno en uno hasta llenarlo; después, solo con el
 // personaje a más de r + 8 del foco)
 function terFocosPaso(t) {
+  if (mobsRedOn()) return; // (con online los pone el servidor: mobs-red.js)
   for (const f of VIVOS.focos) {
     const { d, p } = f,
       max = d.max ?? 3,

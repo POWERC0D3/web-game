@@ -17,8 +17,6 @@ const SLIME_COL = {
   rosa: [41, 51, 37, 38],
   ambar: [46, 47, 48, 49]
 };
-const SLIME_G = 12; // gravedad de sus saltos
-const SLIME_VE = 7; // a esta distancia te ve y salta hacia ti
 
 /* ---------------- los prototipos ---------------- */
 // la forma: una gota algo más ancha abajo, con la base plana. Punto de la superficie en la dirección (u, v, w)
@@ -120,7 +118,6 @@ proto(
 );
 
 /* ---------------- el mob ---------------- */
-const slimeAzar = (a, b) => a + Math.random() * (b - a);
 function slimeSonido(m, f0, f1, dur, vol) {
   const d = Math.hypot(m.pos[0] - hero.x, m.pos[2] - hero.z);
   if (d > 9 || G.now - (SLIME_SON.t || 0) < 0.05) return;
@@ -151,7 +148,7 @@ mobTipo('slime', {
       vida: T.vida,
       vidaMax: T.vida,
       est: 'quieto',
-      t: slimeAzar(0.2, 1),
+      t: 0.2 + Math.random() * 0.8,
       sq: 0,
       sqV: 0,
       fase: Math.random() * TAU,
@@ -165,77 +162,19 @@ mobTipo('slime', {
   alto: m => SLIME_TAM[m.tam].r * 1.25 * (1 + m.sq),
   paso(m, dt, t) {
     const T = SLIME_TAM[m.tam],
-      p = m.pos,
-      suelo = groundAt(p[0], p[2], p[1] + 0.3) ?? p[1];
-    // el cerebro: quieto → coge impulso → salta → cae
-    if (m.est === 'quieto') {
-      if (p[1] > suelo + 0.02) m.est = 'aire';
-      else if ((m.t -= dt) <= 0) {
-        m.est = 'carga';
-        m.t = 0.22;
-        const J = jugadorCerca(p[0], p[2], m.mapa), // (va a por el jugador más cercano)
-          dx = J ? J.j.x - p[0] : 0,
-          dz = J ? J.j.z - p[2] : 0,
-          d = J ? J.d : Infinity;
-        let ox, oz;
-        if (d < SLIME_VE) {
-          // hacia ti (si ya está encima, un saltito en el sitio)
-          const paso = Math.min(Math.max(0, d - T.r - 0.35), 1.6);
-          ox = p[0] + (dx / (d || 1)) * paso;
-          oz = p[2] + (dz / (d || 1)) * paso;
-        } else {
-          // por su zona
-          const a = Math.random() * TAU,
-            r = Math.random() * 3.5;
-          ox = m.casa[0] + Math.cos(a) * r;
-          oz = m.casa[2] + Math.sin(a) * r;
-          const ex = ox - p[0],
-            ez = oz - p[2],
-            l = Math.hypot(ex, ez),
-            max = 0.6 + T.r * 2;
-          if (l > max) [ox, oz] = [p[0] + (ex / l) * max, p[2] + (ez / l) * max];
-        }
-        m.destino = [ox, oz];
-      }
-    } else if (m.est === 'carga') {
-      if ((m.t -= dt) <= 0) {
-        const [ox, oz] = m.destino,
-          dx = ox - p[0],
-          dz = oz - p[2],
-          d = Math.hypot(dx, dz),
-          vy = T.salto * slimeAzar(0.85, 1.1),
-          vuelo = (2 * vy) / SLIME_G;
-        m.vel = [dx / vuelo, vy, dz / vuelo];
-        if (d > 0.05) m.giroObj = Math.atan2(dx, dz);
-        m.est = 'aire';
-        m.sqV += 3;
-        slimeSonido(m, 260 / T.r ** 0.3, 420 / T.r ** 0.3, 0.09, 0.025);
-      }
+      p = m.pos;
+    // el cerebro (compartido/mobs.js; con online, el del servidor: mobRedMover): quieto → coge impulso → salta → cae
+    const ev = m.red ? mobRedMover(m, dt) : MOBC.mobPaso(m, dt, mobCtx(m));
+    if (ev === 'fuera') return mobBorrar(m); // se cayó del mundo
+    if (ev === 'salta') {
+      m.sqV += 3;
+      slimeSonido(m, 260 / T.r ** 0.3, 420 / T.r ** 0.3, 0.09, 0.025);
+    } else if (ev === 'cae') {
+      // aterriza: aplastón según lo fuerte que cae, y a temblar
+      m.sqV += (m.caida ?? -MOBC.SLIME_TAM[m.tam].salto * 0.9) * 1.1;
+      slimeSonido(m, 170 / T.r ** 0.3, 90 / T.r ** 0.3, 0.12, 0.035);
     }
-    if (m.est === 'aire') {
-      m.vel[1] -= SLIME_G * dt;
-      const nx = p[0] + m.vel[0] * dt,
-        nz = p[2] + m.vel[2] * dt,
-        delante = groundAt(nx, nz, p[1] + 0.3);
-      // una pared o un borde sin suelo: no avanza
-      if (delante === null || delante > p[1] + 0.15) m.vel[0] = m.vel[2] = 0;
-      else {
-        p[0] = nx;
-        p[2] = nz;
-      }
-      p[1] += m.vel[1] * dt;
-      const s2 = groundAt(p[0], p[2], p[1] + 0.3);
-      if (s2 !== null && p[1] <= s2 && m.vel[1] <= 0) {
-        // aterriza: aplastón según lo fuerte que cae, y a temblar
-        p[1] = s2;
-        m.sqV += m.vel[1] * 1.1;
-        m.vel = [0, 0, 0];
-        m.est = 'quieto';
-        m.t = slimeAzar(...T.espera);
-        slimeSonido(m, 170 / T.r ** 0.3, 90 / T.r ** 0.3, 0.12, 0.035);
-      }
-      if (p[1] < -200) return mobBorrar(m); // se cayó del mundo
-    }
+    const suelo = groundAt(p[0], p[2], p[1] + 0.3) ?? p[1];
     // el muelle: hacia dónde tira según lo que hace (respira quieto, se aplasta al cargar, se estira al subir)
     const obj =
       m.est === 'carga'
@@ -262,14 +201,12 @@ mobTipo('slime', {
     m.sombra.escala = T.r * 1.15 * sxz * (1 - Math.min(0.6, alto / 1.5));
     entPose(m.sombra, [p[0], suelo, p[2]], 0, null);
   },
+  // (el empujón es del cerebro, aquí o en el servidor; aquí, lo que se ve y se oye)
   golpe(m, dir, empuje) {
-    const T = SLIME_TAM[m.tam],
-      k = 0.6 / Math.sqrt(T.r); // los pequeños salen más lejos
+    const T = SLIME_TAM[m.tam];
+    if (!m.red) MOBC.mobEmpujon(m, dir, empuje);
     m.destello = 0.12;
-    m.vel = [dir[0] * empuje * k * 0.5, 2 + Math.abs(empuje) * 0.15, dir[1] * empuje * k * 0.5];
-    m.est = 'aire';
     m.sqV -= 4;
-    m.t = 0;
     const col = SLIME_COL[m.color];
     burst([m.pos[0], m.pos[1] + T.r, m.pos[2]], 6 + T.r * 20, 1.6, [col[1], col[2], col[3]], 0, 0.35, 6, 1);
     slimeSonido(m, 520, 240, 0.1, 0.05);
@@ -280,24 +217,21 @@ mobTipo('slime', {
       c = [m.pos[0], m.pos[1] + T.r * 0.6, m.pos[2]];
     burst(c, 18 + T.r * 60, 2.4, [col[0], col[1], col[2], col[3]], 1, 0.55, 7, 1.5);
     slimeSonido(m, 300, 80, 0.25, 0.06);
-    if (!T.hijo) return;
+    if (m.red) return; // (con online, los hijos los crea el servidor)
     // se parte: 2 o 3 más pequeños que salen despedidos en abanico
-    const n = Math.random() < 0.5 ? 2 : 3,
-      a0 = Math.random() * TAU;
-    for (let k = 0; k < n; k++) {
-      const a = a0 + (k / n) * TAU;
-      let h;
+    for (const h of MOBC.mobHijos(m)) {
+      let n;
       try {
-        h = mobCrear('slime', m.pos, { color: m.color, tam: T.hijo, giro: a });
+        n = mobCrear('slime', m.pos, { ...h.opc, giro: h.giro });
       } catch (e) {
         return; // no queda espacio para más entidades: los que no caben no salen
       }
-      h.vel = [Math.sin(a) * 2.2, 3.4, Math.cos(a) * 2.2];
-      h.est = 'aire';
-      h.sq = -0.3;
-      h.casa = [...m.casa];
-      h.ult = { ...m.ult }; // lo que acaba de golpear al grande no golpea también a los hijos
-      h.inmune = 0.3;
+      n.vel = h.vel;
+      n.est = 'aire';
+      n.sq = -0.3;
+      n.casa = [...m.casa];
+      n.ult = { ...m.ult }; // lo que acaba de golpear al grande no golpea también a los hijos
+      n.inmune = 0.3;
     }
   }
 });

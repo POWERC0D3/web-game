@@ -3,7 +3,7 @@
    piezas (el cuerpo, la sombra…), que no chocan ni se guardan. Cada fotograma su tipo lo mueve y las vuelve a dibujar
    deformadas (entPose: aplastar, estirar, inclinar).
    Añadir un tipo: mobTipo('nombre', { crear(m, opc), paso(m, dt, t), radio(m), alto(m), golpe(m, dir, empuje, daño),
-   morir(m), props }), con props = lo que se elige en el editor: [{ k, nombre, opciones: [[valor, texto], …] }]
+   morir(m), props }) (el cerebro, en compartido/mobs.js; con online, los mueve el servidor: red/mobs-red.js), con props = lo que se elige en el editor: [{ k, nombre, opciones: [[valor, texto], …] }]
    (cada k es una opción de crear y queda guardada en m[k]) en su propio archivo (ver mob-slime.js), con sus piezas hechas como prototipos.
    Daño: mobGolpe(punto, radio, daño, { empuje, fuente, cada }) desde las habilidades; las que duran (torbellino,
    aliento…) se miran aquí cada fotograma (mobFuentes) y con «cada» no golpean más de una vez por ese tiempo. */
@@ -52,6 +52,24 @@ function mobMover(m, pos) {
   m.vel = [0, 0, 0];
   if (m.est !== undefined) m.est = 'quieto';
 }
+// lo que el cerebro (compartido/mobs.js) sabe del mundo: el suelo, el jugador más cercano y el azar
+function mobCtx(m) {
+  return (m.ctx ??= {
+    suelo: groundAt,
+    cerca: (x, z) => {
+      const J = jugadorCerca(x, z, m.mapa);
+      return J ? { x: J.j.x, z: J.j.z, d: J.d } : null;
+    },
+    azar: Math.random
+  });
+}
+// los que salen siempre en un sitio del mapa (los slimes del mapa de prueba): con online los pone el servidor (como
+// un foco de uno; ver mobs-red.js)
+const MOB_FIJOS = new Map(); // clave → { tipo, pos, opc, mapa }
+function mobFijo(clave, tipo, pos, opc = {}) {
+  MOB_FIJOS.set(clave, { tipo, pos: [...pos], opc, mapa: mapaEn(pos[0], pos[2]) });
+  if (!mobsRedOn()) mobCrear(tipo, pos, opc).fijo = clave;
+}
 function mobBorrarTodos(mapa) {
   for (const m of [...MOBS.values()]) if (!mapa || m.mapa === mapa) mobBorrar(m);
 }
@@ -67,37 +85,22 @@ function mobActualizar(t, dt) {
       mobBorrar(m);
       continue;
     }
-    // y si se mete en una celda de terreno sin cargar (o se descargó la suya), también se va
-    if (TERRENOS.length && terMobFuera(m)) {
+    // y si se mete en una celda de terreno sin cargar (o se descargó la suya), también se va (los del servidor, no)
+    if (!m.red && TERRENOS.length && terMobFuera(m)) {
       mobBorrar(m);
       continue;
     }
     if ((jugadorCerca(m.pos[0], m.pos[2])?.d ?? Infinity) > MOB_LEJOS) continue;
-    m.inmune = Math.max(0, m.inmune - dt);
     MOB_TIPOS[m.tipo].paso(m, m.congelado ? 0 : dt, t); // congelado: seleccionado en el editor (se dibuja, no se mueve)
   }
   mobSeparar();
 }
-// que no se metan unos dentro de otros (solo en el suelo, en horizontal)
+// que no se metan unos dentro de otros (solo en el suelo, en horizontal; con rejilla: compartido/mobs.js). Los del
+// servidor ya vienen separados
 function mobSeparar() {
-  const L = [...MOBS.values()];
-  for (let a = 0; a < L.length; a++)
-    for (let b = a + 1; b < L.length; b++) {
-      const A = L[a],
-        B = L[b],
-        dx = B.pos[0] - A.pos[0],
-        dz = B.pos[2] - A.pos[2],
-        d = Math.hypot(dx, dz),
-        m = (MOB_TIPOS[A.tipo].radio(A) + MOB_TIPOS[B.tipo].radio(B)) * 0.85;
-      if (d >= m || Math.abs(A.pos[1] - B.pos[1]) > 0.5) continue;
-      const k = (m - d) / 2,
-        ux = d > 1e-4 ? dx / d : 1,
-        uz = d > 1e-4 ? dz / d : 0;
-      A.pos[0] -= ux * k;
-      A.pos[2] -= uz * k;
-      B.pos[0] += ux * k;
-      B.pos[2] += uz * k;
-    }
+  const L = [];
+  for (const m of MOBS.values()) if (!m.red) L.push(m);
+  MOBC.mobsSeparar(L, m => MOB_TIPOS[m.tipo].radio(m));
 }
 
 /* ---------------- daño ---------------- */
@@ -123,6 +126,7 @@ function mobGolpe(p, R, dano, { empuje = 2, fuente = '', cada = 0 } = {}) {
 }
 function mobDano(m, dano, dir, empuje) {
   const T = MOB_TIPOS[m.tipo];
+  if (m.red) return mobsRedGolpe(m, dano, dir, empuje); // (con online, la vida la lleva el servidor)
   m.vida -= dano;
   T.golpe?.(m, dir, empuje, dano);
   if (m.vida > 0) return;

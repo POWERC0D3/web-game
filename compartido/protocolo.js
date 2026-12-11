@@ -7,8 +7,8 @@
 import { cuantPos, descuantPos } from './cuantizar.js';
 import { CLIMA_PESOS } from './reloj.js';
 
-export const PROTO = 6;
-export const MSG = { ESTADO: 1, FOTO: 2 };
+export const PROTO = 7;
+export const MSG = { ESTADO: 1, FOTO: 2, MOBS: 3 };
 export const TXT = {
   hora: 'hora',
   chat: 'chat',
@@ -17,23 +17,28 @@ export const TXT = {
   cofre: 'cofre',
   donde: 'donde',
   cielo: 'cielo',
-  hab: 'hab'
+  hab: 'hab',
+  mob: 'mob'
 };
-export const BYTES = { estado: 'e', foto: 'f' }; // (los tipos con los que viajan los mensajes binarios)
+export const BYTES = { estado: 'e', foto: 'f', mobs: 'm' }; // (los tipos con los que viajan los mensajes binarios)
 export const CLIMAS = Object.keys(CLIMA_PESOS); // los climas que se pueden fijar en una sala
 export const HZ = 20; // posiciones por segundo, en los dos sentidos
+export const HZ_MOBS = 10; // fotos de los mobs por segundo
 
 export const LIMITES = {
   nombre: /^[\p{L}\p{N}_]{3,16}$/u,
   chatMax: 200, // letras por línea
   chatCada: 1000, // ms mínimos entre dos líneas de chat
-  mensajesPorSeg: 30,
+  mensajesPorSeg: 50, // (20 de posiciones, más habilidades, golpes a mobs, chat…)
   velMax: 18, // m/s en horizontal (lo más rápido del juego, el cometa, va a 13), con margen
   saltoMax: 5, // m de una posición a la siguiente sin traspaso ni portal
   jugadoresSala: 50,
   jugadoresInstancia: 20,
   cercanos: 15, // títeres dibujados como mucho
-  radioCeldas: 3 // celdas de 16 m alrededor de las que llegan los demás
+  radioCeldas: 3, // celdas de 16 m alrededor de las que llegan los demás
+  mobsFoto: 80, // mobs en cada foto de mobs, como mucho (los más cercanos)
+  mobsSala: 300, // mobs vivos en una sala, como mucho
+  focosSala: 200
 };
 
 /** @param {string} n */
@@ -137,4 +142,51 @@ export function hora32(t32, cerca) {
   if (t - cerca > M / 2) t -= M;
   else if (cerca - t > M / 2) t += M;
   return t;
+}
+
+const MOB_B = 16; // id (uint16) + x, y, z (int32) + giro (uint8) + estado (uint8)
+/**
+ * Servidor → cliente: los mobs cercanos (7 bytes + 16 por mob), ~10 veces por segundo. t: la hora del servidor (ms,
+ * módulo 2³²). De cada uno: su id en la sala, posición, giro (256 pasos) y estado (índice de MOB_ESTADOS).
+ * @param {number} t
+ * @param {{ id: number, x: number, y: number, z: number, giro: number, est: number }[]} lista
+ */
+export function codificarMobs(t, lista) {
+  const n = Math.min(65535, lista.length),
+    b = new Uint8Array(7 + n * MOB_B),
+    v = vista(b);
+  v.setUint8(0, MSG.MOBS);
+  v.setUint32(1, (t % 4294967296) >>> 0, true);
+  v.setUint16(5, n, true);
+  for (let k = 0; k < n; k++) {
+    const o = 7 + k * MOB_B,
+      m = lista[k];
+    v.setUint16(o, m.id & 0xffff, true);
+    v.setInt32(o + 2, cuantPos(m.x), true);
+    v.setInt32(o + 6, cuantPos(m.y), true);
+    v.setInt32(o + 10, cuantPos(m.z), true);
+    v.setUint8(o + 14, m.giro & 255);
+    v.setUint8(o + 15, m.est & 255);
+  }
+  return b;
+}
+/** @param {Uint8Array} b @returns {null | { t32: number, lista: { id: number, x: number, y: number, z: number, giro: number, est: number }[] }} */
+export function decodificarMobs(b) {
+  if (b.byteLength < 7 || b[0] !== MSG.MOBS) return null;
+  const v = vista(b),
+    n = v.getUint16(5, true);
+  if (b.byteLength !== 7 + n * MOB_B) return null;
+  const lista = [];
+  for (let k = 0; k < n; k++) {
+    const o = 7 + k * MOB_B;
+    lista.push({
+      id: v.getUint16(o, true),
+      x: descuantPos(v.getInt32(o + 2, true)),
+      y: descuantPos(v.getInt32(o + 6, true)),
+      z: descuantPos(v.getInt32(o + 10, true)),
+      giro: v.getUint8(o + 14),
+      est: v.getUint8(o + 15)
+    });
+  }
+  return { t32: v.getUint32(1, true), lista };
 }

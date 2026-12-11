@@ -19,8 +19,19 @@ import {
   decodificarFoto,
   hora32,
   nombreValido,
+  codificarMobs,
+  decodificarMobs,
   MSG
 } from '../compartido/protocolo.js';
+import {
+  mobNuevo,
+  mobOpciones,
+  mobPaso,
+  mobEmpujon,
+  mobHijos,
+  mobsSeparar,
+  sueloDeRejilla
+} from '../compartido/mobs.js';
 
 test('azar: mismas claves, misma serie; claves distintas, serie distinta', () => {
   const a = azar(7, 'puerta', 'p1'),
@@ -128,4 +139,61 @@ test('protocolo: estado y foto van y vuelven', () => {
 test('protocolo: nombres', () => {
   for (const n of ['Ana', 'jugador_1', 'Ñoño', 'abcdefghijklmnop']) assert.ok(nombreValido(n), n);
   for (const n of ['ab', 'abcdefghijklmnopq', 'a b c', '<b>x</b>', '', null]) assert.ok(!nombreValido(n), String(n));
+});
+test('mobs: el cerebro (mismo azar, mismo camino), el suelo de la rejilla y separarlos', () => {
+  const n = 41,
+    h = new Array(n * n).fill(100);
+  for (let j = 0; j < n; j++) h[j * n + 30] = 500; // (una pared en x = 5)
+  h[0] = null;
+  const R = { x0: -10, z0: -10, paso: 0.5, n, h },
+    suelo = sueloDeRejilla(R);
+  assert.equal(suelo(0, 0), 1);
+  assert.equal(suelo(-9.9, -9.9), null);
+  assert.equal(suelo(30, 0), null);
+  const camino = semilla => {
+    const az = azar(semilla, 'mob'),
+      m = mobNuevo('slime', [0, 1, 0], mobOpciones('slime', { tam: 'g' }, az), az),
+      ctx = { suelo, cerca: () => ({ x: 4, z: 0, d: Math.hypot(4 - m.pos[0], m.pos[2]) }), azar: az },
+      ev = [];
+    for (let k = 0; k < 200; k++) {
+      const e = mobPaso(m, 0.05, ctx);
+      if (e) ev.push(e);
+    }
+    return { m, ev };
+  };
+  const A = camino(3),
+    B = camino(3);
+  assert.deepEqual(A.m.pos, B.m.pos);
+  assert.ok(A.ev.includes('salta') && A.ev.includes('cae'));
+  assert.ok(A.m.pos[0] > 1.5 && A.m.pos[0] < 5, 'va hacia el jugador y no sube la pared');
+  assert.ok(Math.abs(A.m.pos[1] - 1) < 0.01 || A.m.est === 'aire');
+  // empujón y hijos
+  mobEmpujon(A.m, [1, 0], 3);
+  assert.equal(A.m.est, 'aire');
+  assert.ok(A.m.vel[0] > 0);
+  const hijos = mobHijos(A.m, azar(1, 'h'));
+  assert.ok(hijos.length >= 2 && hijos.every(x => x.opc.tam === 'm'));
+  assert.deepEqual(mobHijos({ tipo: 'slime', tam: 'p' }), []);
+  // separar: dos en el mismo sitio se apartan
+  const L = [
+    { tipo: 'slime', tam: 'g', pos: [0, 0, 0] },
+    { tipo: 'slime', tam: 'g', pos: [0.1, 0, 0] },
+    { tipo: 'animal', especie: 'cerdo', pos: [9, 0, 9] }
+  ];
+  mobsSeparar(L);
+  assert.ok(L[1].pos[0] - L[0].pos[0] > 0.6);
+  assert.deepEqual(L[2].pos, [9, 0, 9]);
+  assert.throws(() => mobOpciones('dragon', {}), /dragon/);
+});
+test('protocolo: foto de mobs', () => {
+  const b = codificarMobs(123456, [
+      { id: 7, x: 1.234, y: -2, z: 300.5, giro: 200, est: 2 },
+      { id: 65535, x: 0, y: 0, z: 0, giro: 0, est: 0 }
+    ]),
+    f = decodificarMobs(b);
+  assert.equal(b.byteLength, 7 + 2 * 16);
+  assert.equal(f.t32, 123456);
+  assert.deepEqual(f.lista[0], { id: 7, x: 1.23, y: -2, z: 300.5, giro: 200, est: 2 });
+  assert.equal(f.lista[1].id, 65535);
+  assert.equal(decodificarMobs(b.slice(0, 10)), null);
 });

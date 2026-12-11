@@ -29,6 +29,11 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
 - **Hora y clima** salen del reloj común (el del servidor): todos los de un mapa ven lo mismo sin mandar nada. Si
   alguien los cambia (`/time`, `/weather`, el menú de admin), cambian para toda su sala.
 - **Nombre:** la primera vez sale una ventana para elegirlo; luego, `/name`.
+- **Mobs:** en las salas del mundo los mueve el servidor, con el mismo cerebro que sin online
+  (`compartido/mobs.js`). Los clientes le avisan de los focos que conocen, con una rejilla de alturas de alrededor (el
+  servidor no tiene el terreno); él los llena, los mueve y manda los cercanos 10 veces por segundo (7 + 16 bytes por
+  mob). Los golpes los detecta quien golpea y los manda; la vida, el empujón, la muerte y el slime partido son del
+  servidor.
 - **Chat:** lo que dices va a tu sala, con bocadillo y voz encima de tu personaje; los comandos son solo tuyos.
 - **Sin servidor**, el juego va igual que siempre, en solitario. Si se corta, sigue y vuelve a probar solo.
 - **Versión del protocolo** (`PROTO`): si el juego y el servidor no coinciden, el servidor pide recargar la página.
@@ -76,7 +81,8 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
 
 1. Autoridad del servidor: física y suelo en `compartido/`, el servidor simula con las órdenes (`ordenDeTeclas`),
    predicción y reconciliación en el cliente.
-2. Mobs en el servidor (hoy cada uno ve los suyos), con rejilla espacial y decisiones en vez de posiciones.
+2. Mobs: el suelo del servidor sale de las rejillas que mandan los clientes (con autoridad, del terreno en
+   `compartido/`); daño a los jugadores.
 3. Combate en red: eventos, daño decidido en el servidor; PvP y party.
 4. Cuentas (invitado → Discord o Google) y Postgres; guardar la isla y el progreso en el servidor
    (`guardadoGrupo('progreso')` ya los separa). Política de privacidad y borrar la cuenta.
