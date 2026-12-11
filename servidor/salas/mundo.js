@@ -161,6 +161,15 @@ export class SalaMundo extends Room {
       antes = this.poses.get(client.sessionId),
       ahora = Date.now();
     if (!e) return;
+    // su hora (la común, la que puso él): si se va demasiado de la del servidor (reloj aún sin poner, trampa), la de
+    // llegada; una que no va hacia delante (repetida o desordenada) no vale
+    let tc = hora32(e.t32, ahora);
+    const buena = tc >= ahora - TC_MARGEN[0] && tc <= ahora + TC_MARGEN[1];
+    if (!buena) tc = ahora;
+    if (antes && tc <= antes.tc) {
+      if (buena) return;
+      tc = antes.tc + 1;
+    }
     const mal = vigilarPose(antes, e, ahora);
     if (mal) {
       // no se acepta (los demás lo ven donde estaba); se avisa en el registro como mucho una vez por segundo
@@ -171,11 +180,6 @@ export class SalaMundo extends Room {
       if (antes) antes.malas++;
       return;
     }
-    // su hora (la común, la que puso él): si se va demasiado de la del servidor (reloj aún sin poner, trampa), la de
-    // llegada; y siempre hacia delante
-    let tc = hora32(e.t32, ahora);
-    if (tc < ahora - TC_MARGEN[0] || tc > ahora + TC_MARGEN[1]) tc = ahora;
-    if (antes && tc <= antes.tc) tc = antes.tc + 1;
     this.poses.set(client.sessionId, {
       ...e,
       t: ahora,
