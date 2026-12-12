@@ -399,11 +399,12 @@ function t3Ajustar() {
     eb = Math.round(b / px) * px - b;
   RC = { ...RC, tx: RC.tx + r[0] * ea + u[0] * eb, ty: RC.ty + u[1] * eb, tz: RC.tz + r[2] * ea + u[2] * eb };
   // la imagen se ha corrido -ea/-eb píxeles: se devuelve a su sitio desplazando el lienzo
-  T3.dx = (ea / px) * (innerWidth / AW);
-  T3.dy = -(eb / px) * (innerHeight / AH);
+  // (en píxeles CSS, redondeado a píxeles reales de pantalla: así el lienzo nunca cae entre dos y no se re-muestrea)
+  T3.dx = Math.round((ea / px) * PRES.k) / PRES.dpr;
+  T3.dy = Math.round(-(eb / px) * PRES.k) / PRES.dpr;
 }
 function t3Lienzo() {
-  const tr = T3.dx || T3.dy ? `translate(${T3.dx.toFixed(2)}px,${T3.dy.toFixed(2)}px)` : '';
+  const tr = T3.dx || T3.dy ? `translate(${T3.dx.toFixed(4)}px,${T3.dy.toFixed(4)}px)` : '';
   if (canvas.style.transform !== tr) canvas.style.transform = tr;
 }
 // viñeta: una capa encima del juego (#vineta) que oscurece bordes y esquinas; su opacidad sigue a la oscuridad (casi

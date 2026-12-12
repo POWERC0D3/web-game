@@ -9,16 +9,35 @@ function resAuto() {
     k = Math.max(Math.log(z / ZMIN) / Math.log(ZMAX / ZMIN), MAP.e);
   return Math.round(lerp(300, 480, k) / 10) * 10;
 }
+// el lienzo se muestra a una escala entera de píxeles de pantalla (cada píxel del juego, k×k píxeles reales). Con una
+// escala no entera unas filas salían de 2 píxeles y otras de 3, y al mover la cámara (que desplaza el lienzo fracciones
+// de píxel) esas filas dobles corrían por la pantalla como líneas finas. Se elige la k que deja la resolución más cerca
+// de la pedida; el lienzo se centra y lo que sobra (menos de k píxeles reales) queda fuera de la ventana.
+const PRES = { k: 1, w: innerWidth, h: innerHeight, l: 0, t: 0, dpr: 1 };
 function size() {
-  const a = innerWidth / innerHeight;
   resAhora = GFX.res || resAuto();
-  const r = ADM.nopix ? Math.min(innerHeight * (devicePixelRatio || 1), 900) : resAhora; // sin filtro: casi a resolución de pantalla
-  if (a >= 1) {
-    AH = r;
-    AW = Math.round(r * a);
-  } else {
-    AW = r;
-    AH = Math.round(r / a);
+  const dpr = devicePixelRatio || 1,
+    W = Math.round(innerWidth * dpr),
+    H = Math.round(innerHeight * dpr),
+    S = Math.min(W, H),
+    r = ADM.nopix ? Math.min(S, 900) : resAhora; // sin filtro: casi a resolución de pantalla
+  let k = Math.max(1, Math.floor(S / r));
+  if (Math.abs(Math.log(S / (k + 1) / r)) < Math.abs(Math.log(S / k / r))) k++;
+  AW = Math.ceil(W / k);
+  AH = Math.ceil(H / k);
+  Object.assign(PRES, {
+    k,
+    dpr,
+    w: (AW * k) / dpr,
+    h: (AH * k) / dpr,
+    l: -Math.floor((AW * k - W) / 2) / dpr,
+    t: -Math.floor((AH * k - H) / 2) / dpr
+  });
+  for (const c of [canvas, document.getElementById('herov')]) {
+    c.style.width = PRES.w + 'px';
+    c.style.height = PRES.h + 'px';
+    c.style.left = PRES.l + 'px';
+    c.style.top = PRES.t + 'px';
   }
 }
 addEventListener('resize', size);
