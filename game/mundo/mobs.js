@@ -42,6 +42,7 @@ function mobPieza(m, proto, opc = {}) {
   return e;
 }
 function mobBorrar(m) {
+  MOB_TIPOS[m.tipo].quitar?.(m); // (lo que no es una pieza: su luz…)
   for (const e of m.piezas) entBorrar(e.id, false);
   MOBS.delete(m.id);
 }
@@ -51,7 +52,8 @@ function mobMover(m, pos) {
   m.pos = [...pos];
   m.casa = [...pos];
   m.vel = [0, 0, 0];
-  if (m.est !== undefined) m.est = 'quieto';
+  if (m.est !== undefined) m.est = m.tipo === 'custodio' ? 'duerme' : 'quieto';
+  if (m.tipo === 'custodio') m.giroCasa = m.giro;
 }
 // lo que el cerebro (compartido/mobs.js) sabe del mundo: el suelo, el jugador más cercano y el azar
 function mobCtx(m) {
@@ -132,6 +134,7 @@ function mobDano(m, dano, dir, empuje) {
   T.golpe?.(m, dir, empuje, dano);
   if (m.vida > 0) return;
   m.muerto = true;
+  if (T.muerteLarga) return T.morir?.(m); // (el custodio: se queda a morir despacio; su paso lo quita al final)
   mobBorrar(m); // primero deja su sitio libre: al morir puede crear otros (el slime se parte)
   T.morir?.(m);
 }

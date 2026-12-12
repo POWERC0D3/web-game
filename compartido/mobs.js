@@ -10,6 +10,9 @@
    (color y tam del slime, especie del animal) }. mobPaso devuelve lo que ha pasado ('' | 'salta' | 'cae' | 'fuera'),
    para que el juego ponga sonidos y aplastones. */
 
+import { CUSTODIO, pasoCustodio } from './custodio.js';
+export * from './custodio.js';
+
 export const MOB_TIPOS_RED = ['slime', 'animal'];
 // los estados, en el orden en que viajan (un byte)
 export const MOB_ESTADOS = ['quieto', 'carga', 'aire', 'anda', 'huye'];
@@ -61,6 +64,7 @@ export function mobOpciones(tipo, opc = {}, azar = Math.random) {
     if (!(especie in ANIMAL)) throw new Error(`Especie: ${Object.keys(ANIMAL).join(', ')}.`);
     return { especie };
   }
+  if (tipo === 'custodio') return {};
   throw new Error(`No hay ningún mob «${tipo}».`);
 }
 
@@ -69,7 +73,8 @@ export function mobOpciones(tipo, opc = {}, azar = Math.random) {
  * @param {string} tipo @param {number[]} pos @param {any} opc (ya completas: mobOpciones) @param {() => number} azar
  */
 export function mobNuevo(tipo, pos, opc, azar = Math.random) {
-  const vida = tipo === 'slime' ? SLIME_TAM[opc.tam].vida : ANIMAL[opc.especie].vida;
+  const vida =
+    tipo === 'slime' ? SLIME_TAM[opc.tam].vida : tipo === 'custodio' ? CUSTODIO.vida : ANIMAL[opc.especie].vida;
   return {
     tipo,
     ...opc,
@@ -77,8 +82,8 @@ export function mobNuevo(tipo, pos, opc, azar = Math.random) {
     vel: [0, 0, 0],
     giro: opc.giro ?? azar() * TAU,
     casa: [pos[0], pos[1], pos[2]],
-    est: 'quieto',
-    t: entre(azar, 0.2, tipo === 'slime' ? 1 : 2),
+    est: tipo === 'custodio' ? 'duerme' : 'quieto',
+    t: tipo === 'custodio' ? 0 : entre(azar, 0.2, tipo === 'slime' ? 1 : 2),
     vida,
     vidaMax: vida,
     inmune: 0
@@ -86,9 +91,11 @@ export function mobNuevo(tipo, pos, opc, azar = Math.random) {
 }
 
 /** @param {any} m */
-export const mobRadio = m => (m.tipo === 'slime' ? SLIME_TAM[m.tam].r : ANIMAL[m.especie].r);
+export const mobRadio = m =>
+  m.tipo === 'slime' ? SLIME_TAM[m.tam].r : m.tipo === 'custodio' ? CUSTODIO.r : ANIMAL[m.especie].r;
 /** @param {any} m */
-export const mobAlto = m => (m.tipo === 'slime' ? SLIME_TAM[m.tam].r * 1.25 : ANIMAL[m.especie].r * 1.5);
+export const mobAlto = m =>
+  m.tipo === 'slime' ? SLIME_TAM[m.tam].r * 1.25 : m.tipo === 'custodio' ? CUSTODIO.alto : ANIMAL[m.especie].r * 1.5;
 
 /**
  * Un paso del cerebro y de la física. Devuelve '' | 'salta' | 'cae' | 'fuera' (se cayó del mundo: hay que quitarlo).
@@ -96,6 +103,7 @@ export const mobAlto = m => (m.tipo === 'slime' ? SLIME_TAM[m.tam].r * 1.25 : AN
  */
 export function mobPaso(m, dt, ctx) {
   m.inmune = Math.max(0, (m.inmune || 0) - dt);
+  if (m.tipo === 'custodio') return pasoCustodio(m, dt, ctx);
   return m.tipo === 'slime' ? pasoSlime(m, dt, ctx) : pasoAnimal(m, dt, ctx);
 }
 

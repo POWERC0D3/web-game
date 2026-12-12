@@ -109,7 +109,7 @@ function mobsRedPaso(dt) {
   // los puestos a mano (los de aquí con la sala puesta), al servidor; como mucho 4 por fotograma (cada uno, su rejilla)
   let k = 0;
   for (const m of [...MOBS.values()]) {
-    if (m.red || m.congelado || m.muerto) continue;
+    if (m.red || m.congelado || m.muerto || !MOBC.MOB_TIPOS_RED.includes(m.tipo)) continue;
     if (k++ >= 4) break;
     const o = mobsRedOpc(m);
     if (o)
