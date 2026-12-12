@@ -2088,13 +2088,13 @@ vec3 islaEstilo(vec3 c, ivec2 p) {
       far += clamp((du - dc - pe * (db < 0.995 ? max(dc - db, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((db - dc - pe * (du < 0.995 ? max(dc - du, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
       far = smoothstep(0.2, 0.6, far);
       float rx = dl + dr - 2.0 * dc, ry = du + db - 2.0 * dc, convex = (1.0 - far) * smoothstep(0.35, 0.9, max(rx, ry) / g) * step(0.0, (du - db) + (dl - dr));
-      c = mix(c, c * 1.3 + 0.035, convex * u_t3a.z);
-      c = mix(c, c * 0.42, far * u_t3a.y); } }
+      c = mix(c, c * vec3(1.31,1.26,1.19) + vec3(0.052,0.038,0.025), convex * u_t3a.z);
+      c = mix(c, c * vec3(0.36,0.41,0.54), far * u_t3a.y); } }
   // brillo suave: lo muy luminoso de alrededor se derrama un poco (fuego, cristales, luces)
   if (u_styB.x > 0.0) { vec3 g = vec3(0.0);
-    for (int k = 0; k < 12; k++) { float a = float(k) * 0.5236, r = k < 6 ? 2.0 : 4.0; vec3 s = islaRaw(p + ivec2(round(vec2(cos(a), sin(a)) * r)));
-      g += s * smoothstep(0.62, 0.95, dot(s, vec3(0.299, 0.587, 0.114))) * (k < 6 ? 1.0 : 0.6); }
-    c += g / 12.0 * u_styB.x; }
+    const ivec2 halo[8] = ivec2[8](ivec2(2,0),ivec2(-2,0),ivec2(0,2),ivec2(0,-2),ivec2(3,3),ivec2(-3,3),ivec2(3,-3),ivec2(-3,-3)); for (int k = 0; k < 8; k++) { vec3 s = islaRaw(p + halo[k]);
+      g += s * smoothstep(0.69, 0.96, dot(s, vec3(0.299, 0.587, 0.114))) * (k < 4 ? 1.0 : 0.6); }
+    c += g * (0.125 * u_styB.x); }
   // haces de luz: un cono suave bajo cada farolillo (más con niebla o lluvia)
   if (u_styRc.w > 0.0) { vec2 fp = vec2(p) + 0.5;
     for (int k = 0; k < 8; k++) { vec4 R = u_styR[k]; if (R.w <= 0.0) continue; vec2 d = fp - R.xy; float down = -d.y;

@@ -37,6 +37,7 @@
 //@include mundo/mapa-amapolas.js
 //@include mundo/mapa-templo.js
 //@include mundo/mapa-huerto.js
+//@include mundo/mapa-aurora.js
 //@include mundo/puertas.js
 //@include mundo/pincel.js
 //@include mundo/vidriera.js

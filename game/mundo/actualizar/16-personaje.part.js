@@ -31,6 +31,8 @@ const Y = rotM([0, 1, 0], hero.face + POSE.yaw),
 const AN = CH.anim,
   mv01 = clamp(sp / 2, 0, 1),
   rs = (n, A, o, p) => rig.set(n + CH.sfx, A, o, p);
+// Al parar, la respiración levanta apenas el torso y arrastra el borde de la capa.
+const aliento = hero.ground ? (1 - mv01) * Math.sin(t * 2.45) : 0;
 const bob =
   (hero.ground
     ? Math.abs(Math.sin(hero.phase)) * AN.bob * mv01 +
@@ -38,7 +40,7 @@ const bob =
       squash * 0.03 * AN.squash
     : 0) +
   AN.float * POSE.flot * (0.6 + 0.4 * Math.sin(t * 2.2)) +
-  POSE.dy;
+  POSE.dy + aliento * 0.009;
 const stretch =
   1 +
   (hero.ground

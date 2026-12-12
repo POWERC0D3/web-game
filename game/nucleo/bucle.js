@@ -139,6 +139,7 @@ function frame(now) {
       ty: lerp(cty, hero.y - 1.0, e),
       tz: lerp(ctz, hero.z, e)
     };
+    if (ARTE.actual?.vista) arteLlegada(ARTE.actual, dtR);
   }
   // (la resolución automática solo cambia con el zoom ya quieto, o en el mapa: si cambiara durante el zoom, todos los píxeles
   // se recolocarían a saltos)

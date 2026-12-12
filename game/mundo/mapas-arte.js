@@ -189,6 +189,35 @@ function arteAplicar(M) {
   SKY_ZONA = A.cielo || null;
   ZONA_VISTA.radio = A.radio || 0;
   ARTE.actual = M;
+  if (M.def.llegada) {
+    M.vista = { mezcla: 1, yaw: cam.yawT, pitch: cam.pitchT, zoom: cam.zoom };
+  }
+}
+// Plano de presentación opcional. Se mezcla solo la cámara de dibujo, sin tocar los controles.
+function arteLlegada(M, dt) {
+  const v = M.vista,
+    a = M.def.llegada;
+  if (
+    ADM.cam ||
+    ED.on ||
+    MAP.on ||
+    cam.yawT !== v.yaw ||
+    cam.pitchT !== v.pitch ||
+    cam.zoom !== v.zoom ||
+    Math.hypot(hero.vx, hero.vz) > 0.2
+  )
+    v.salir = true;
+  if (v.salir) v.mezcla = Math.max(0, v.mezcla - dt * 1.25);
+  if (!v.mezcla) {
+    M.vista = null;
+    return;
+  }
+  const k = smooth01(v.mezcla);
+  RC.pitch = lerp(RC.pitch, a.pitch, k);
+  RC.yaw = lerp(RC.yaw, Math.round(RC.yaw / TAU) * TAU, k);
+  RC.dist = lerp(RC.dist, a.dist, k);
+  RC.ty += a.alto * k;
+  RC.tz -= a.avance * k;
 }
 function arteQuitar() {
   const B = ARTE.antes;
