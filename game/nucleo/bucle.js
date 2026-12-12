@@ -90,6 +90,17 @@ function frame(now) {
     hero.y < GY - 0.6 && !ADM.cam ? Math.min(cam.pitchT, 0.42) : cam.pitchT,
     1 - Math.exp(-(ADM.cam ? 8 : 3) * dtR)
   );
+  // al andar, el zoom vuelve poco a poco a la distancia de siempre (ZSTART, algo menos que lo más lejos); la rueda manda
+  // mientras se usa (MAP.t: el último paso de rueda) y en el mapa, el editor o la cámara libre no se toca
+  if (
+    !ADM.cam &&
+    !ED.on &&
+    !MAP.on &&
+    MAP.e < 0.01 &&
+    Math.hypot(hero.vx, hero.vz) > 0.6 &&
+    performance.now() - (MAP.t || 0) > 1200
+  )
+    cam.zoom = lerp(cam.zoom, ZSTART, 1 - Math.exp(-1.3 * dtR));
   cam.dist = lerp(cam.dist, cam.distT * cam.zoom, 1 - Math.exp(-4 * dtR));
   MAP.k = clamp(MAP.k + (MAP.on ? dtR : -dtR) / 0.9, 0, 1);
   MAP.e = smooth01(MAP.k);
