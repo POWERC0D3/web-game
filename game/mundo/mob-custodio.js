@@ -229,7 +229,7 @@ proto(
   ({ S }) => {
     cusBien(S);
     const g = S.grp(0.12),
-      o = { ...g, res: 0.045, bump: [0.012, 7] };
+      o = { ...g, res: 0.058, bump: [0.012, 7] };
     S.ball([0, 1.86, -0.01], [0.3, 0.3, 0.2], CUS_VELO, o);
     S.tube(
       [
@@ -311,7 +311,7 @@ proto(
   ({ S }) => {
     cusBien(S);
     const g = S.grp(0.06),
-      o = { ...g, res: 0.034, bump: [0.012, 6] };
+      o = { ...g, res: 0.04, bump: [0.012, 6] };
     S.ball([0, 2.4, 0.01], [0.21, 0.235, 0.225], CUS_VELO, o);
     S.ball([0, 2.55, -0.1], [0.09, 0.1, 0.1], CUS_VELO, o);
     S.lathe([0, 2.03, -0.02], 0.3, [0.33, 0.2], CUS_VELO, o);
@@ -330,7 +330,7 @@ proto(
     cusBien(S);
     for (const sx of [-1, 1]) {
       const g = S.grp(0.03),
-        o = { ...g, res: 0.034 };
+        o = { ...g, res: 0.04 };
       S.ball([sx * 0.35, 2.1, -0.01], [0.17, 0.085, 0.16], CUS_ARMA, o);
       S.ball([sx * 0.4, 2.01, -0.01], [0.15, 0.065, 0.145], CUS_ARMA, o);
       S.ball([sx * 0.35, 2.07, -0.01], [0.15, 0.07, 0.14], CUS_ARMA, { neg: true, res: 0.028 });
@@ -353,7 +353,7 @@ for (const [lado, sx] of [
         B = CUS_ART['antebrazo' + lado],
         C = CUS_ART['mano' + lado],
         g = S.grp(0.06),
-        o = { ...g, res: 0.038, bump: [0.012, 6] };
+        o = { ...g, res: 0.044, bump: [0.012, 6] };
       S.tube([A, B], 0.11, 0.12, CUS_VELO, o);
       S.lathe([C[0] + sx * 0.005, C[1] - 0.06, C[2] - 0.01], 0.52, [0.19, 0.12], CUS_VELO, o);
       S.lathe([C[0] + sx * 0.005, C[1] - 0.08, C[2] - 0.01], 0.4, [0.16, 0.08], CUS_VELO, { neg: true, res: 0.03 });
@@ -410,7 +410,7 @@ proto(
     cusBien(S);
     const P = CUS_PUNO,
       yG = P[1] + 0.17;
-    cusLosa(S, [P[0], yG, P[2]], CUS_EJE, CUS.hoja, CUS_HOJA_W, 0.03, CUS_ACERO, { res: 0.026 });
+    cusLosa(S, [P[0], yG, P[2]], CUS_EJE, CUS.hoja, CUS_HOJA_W, 0.03, CUS_ACERO, { res: 0.032 });
     // los filos, más claros: dibujan la hoja contra la túnica
     for (const sx of [-1, 1])
       S.tube(
@@ -418,7 +418,7 @@ proto(
         0.008,
         0.006,
         CUS_FILO,
-        { res: 0.012 }
+        { res: 0.018 }
       );
     // el vaceo (una ranura en cada cara)
     for (const sz of [-1, 1])
@@ -461,14 +461,14 @@ proto(
       const A = CUS_ART['pierna' + lado],
         B = CUS_ART['rodilla' + lado],
         C = CUS_ART['pie' + lado];
-      S.tube([A, B], 0.1, 0.085, CUS_CUERDA, { res: 0.04 });
-      S.tube([B, C], 0.08, 0.065, CUS_ACERO, { res: 0.03 });
-      S.ball([C[0], C[1] - 0.04, C[2] + 0.06], [0.075, 0.06, 0.15], CUS_ACERO, { res: 0.025 });
+      S.tube([A, B], 0.1, 0.085, CUS_CUERDA, { res: 0.05 });
+      S.tube([B, C], 0.08, 0.065, CUS_ACERO, { res: 0.045 });
+      S.ball([C[0], C[1] - 0.04, C[2] + 0.06], [0.075, 0.06, 0.15], CUS_ACERO, { res: 0.035 });
     }
   },
   { choque: false }
 );
-proto('cus_falda', 'mob', ({ S }) => (cusBien(S), cusFalda(S, CUS_VELO, { res: 0.042 })), { choque: false });
+proto('cus_falda', 'mob', ({ S }) => (cusBien(S), cusFalda(S, CUS_VELO, { res: 0.048 })), { choque: false });
 // (el manto se ve de espaldas: su luz viene de detrás, para que no sea una tabla oscura)
 proto(
   'cus_manto',
@@ -1606,3 +1606,49 @@ mobTipo('custodio', {
     vivoQuitar(m.luz);
   }
 });
+
+/* ---------------- su sitio: el túmulo ---------------- */
+// un montículo de tierra con musgo y flores, donde vela arrodillado (lo pone el mapa: ver mapa-huerto.js)
+const CUS_TIERRA = {
+  r: [PA.corteza1, PA.corteza2, PA.corteza2, PA.corteza3, PA.salvia2],
+  grime: { ramp: [PA.salvia1, PA.salvia2], from: 0.3, to: 0.6 },
+  top: { min: 0.45, r: [PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6], leaf: { l: 0.09, w: 0.05 } }
+};
+const CUS_PIEDRA = {
+  r: [PA.corteza3, PA.marmol1, PA.marmol2, PA.marmol2, PA.marmol3],
+  wear: { t: 0.35 },
+  grime: { ramp: [PA.salvia2, PA.salvia3], from: 0.3, to: 0.6 }
+};
+proto(
+  'cus_tumulo',
+  'decoración',
+  ({ S, B, P, azar }) => {
+    const g = S.grp(0.3);
+    S.ball([0, -0.5, 0], [1.9, 0.78, 1.7], CUS_TIERRA, { ...g, res: 0.1, bump: [0.05, 3] });
+    for (let k = 0; k < 5; k++) {
+      const a = azar() * TAU,
+        d = 0.9 + azar() * 0.6;
+      S.ball([Math.cos(a) * d, -0.2, Math.sin(a) * d * 0.9], 0.35 + azar() * 0.25, CUS_TIERRA, { ...g, res: 0.1 });
+    }
+    // piedras medio hundidas
+    for (let k = 0; k < 4; k++) {
+      const a = azar() * TAU,
+        d = 1.1 + azar() * 0.6;
+      S.ball([Math.cos(a) * d, 0.02, Math.sin(a) * d], [0.2 + azar() * 0.12, 0.14, 0.17], CUS_PIEDRA, {
+        res: 0.04,
+        bump: [0.02, 9]
+      });
+    }
+    // flores blancas y rosas por encima (como en el huerto)
+    for (let k = 0; k < 220; k++) {
+      const a = azar() * TAU,
+        r = Math.sqrt(azar()) * 1.6,
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r * 0.9,
+        y = -0.5 + 0.78 * Math.sqrt(Math.max(0, 1 - (x / 1.9) ** 2 - (z / 1.7) ** 2)) + 0.03;
+      if (y < 0.02) continue;
+      B.iso(x, y, z, 0.04 + azar() * 0.02, P(azar() < 0.55 ? PA.florBlanca : PA.florRosa), 2.6, {});
+    }
+  },
+  { choque: true }
+);

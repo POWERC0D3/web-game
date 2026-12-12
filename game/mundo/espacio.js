@@ -8,7 +8,7 @@
    - Los pequeños (entidades) se toman del principio, para no partir los huecos grandes.
    Uso: i = espacioPedir(n, { fila: true }) → primer splat (o -1 si no cabe); espacioRecortar(i, n, m) deja solo los m
    primeros; espacioSoltar(i, n) los vacía (alfa 0) y los devuelve. */
-const ESPACIO = { base: 240000, n: 0, i0: 0, libres: null }; // libres: [[inicio, largo], …] absolutos y ordenados
+const ESPACIO = { base: 270000, n: 0, i0: 0, libres: null }; // libres: [[inicio, largo], …] absolutos y ordenados
 const FILA = 512;
 
 function espacioHuecos() {

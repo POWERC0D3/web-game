@@ -42,6 +42,7 @@ function mobPieza(m, proto, opc = {}) {
   return e;
 }
 function mobBorrar(m) {
+  if (m.fijo && m.muerto && MOB_FIJOS.has(m.fijo)) MOB_FIJOS.get(m.fijo).muerto = G.now; // (vuelve al rato)
   MOB_TIPOS[m.tipo].quitar?.(m); // (lo que no es una pieza: su luz…)
   for (const e of m.piezas) entBorrar(e.id, false);
   MOBS.delete(m.id);
@@ -70,8 +71,29 @@ function mobCtx(m) {
 // un foco de uno; ver mobs-red.js)
 const MOB_FIJOS = new Map(); // clave → { tipo, pos, opc, mapa }
 function mobFijo(clave, tipo, pos, opc = {}) {
-  MOB_FIJOS.set(clave, { tipo, pos: [...pos], opc, mapa: mapaEn(pos[0], pos[2]) });
+  MOB_FIJOS.set(clave, { ...MOB_FIJOS.get(clave), tipo, pos: [...pos], opc, mapa: mapaEn(pos[0], pos[2]) });
   if (!mobsRedOn()) mobCrear(tipo, pos, opc).fijo = clave;
+}
+// sin online, los fijos que faltan vuelven a su sitio: cuando su celda de terreno ya está (si salen antes, se van), si
+// hay alguien a menos de MOB_LEJOS pero no encima (a más de 12 m) y, si murieron, al rato (MOB_FIJO_VUELVE s)
+const MOB_FIJO_VUELVE = 90;
+let mobFijosT = 0;
+function mobFijosReponer(dt) {
+  if ((mobFijosT -= dt) > 0 || !MOB_FIJOS.size || mobsRedOn()) return;
+  mobFijosT = 1;
+  const hay = new Set();
+  for (const m of MOBS.values()) if (m.fijo) hay.add(m.fijo);
+  for (const [clave, F] of MOB_FIJOS) {
+    if (hay.has(clave) || G.now - (F.muerto ?? -1e9) < MOB_FIJO_VUELVE) continue;
+    if (!(MAPAS[F.mapa]?.cargado?.() ?? true) || (TERRENOS.length && terMobFuera({ pos: F.pos }))) continue;
+    const d = jugadorCerca(F.pos[0], F.pos[2])?.d ?? Infinity;
+    if (d > MOB_LEJOS || d < 12) continue;
+    try {
+      mobCrear(F.tipo, F.pos, F.opc).fijo = clave;
+    } catch (e) {
+      /* sin sitio en el búfer */
+    }
+  }
 }
 function mobBorrarTodos(mapa) {
   for (const m of [...MOBS.values()]) if (!mapa || m.mapa === mapa) mobBorrar(m);
@@ -80,6 +102,7 @@ function mobBorrarTodos(mapa) {
 /* ---------------- cada fotograma ---------------- */
 const MOB_LEJOS = 40; // más lejos de todos los jugadores no se mueven ni se vuelven a dibujar
 function mobActualizar(t, dt) {
+  mobFijosReponer(dt);
   if (!MOBS.size) return;
   mobFuentes();
   for (const m of [...MOBS.values()]) {

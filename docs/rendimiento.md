@@ -573,3 +573,14 @@ Huerto, junto a un peral, estilo de siempre. Dos medidas (`herramientas-claude/e
   px/fotograma a 0,34°/fotograma y 17.600 → 9.100 a 1,15°/fotograma (clave fija + reordenar cada fotograma al girar +
   ordenar con la cámara adelantada 1,5 fotogramas). Probado y descartado: histéresis por splat (sin mejora clara).
 - Coste: ordenar pasa de ~13,5 a ~14,8 ms en los hilos (la raíz cuadrada de la distancia), fuera del hilo principal.
+
+### El Custodio velado (13 de diciembre de 2026)
+
+Mob de élite con esqueleto, cinemática inversa y tres telas simuladas (`herramientas-claude/f1-custodio.mjs` y
+`f4-pelea.mjs`, mapa de prueba):
+- **Splats:** 22.479 el Custodio (cuerpo 3.354, espada 3.097, capucha 2.832, falda 2.760, mangas 1.696 + 1.726, manto
+  1.702…) y 7.416 su túmulo. Se construye en ~550 ms la primera vez.
+- **Por fotograma:** `rigPaso` 0,47 ms y `rigEstampar` 1,45 ms; el paso entero (cerebro, pose con cinemática inversa,
+  dos pasadas del esqueleto, telas y estampado) 2,2 ms de media, con picos sueltos de 10–13 ms.
+- **Espacio:** el Huerto dejaba 6.768 splats libres; el espacio sube de 240.000 a 270.000 (`ESPACIO.base`) para que
+  quepan el Custodio y su túmulo.

@@ -16,6 +16,7 @@ const HUE = {
   lado: 64,
   R0: 25,
   mano: { x: 0, z: -5 }, // la mano (la palma mira a +z)
+  custodio: { x: -14, z: 9 }, // su túmulo (en un claro al oeste, mirando a la senda)
   senda: [
     [0.5, 21],
     [-1.6, 15],
@@ -608,6 +609,9 @@ function hueEntidades(M) {
     // (el astrolabio, entre los dedos: en el sitio de la mano, girado con ella)
     centro = [base[0] + HUE_ASTRO[0], base[1] + HUE_ASTRO[1], base[2] + HUE_ASTRO[2]],
     ye = arteAltura(M, H.x + 1.9, H.z + 3.6),
+    // el Custodio velado, arrodillado en su túmulo, mirando a la senda (mob-custodio.js)
+    C = HUE.custodio,
+    yc = arteAltura(M, C.x, C.z),
     L = [
       { id: 'huer-mano', proto: 'huer_mano', pos: base, giro: 0, escala: 1 },
       { id: 'huer-astrolabio', proto: 'huer_astrolabio', pos: centro, giro: 0.3, escala: 1 },
@@ -620,6 +624,7 @@ function hueEntidades(M) {
         escala: 1
       },
       { id: 'huer-panza', proto: 'huer_panza', pos: [M.x, M.y - 0.4, M.z], giro: 0, escala: 1 },
+      { id: 'huer-tumulo', proto: 'cus_tumulo', pos: [M.x + C.x, yc, M.z + C.z], giro: 0.4, escala: 1 },
       { id: 'huer-estrellas', proto: 'huer_estrellas', pos: [M.x, M.y, M.z], giro: 0, escala: 1 }
     ];
   for (const [k, [a, d, y, p, e]] of [
@@ -641,6 +646,7 @@ function hueEntidades(M) {
       giro: -a + Math.PI / 2,
       escala: e
     });
+  mobFijo('huer-custodio', 'custodio', [M.x + C.x, yc + 0.3, M.z + C.z], { giro: 1.5 });
   return L;
 }
 // el aro del astrolabio gira despacio; de día vuelan pétalos de peral; de noche, luciérnagas y estrellas
@@ -745,6 +751,16 @@ mapaArte('huerto', {
       'florBlanca',
       'florRosa',
       'florAmarillaLuz',
+      // (el Custodio velado)
+      'velo2',
+      'velo3',
+      'velo4',
+      'velo5',
+      'velo6',
+      'acero2',
+      'acero4',
+      'ojo1',
+      'ojo2',
       'ocaso1',
       'ocaso3'
     ],
