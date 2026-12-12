@@ -378,7 +378,7 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1688,11 +1792,20 @@
+@@ -1688,11 +1792,22 @@
            indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
          textureUnit(13,glassBoundary.textures[0]);
        }
@@ -386,10 +386,12 @@
 -        contourStage: shader.sharedContours && 2,
 +      // isla: bordes = la pasada 2×2 solo cerca de las siluetas (frame.edgeSamples; globalThis.__inkBordes para comparar)
 +      const edgeFirst = colored && !!shader.prepass && !shader.sharedContours && (globalThis.__inkBordes ?? frame.edgeSamples) === true && !(globalThis.__inkOpacos ?? frame.opaqueDepth);
-+      // isla: tramado (frame.trama, estilo nuevo): el alfa de cada splat pasa a todo o nada con un patrón Bayer 4×4
++      // isla: tramado (frame.trama, estilo nuevo): el alfa de cada splat opaco pasa a todo o nada con un patrón Bayer 4×4; así
++      // lo opaco se pinta con profundidad, de delante atrás, sin depender del orden (no salta al reordenar) y solo lo
++      // transparente va ordenado
 +      const trama = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true && (globalThis.__inkTrama ?? frame.trama) === true;
 +      if (edgeFirst)
-+        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, u_islaTrama: +trama, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
++        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, u_islaTrama: +trama, opaqueDepth: trama, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
 +      globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
 +      const nativeOnly = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true;   // isla: estilo nuevo, una sola pasada nativa
 +      drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], edgeNone: nativeOnly, prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
@@ -403,7 +405,7 @@
        if (ordering) {
          function sortedGeometry(center, index, snap, scale) {
            const rect = surfaceOrderRegion(ordering.region, center.width, center.height);
-@@ -1712,6 +1825,7 @@
+@@ -1712,6 +1827,7 @@
          geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
          if (colored) contours = sortedGeometry(contours, 1, 1, 1);
        }
@@ -411,7 +413,7 @@
        if (orderReport) frame.surfaceOrderReport?.(orderReport);
        if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
        if (captureNormals) {
-@@ -1859,6 +1973,7 @@
+@@ -1859,6 +1975,7 @@
        textureUnit(5, paintOnPatterns ? paintOverlay.textures[0] : contours.textures[0]);
        textureUnit(6, paintOnPatterns ? paintOverlay.textures[1] : contours.textures[1]);
        textureUnit(9, owner.textures[0]);
@@ -419,7 +421,7 @@
        const pixelOutline = look.outline === true ? {} : look.outline;
        const mat = materials?.gpu;
        const patternedUniforms = patterned ? {
-@@ -1908,6 +2023,7 @@
+@@ -1908,6 +2025,7 @@
          } else detailTable.bind();
          if (protectResolve) detailTable.bind(detailResolveUnit);
        }
@@ -427,7 +429,7 @@
        let resolve;
        const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
        const relitPattern = patterned && relighting;
-@@ -1935,6 +2051,7 @@
+@@ -1935,6 +2053,7 @@
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -435,7 +437,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2083,15 @@
+@@ -1966,8 +2085,15 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -452,7 +454,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2427,55 @@
+@@ -2303,6 +2429,55 @@
    }
  }
  

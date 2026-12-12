@@ -292,7 +292,8 @@ function tpCelda(e) {
           color =
             arriba && flor ? pal[m.florRampa[Math.floor(tpAzar(gi, gj, 28) * m.florRampa.length)]] : pal[rampa[ci]],
           rf = 0.034 * (m.florTam || 1),
-          rr = arriba && flor ? rf * rf : 0.03 * 0.03;
+          rb = 0.03 * (m.brizna || 1), // (brizna: grosor de la hierba de ese material, 1 = 3 cm)
+          rr = arriba && flor ? rf * rf : rb * rb;
         splat(
           x + (tpAzar(gi, gj, 30 + s) - 0.5) * 0.02 * f,
           h - 0.02 + alto * f,

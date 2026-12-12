@@ -554,3 +554,11 @@ losas a 0,045 (antes 0,03), un 21 % menos en pantalla sin que se note.
 Ms de GPU (de frente a la mano / desde arriba), de siempre → nuevo → nuevo con tramado: antes del ajuste, 9,8 → 9,9 →
 7,8 y 8,6 → 8,0 → 6,8; después, — → 8,6 → 8,1 y 8,2 → 7,4 → 6,8 (medidas con ruido: el PC estaba en uso). El tramado
 ahorra 0,5–2 ms: los bordes descartados no se mezclan.
+
+### Huerto con densidad uniforme (12 de diciembre de 2026)
+
+Tamaño de los splats (lado mayor, cm; p50/p90). Isla, a ≤18 m del jugador: 1,8/3,9. Huerto antes: piezas 8,6/17,1
+(hojas por defecto del motor, que crecen con `res`), suelo 9,2, hierba 3. Después: piezas 6,6/8,5 (hojas de tamaño fijo),
+suelo 5,5 (`lat` 1/10), hierba 2,1 (`brizna` 0,7). El terreno del huerto ocupa 1,12 M de splats: cerca del espacio
+reservado (con 1,14 M quedaba una celda sin cargar; por eso hay 9 perales y no 11). GPU (ruido: PC en uso): de frente
+8,9 ms (nuevo) y 7,9 (nuevo con tramado); desde arriba 10,7 (de siempre), 8,6 y 8,8.

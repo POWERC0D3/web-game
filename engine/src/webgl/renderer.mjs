@@ -1794,10 +1794,12 @@ void main(){
       }
       // isla: bordes = la pasada 2×2 solo cerca de las siluetas (frame.edgeSamples; globalThis.__inkBordes para comparar)
       const edgeFirst = colored && !!shader.prepass && !shader.sharedContours && (globalThis.__inkBordes ?? frame.edgeSamples) === true && !(globalThis.__inkOpacos ?? frame.opaqueDepth);
-      // isla: tramado (frame.trama, estilo nuevo): el alfa de cada splat pasa a todo o nada con un patrón Bayer 4×4
+      // isla: tramado (frame.trama, estilo nuevo): el alfa de cada splat opaco pasa a todo o nada con un patrón Bayer 4×4; así
+      // lo opaco se pinta con profundidad, de delante atrás, sin depender del orden (no salta al reordenar) y solo lo
+      // transparente va ordenado
       const trama = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true && (globalThis.__inkTrama ?? frame.trama) === true;
       if (edgeFirst)
-        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, u_islaTrama: +trama, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
+        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, u_islaTrama: +trama, opaqueDepth: trama, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
       globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
       const nativeOnly = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true;   // isla: estilo nuevo, una sola pasada nativa
       drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], edgeNone: nativeOnly, prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,

@@ -35,9 +35,7 @@ const HUE_PERALES = [
   [8, 12, 3, 0.9, 0.9],
   [-1, -16.5, 3, 3.3, 1.15],
   [-15.5, -8, 2, 1.1, 0.8],
-  [16, -6, 3, 2.2, 0.85],
-  [-17, 9, 1, 4.6, 0.75],
-  [5, 18, 2, 2.9, 0.7]
+  [16, -6, 3, 2.2, 0.85]
 ];
 const hueHash = (x, y, z) => {
   const v = Math.sin(Math.floor(x) * 127.1 + Math.floor(y) * 311.7 + Math.floor(z) * 74.7) * 43758.5453;
@@ -87,26 +85,29 @@ function hueMaterial(u, v, h, ny) {
 HUE_MAT = {
   prado: terMaterial({
     nombre: 'huer_prado',
+    brizna: 0.7,
     suelo: [PA.salvia2, PA.salvia3, PA.salvia3, PA.salvia4, PA.salvia4],
-    hierba: 0.7,
-    alto: 1.1,
+    hierba: 0.9,
+    alto: 0.75,
     hierbaRampa: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6],
     flores: 0.05,
-    florTam: 1.1,
+    florTam: 0.9,
     florRampa: [PA.florBlanca, PA.florBlanca, PA.florRosa, PA.peraRosa, PA.pera3]
   }),
   flores: terMaterial({
     nombre: 'huer_flores',
+    brizna: 0.7,
     suelo: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia4, PA.salvia5],
-    hierba: 0.8,
-    alto: 1.3,
+    hierba: 0.95,
+    alto: 0.85,
     hierbaRampa: [PA.salvia3, PA.salvia4, PA.salvia4, PA.salvia5, PA.salvia6],
     flores: 0.26,
-    florTam: 1.2,
+    florTam: 0.95,
     florRampa: [PA.florBlanca, PA.florRosa, PA.florBlanca, PA.peraRosa, PA.florAmarillaLuz, PA.florBlanca]
   }),
   sombra: terMaterial({
     nombre: 'huer_sombra',
+    brizna: 0.7,
     suelo: [PA.salvia1, PA.corteza2, PA.salvia2, PA.corteza3, PA.salvia3],
     hierba: 0.6,
     alto: 0.8,
@@ -117,6 +118,7 @@ HUE_MAT = {
   }),
   pisado: terMaterial({
     nombre: 'huer_pisado',
+    brizna: 0.7,
     suelo: [PA.corteza3, PA.salvia3, PA.corteza4, PA.salvia4, PA.marmol2],
     hierba: 0.4,
     alto: 0.6,
@@ -145,11 +147,15 @@ HUE_MAT = {
 /* ---------------- materiales del escultor ---------------- */
 // mármol viejo: aristas más claras (wear), lo hundido sucio de verde (grime), musgo con hojitas en lo que mira arriba
 // (top + leaf) y un punteado fino pintado encima (tex), como la piedra de un grabado
+// hojas de tamaño fijo y pequeño (las de por defecto crecen con la resolución y llegan a 20 cm): así todo el mapa tiene
+// splats del mismo orden que la isla (2–5 cm) y las copas no «saltan» al reordenarse
+const HUE_HOJA = { l: 0.085, w: 0.045 },
+  HUE_HOJA_MUSGO = { l: 0.045, w: 0.025 };
 const HUE_MARMOL = {
     r: [PA.marmol1, PA.marmol2, PA.marmol2, PA.marmol3, PA.marmol3, PA.marmol4, PA.marmol4, PA.marmol5],
     wear: { t: 0.25 },
     grime: { ramp: [PA.salvia2, PA.salvia3, PA.salvia3, PA.salvia4], from: 0.3, to: 0.6 },
-    top: { min: 0.66, r: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6], leaf: {} },
+    top: { min: 0.66, r: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6], leaf: HUE_HOJA_MUSGO },
     tex: (x, y, z, ny, t) => {
       const h = hueHash(x * 13, y * 13, z * 13);
       return h < 0.07 ? (t > 0.5 ? PA.marmol2 : PA.marmol1) : h > 0.975 ? PA.marmol5 : undefined;
@@ -163,9 +169,9 @@ const HUE_MARMOL = {
   },
   HUE_COPA = {
     r: [PA.salvia1, PA.salvia2, PA.salvia2, PA.salvia3, PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6],
-    leaf: {}
+    leaf: HUE_HOJA
   },
-  HUE_HIEDRA = { r: [PA.salvia1, PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5], leaf: {} },
+  HUE_HIEDRA = { r: [PA.salvia1, PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5], leaf: HUE_HOJA },
   HUE_LATON = {
     r: [PA.laton1, PA.laton2, PA.laton2, PA.laton3, PA.laton3, PA.laton4],
     wear: { t: 0.3 },
@@ -435,7 +441,7 @@ function hueProtoPeral(nombre, { alto, ancho, ramas }) {
               c[2] + Math.sin(a) * Math.cos(e) * d
             ];
           bultos.push([...b, r]);
-          S.ball(b, r, HUE_COPA, { ...g, res: 0.08, bump: [0.05, 7] });
+          S.ball(b, r, HUE_COPA, { ...g, res: 0.062, bump: [0.05, 7] });
         }
       };
     for (let k = 0; k < ramas; k++) {
@@ -447,7 +453,12 @@ function hueProtoPeral(nombre, { alto, ancho, ramas }) {
       S.tube([top, p1, p2], 0.19, 0.06, HUE_CORTEZA, { res: 0.04 });
       racimo(p2, 1.0, 11);
       // el relleno de dentro, más grande y oscuro (no se ve, pero tapa los huecos entre racimos)
-      S.ball([(p2[0] + top[0]) / 2, p2[1] - 0.1, (p2[2] + top[2]) / 2], 0.8, HUE_COPA, { res: 0.12 });
+      S.ball(
+        [(p2[0] + top[0]) / 2, p2[1] - 0.1, (p2[2] + top[2]) / 2],
+        0.8,
+        { r: [PA.salvia1, PA.salvia1, PA.salvia2] },
+        { res: 0.07 }
+      );
     }
     racimo([top[0], top[1] + ancho * 0.6, top[2]], ancho * 0.38, 16);
     // peras: bajo los bultos de la copa (cuerpo, hombro y rabito)
@@ -476,7 +487,7 @@ proto('huer_mata', 'decoración', ({ S, B, P, azar }) => {
       d = k ? 0.35 + azar() * 0.4 : 0;
     S.ball([Math.cos(a) * d, 0.35 + azar() * 0.2, Math.sin(a) * d], 0.38 + azar() * 0.2, HUE_COPA, {
       ...g,
-      res: 0.07
+      res: 0.062
     });
   }
   for (let k = 0; k < 30; k++) {
@@ -659,7 +670,7 @@ function huePaso(M, dt) {
       0.3,
       2.4,
       FXM.DERIVA | FXM.TITILA,
-      0.7,
+      0.4, // (pequeñas, del tamaño de los demás splats)
       1.4,
       0.3
     );
@@ -674,7 +685,7 @@ function huePaso(M, dt) {
       0.2,
       2.6,
       FXM.HOJA,
-      0.9,
+      0.35,
       2.2,
       0.4
     );
@@ -687,6 +698,8 @@ mapaArte('huerto', {
   y: HUE.y,
   lado: HUE.lado,
   semilla: HUE_SEMILLA,
+  lat: 1 / 10, // (suelo y hierba tan densos como los de la isla: splats del mismo tamaño en todo el mapa)
+  hierba: 0.16,
   canto: 1.2,
   altura: hueAltura,
   material: hueMaterial,
