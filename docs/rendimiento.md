@@ -502,3 +502,18 @@ Mismo arnés, PC con otras cosas abiertas (las cifras sueltas bailan ±0,5 ms), 
 - Los mapas de arte cargaban la isla entera (`radio: 999`); por celdas, como el resto, dibujan 3–4 veces menos.
 - Lo blando y transparente de más de 2 px (nubes, bruma) solo se pinta en la pasada del contorno: 0,002–0,36 % de
   píxeles distintos, una línea de 1 px en el borde de las nubes.
+
+### Radio de carga 14 → 20 m
+
+| Escena | Radio 14 | Radio 20 |
+|---|---|---|
+| Isla | 5,7 | 4,0 |
+| Amapolas (suelo) | 1,6 | 1,5 |
+| Templo (lejos) | 2,4 | 3,9 |
+| Castillo (lejos) | 1,7 | 2,8 |
+| Principal | 1,5 | 1,3 |
+
+- Ms de GPU; la isla principal no depende del radio (lo de la isla baila por ruido). En los mapas de arte vistos de lejos
+  cuesta +1–1,5 ms.
+- Shader a medida (A2): el de píxel ya es corto tras la pasada previa; lo que pesa es escribir y mezclar en 2–3 destinos.
+  Quitar el segundo destino de la pasada 2×2 cambia el contorno contra el cielo (0,06–0,7 % de píxeles): descartado.

@@ -82,7 +82,7 @@ const smooth01 = x => {
 const GFX = {
   dof: true,
   res: 0, // 0 = automática según el zoom (ver resAuto en bucle.js); 250 / 300 / 350 / 400 = fija
-  radius: 14, // distancia de carga de la isla en la que estás (aparece a tu alrededor)
+  radius: 20, // distancia de carga de la isla en la que estás (aparece a tu alrededor)
   pop: 18, // distancia a la que las demás islas suben enteras
   outline: 60, // hasta qué distancia de la cámara se dibuja el contorno (el fondo de profundidad del motor)
   rain: true,
@@ -109,7 +109,7 @@ try {
     guardadoPoner('resauto2', '1');
   }
 } catch (e) {}
-if (!(GFX.radius >= 4 && GFX.radius <= 20)) GFX.radius = 14;
+if (!(GFX.radius >= 4 && GFX.radius <= 30)) GFX.radius = 20;
 if (!(GFX.pop >= 6 && GFX.pop <= 32)) GFX.pop = 18;
 if (GFX.gradual === undefined) GFX.gradual = true;
 // el reloj del juego: avanza con la velocidad (/timescale) y se para en pausa (/pause). La cámara y la interfaz
@@ -126,9 +126,9 @@ const radioCarga = (entero = false) => {
 };
 if (!(GFX.outline >= 14 && GFX.outline <= 120)) GFX.outline = 60;
 try {
-  if (!guardadoLeer('rad14')) {
-    GFX.radius = 14;
-    guardadoPoner('rad14', '1');
+  if (!guardadoLeer('rad20')) {
+    GFX.radius = 20;
+    guardadoPoner('rad20', '1');
   }
 } catch (e) {}
 const BAND = 2.2;
