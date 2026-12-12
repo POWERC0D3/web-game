@@ -5,6 +5,9 @@ const spring = (o, k, target, stiff, damp, dt) => {
   o[k] += o[k + 'v'] * dt;
 };
 const CP = {
+  giro: 0,
+  girov: 0,
+  rumbo: null,
   gr: 0,
   grv: 0,
   gq: 0,

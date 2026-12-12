@@ -250,6 +250,50 @@ function vivosInfo(listas) {
     '.'
   );
 }
+// Se consulta a petición. No fuerza el horneado de prototipos que aún no se han usado.
+function streamArte(terrenos) {
+  const grupos = new Map(),
+    f = v => v.toLocaleString('es-ES');
+  let suelo = 0,
+    agua = 0,
+    hierba = 0,
+    piezas = 0;
+  for (const T of terrenos)
+    for (const c of T.celdas.values()) {
+      if (c.estado !== 'lista' || !c.cuenta) continue;
+      suelo += c.cuenta.suelo;
+      agua += c.cuenta.agua;
+      hierba += c.cuenta.hierba;
+      piezas += c.cuenta.piezas;
+      for (const [nombre, n] of c.modelos || []) {
+        if (!grupos.has(nombre)) grupos.set(nombre, { nombre, n, copias: 0, total: 0 });
+        const g = grupos.get(nombre);
+        g.copias++;
+        g.total += n;
+      }
+    }
+  const total = suelo + agua + hierba + piezas;
+  if (!total) return 'Aquí no hay terreno por celdas. Prueba /tp world huerto.';
+  const top = [...grupos.values()].sort((a, b) => b.total - a.total).slice(0, 6);
+  return [
+    'Celdas cargadas · ' + f(total) + ' splats sin contar entidades',
+    'Suelo ' + f(suelo) + ' · agua ' + f(agua) + ' · prado ' + f(hierba) + ' · piezas ' + f(piezas),
+    ...top.map(
+      g =>
+        g.nombre +
+        ' · ' +
+        g.copias +
+        ' × ' +
+        f(g.n) +
+        ' = ' +
+        f(g.total) +
+        ' (' +
+        Math.round((100 * g.total) / total) +
+        ' %)'
+    ),
+    'Espacio libre · ' + f(espacioLibre()) + ' splats'
+  ].join('\n');
+}
 function streamCarga() {
   const M = CARGA_MED,
     s = v => (v / 1000).toFixed(2) + ' s';
@@ -260,10 +304,11 @@ function streamCarga() {
 }
 cmd(
   ['stream'],
-  '/stream [load | bench <lado | off> [x]]',
-  'el búfer de splats, la memoria y tu celda; «load»: lo que tardó cada paso; «bench»: terreno de pruebas',
+  '/stream [arte | load | bench <lado | off> [x]]',
+  '«arte» muestra los modelos más costosos de las celdas; «load»: lo que tardó cada paso; «bench»: terreno de pruebas',
   ([a, b, c]) => {
     if (!a) return streamInfo();
+    if (sinTilde(a) === 'arte') return streamArte(TERRENOS);
     if (sinTilde(a) === 'load') return streamCarga();
     if (sinTilde(a) === 'bench') {
       if (!b)
@@ -281,9 +326,10 @@ cmd(
       setTimeout(() => location.reload(), 400);
       return 'Recargando…';
     }
-    throw new Error('Uso: /stream [load | bench <lado | off> [x]]');
+    throw new Error('Uso: /stream [arte | load | bench <lado | off> [x]]');
   },
-  prev => (prev.length ? (sinTilde(prev[0]) === 'bench' ? [...BANCO_LADOS.map(String), 'off'] : []) : ['load', 'bench'])
+  prev =>
+    prev.length ? (sinTilde(prev[0]) === 'bench' ? [...BANCO_LADOS.map(String), 'off'] : []) : ['arte', 'load', 'bench']
 );
 cmd(
   ['route'],

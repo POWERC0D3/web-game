@@ -1,6 +1,19 @@
 /* ---------------- panel de gráficos ---------------- */
 const gfxEl = document.getElementById('gfx');
+const aspectoOpciones = ['sol', 'prado', 'perales', 'capaMago', 'giroEstable'];
+// La geometría del Huerto comparte el espacio con las entidades. Soltar las celdas primero
+// permite volver a la versión densa sin reservar dos huertos ni cambiar la posición del jugador.
+function aspectoReconstruir() {
+  const T = ARTE.actual?.T;
+  if (ARTE.actual?.clave !== 'huerto' || !T) return;
+  for (const c of T.celdas.values()) terrenoDescargar(T, c);
+}
 var gfxUI = function () {
+  for (const b of gfxEl.querySelectorAll('[data-aspecto]'))
+    b.setAttribute(
+      'aria-pressed',
+      aspectoOpciones.every(k => GFX[k] === (b.dataset.aspecto === '1'))
+    );
   gfxEl.querySelectorAll('[data-k]').forEach(el => {
     const k = el.dataset.k,
       v = el.dataset.v;
@@ -23,12 +36,24 @@ gfxEl.querySelectorAll('[data-k]').forEach(
     })
 );
 gfxUI();
+for (const b of gfxEl.querySelectorAll('[data-aspecto]'))
+  b.onclick = () => {
+    const on = b.dataset.aspecto === '1',
+      cambiar = GFX.perales !== on;
+    for (const k of aspectoOpciones) GFX[k] = on;
+    if (cambiar) aspectoReconstruir();
+    gfxUI();
+    try {
+      guardadoPoner('gfx4', JSON.stringify(GFX));
+    } catch (e) {}
+  };
 // interruptores de efectos y restablecer
 gfxEl.querySelectorAll('[data-tog]').forEach(
   b =>
     (b.onclick = () => {
       const k = b.dataset.tog;
       GFX[k] = !GFX[k];
+      if (k === 'perales') aspectoReconstruir();
       try {
         guardadoPoner('gfx4', JSON.stringify(GFX));
       } catch (e) {}
@@ -36,7 +61,13 @@ gfxEl.querySelectorAll('[data-tog]').forEach(
     })
 );
 document.getElementById('mReset').onclick = () => {
+  const cambiar = !GFX.perales;
   Object.assign(GFX, {
+    sol: true,
+    prado: true,
+    perales: true,
+    capaMago: true,
+    giroEstable: true,
     res: 0,
     radius: 35,
     gradual: true,
@@ -51,6 +82,7 @@ document.getElementById('mReset').onclick = () => {
   try {
     guardadoPoner('gfx4', JSON.stringify(GFX));
   } catch (e) {}
+  if (cambiar) aspectoReconstruir();
   size();
   gfxUI();
   for (const f of distShow) f();

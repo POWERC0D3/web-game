@@ -40,6 +40,7 @@ async function setup() {
   // la hierba de la isla se mueve en la GPU (ver u_grass en el shader): cada splat lleva en rg (campo 14) cuánto se mece
   for (let i = G.grassStart; i < G.staticEnd; i++) D[i * 16 + 14] = G.base[i * 16 + 14] = G.gwA[i - G.grassStart];
   G.treeIdx = [];
+  const tintes = [];
   for (let i = 0; i < G.grassStart; i++) {
     const o = i * 16,
       x = D[o],
@@ -54,10 +55,25 @@ async function setup() {
         D[o + 14] = 0.032;
         D[o + 15] = GY + 0.45;
         G.treeIdx.push(i);
+        // Iluminación por pisos de ramas, en el mismo espacio que la sombra proyectada.
+        const color = D[o + 7],
+          nivel = PACK.indexOf(color, 9);
+        let nuevo = color;
+        if (nivel >= 9 && nivel <= 12) {
+          const dx = (x - tx) / sc,
+            dz = (z - tz) / sc,
+            alt = (y - GY) / sc,
+            luz = (dx * SOL_MAPA[0] + dz * SOL_MAPA[2]) / Math.max(0.13, Math.hypot(dx, dz)),
+            piso = 0.5 + 0.5 * Math.sin(alt * 11 + 0.9 * tpMancha(x, z, 0.27, 8)),
+            indice = 9.9 + luz * 1.65 + 0.39 * alt + 0.43 * (nivel - 9) + 1.15 * piso + tpMancha(x, z, 0.18, 7) * 0.82;
+          nuevo = PACK[clamp(Math.floor(indice), 9, 14)];
+        }
+        tintes.push(color, nuevo);
         break;
       }
     }
   }
+  G.tintesPino = Uint32Array.from(tintes);
   G.lamps = {
     win: { p: [WIN[0], 1.0, WIN[2] + 0.9], r: 3.0, s: 0.6, ramp: [3, 61, 36, 62, 58] },
     floor: { p: [FLOOR[0], 0.6, FLOOR[2]], r: 1.6, s: 0.45, ramp: [59, 31, 60, 38] },

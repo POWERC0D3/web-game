@@ -5,7 +5,7 @@ async function buildWorld() {
     rig = K.rig(B, S);
   const P = i => B.shade([0, 1, 0], [i], 0);
   S.progreso = cargaSub;
-  Object.assign(S, { pixel: true, amb: 0.2, sky: 0.12, sunK: 0.6, sun: norm([-0.25, 0.75, -0.6]) });
+  Object.assign(S, { pixel: true, amb: 0.2, sky: 0.12, sunK: 0.6, sun: [...SOL_MAPA] });
   const stone = { r: [1, 2, 3, 4, 5, 6, 7] },
     floorM = { r: [1, 2, 3, 4, 5] },
     grassM = { r: [9, 10, 11, 12, 13, 14] },

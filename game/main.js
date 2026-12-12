@@ -7,6 +7,7 @@
 //@include mundo/paleta.js
 //@include mundo/geografia.js
 //@include mundo/terreno-puro.js
+//@include mundo/luz-campo.js
 //@include mundo/espacio.js
 //@include mundo/mapas.js
 //@include mundo/terreno.js
@@ -104,4 +105,5 @@
 //@include visual/objetos-legibles.js
 //@include visual/bruma.js
 //@include mundo/carga-de-islas.js
+//@include visual/orden.js
 //@include nucleo/bucle.js

@@ -65,6 +65,7 @@ function estiloMarcarFondo() {
   for (const w of G.water || []) D[w.i * 16 + 12] = B[w.i * 16 + 12] = -72;
   // las gotas de la cascada también son agua: mismo trato (color, reflejos) que el río
   for (let k = 0; k < (G.falls || []).length; k++) D[(G.fall0 + k) * 16 + 12] = B[(G.fall0 + k) * 16 + 12] = -72;
+  campoIsla(D, B);
   for (let r = 0; r < G.stage.rows.length; r++) G.stage.rows[r] = 1;
   return n;
 }
@@ -117,18 +118,31 @@ function estiloLuces(t, nw) {
     ].filter(Boolean);
   const hp = calmaLuzHeroe(handPos(0.34)),
     hc = (CH.glow || [255, 190, 140]).map(v => v / 255);
-  src.push([hp[0], hp[1], hp[2], 2.2, hc, L.personaje, false]);
+  src.push([hp[0], hp[1], hp[2], 2.2, hc, L.personaje * (GFX.sol ? 0.86 : 1), false]);
+  // Rebote de la vidriera sobre el marco y la proyección en las losas. Reutiliza el límite de doce luces.
+  if (GFX.sol && nw > 0 && ZONA.actual === 'isla') {
+    src.push(
+      [WIN[0], WIN[1], WIN[2] + 0.24, 2.95, [0.65, 0.54, 1], 1.13, false],
+      [FLOOR[0], FLOOR[1] + 0.27, FLOOR[2], 2.65, [1, 0.58, 0.36], 0.97, false]
+    );
+  }
   // las de las celdas del terreno y las entidades que dan luz (mundo/vivos.js), las que estén cerca
   if (VIVOS.luces.size) src.push(...vivosLuces(RC.tx, RC.tz, t));
-  src.sort((a, b) => Math.hypot(a[0] - RC.tx, a[2] - RC.tz) - Math.hypot(b[0] - RC.tx, b[2] - RC.tz));
+  // Para ordenar, medir hasta la zona que ilumina cada foco. No depender del parpadeo de la llama.
+  const distancia = a => Math.hypot(a[0] - RC.tx, a[2] - RC.tz) - (GFX.sol ? a[3] * 0.64 : 0);
+  src.sort((a, b) => distancia(a) - distancia(b));
   estiloFuentes = src;
   estiloL.fill(0);
   estiloLc.fill(0);
   estiloR.fill(0);
   let nr = 0;
   src.slice(0, 12).forEach(([x, y, z, r, c, k, haz], n) => {
-    estiloL.set([x, y, z, r], n * 4);
-    estiloLc.set([c[0], c[1], c[2], k * L.luces * nw], n * 4);
+    const potencia = k * L.luces * nw;
+    // Un radio cero evita calcular distancias y reflejos para fuentes apagadas.
+    if (potencia > 0) {
+      estiloL.set([x, y, z, r], n * 4);
+      estiloLc.set([c[0], c[1], c[2], potencia], n * 4);
+    }
     if (haz && nr < 8 && L.haces > 0) {
       const a = project([x, y, z]),
         b = project([x, y - 1.6, z]);
@@ -152,6 +166,8 @@ function estiloFrame(t) {
   if (
     estiloPaletaOriginal() &&
     !L.on &&
+    !GFX.sol &&
+    !GFX.prado &&
     !ESTILO.capas &&
     !CALOR.on &&
     !ESTILO.t3.on &&
@@ -174,9 +190,11 @@ function estiloFrame(t) {
       RC.tz + Math.cos(RC.yaw) * cp * RC.dist,
       calmaReloj(t)
     ],
-    oscuro = 1 - L.noche * nw * 0.55;
+    oscuro = 1 - L.noche * nw * 0.55,
+    luna = GFX.sol ? nw * L.noche : 0;
   return t3Frame(
     {
+      campo: [+GFX.sol, +GFX.prado, 1 - nw],
       s0: [1, P.satFondo, P.satObj, P.satHero],
       s1: [P.bri, P.con, P.warm, 1],
       s2: [0, 0, 0, P.pastel],
@@ -184,7 +202,12 @@ function estiloFrame(t) {
       hero: estiloHero,
       // iluminación nueva: la luz ambiente es el tinte del cielo (que entonces ya no se pinta encima), algo más oscuro de noche
       amb: L.on
-        ? calmaAmbiente([(m[0] / 255) * oscuro, (m[1] / 255) * oscuro, (m[2] / 255) * oscuro, 1])
+        ? calmaAmbiente([
+            (m[0] / 255) * oscuro + 0.026 * luna,
+            (m[1] / 255) * oscuro + 0.055 * luna,
+            (m[2] / 255) * oscuro + 0.125 * luna,
+            1
+          ])
         : [1, 1, 1, 0],
       L: estiloL,
       Lc: estiloLc,
@@ -539,11 +562,15 @@ const calmaHierba = () => (!GFX.wind ? 0 : ESTILO.calma.on ? ESTILO.calma.viento
 // los pinos se mecen desde el pie (tipo 14): amplitud en el campo 14 de cada splat de copa (0,032 como siempre)
 function calmaPinos() {
   const amp = 0.032 * (ESTILO.calma.on ? ESTILO.calma.viento : 1);
-  if (G.pinoAmp === amp || !G.treeIdx) return;
+  if ((G.pinoAmp === amp && G.pinoSol === GFX.sol) || !G.treeIdx) return;
+  G.pinoSol = GFX.sol;
   G.pinoAmp = amp;
   const D = G.D,
     B = G.base;
+  let j = GFX.sol ? 1 : 0;
   for (const i of G.treeIdx) {
+    D[i * 16 + 7] = B[i * 16 + 7] = G.tintesPino[j];
+    j += 2;
     D[i * 16 + 14] = B[i * 16 + 14] = amp;
     G.stage.rows[i >> 9] = 1;
   }

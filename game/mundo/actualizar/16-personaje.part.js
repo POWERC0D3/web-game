@@ -22,7 +22,19 @@ spring(
 );
 spring(CP, 'r1', clamp(-relS * 0.22 - (hero.as || 0) * 0.01, -0.7, 0.7) + POSE.capeR, 70, 9, sdt);
 spring(CP, 'p2', clamp(0.08 + CP.p1 * 0.45 + relF * 0.12 + flut * 1.4, -0.4, 1.0), 55, 6, sdt);
-spring(CP, 'r2', CP.r1 * 0.6, 45, 5, sdt);
+// El bajo de la capa tarda en seguir un giro y vuelve al centro al detenerse.
+const tela = GFX.capaMago && CH.id === 'mago';
+const rumbo = hero.face + POSE.yaw;
+const giro = pGira(rumbo - (CP.rumbo ?? rumbo));
+CP.rumbo = rumbo;
+if (tela) {
+  CP.girov -= clamp(giro, -1.2, 1.2) * 2.4;
+  spring(CP, 'giro', 0, 60, 10, sdt);
+} else {
+  CP.giro = CP.girov = 0;
+}
+spring(CP, 'r2', CP.r1 * 0.6 + clamp(CP.giro, -0.32, 0.32), 45, 5, sdt);
+if (CH.id === 'mago') capaMago(tela);
 spring(CP, 'lf', clamp(lf * 0.045 + (hero.af || 0) * 0.012, -0.25, 0.4), 60, 10, sdt);
 spring(CP, 'ls', clamp(-(hero.as || 0) * 0.012 - ls * 0.02, -0.35, 0.35), 60, 10, sdt);
 // POSE: los gestos de personalidad (saludo, aburrimiento) se suman a la animación (ver personajes/personalidad.js)

@@ -90,6 +90,11 @@ const GFX = {
   clouds: true,
   lights: true,
   sort: 3,
+  sol: true,
+  prado: true,
+  perales: true,
+  capaMago: true,
+  giroEstable: true,
   prof: false
 };
 try {

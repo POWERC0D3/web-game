@@ -45,7 +45,7 @@ function protoConstruir(p) {
     B = makeBuilder(17, PAL_TODO),
     S = K.sculpt(makeSculpt(B)),
     P = i => B.shade([0, 1, 0], [i], 0);
-  Object.assign(S, { pixel: true, amb: 0.2, sky: 0.12, sunK: 0.6, sun: norm([-0.25, 0.75, -0.6]) });
+  Object.assign(S, { pixel: true, amb: 0.2, sky: 0.12, sunK: 0.6, sun: [...SOL_MAPA] });
   p.hacer({ S, B, P, azar: protoAzar(p.nombre) });
   S.bake();
   const w = B.finish({ detail: 14, dither: 0.3, radius: 14 }),

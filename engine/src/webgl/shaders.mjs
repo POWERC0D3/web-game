@@ -166,6 +166,7 @@ uniform mat4 u_view, u_proj;
 uniform bool u_geometryDepth;
 uniform vec2 u_viewport;
 uniform float u_focal, u_time, u_scale, u_snap, u_dilate, u_near, u_ortho, u_idx;
+uniform vec3 u_islaCampo; // sombras, prado, fracción de día
 uniform vec4 u_islaHL, u_islaHLc, u_islaHS, u_islaHG;   // isla: luz con dirección en el personaje, sombra de contacto y hierba apartada
 uniform vec4 u_capas[32];   // isla: capas de las entidades, 2 por capa: (tinte rgb, cuánto) y (brillo, opacidad, pulso, -)
 uniform float u_islaPaso;   // isla: viento a pasos (fotogramas por segundo del vaivén de hierba y follaje; 0 = continuo)
@@ -460,10 +461,21 @@ void main(){
   // vaivén con ráfagas en la dirección del viento y se aparta a su paso. rg = cuánto se mueve (más arriba, más). Mismas
   // cuentas que tenía la CPU; a más de ~15 u del personaje se queda quieta (fuera de la pantalla). También la hierba de las
   // celdas de terreno: marca de fondo (-71), tipo 0 y rg > 0; ex = altura de su pie menos 0,15 (en la isla, 0)
+  // Afinar la punta y alargar el eje vertical de la brizna sin tocar flores ni agua.
+  if (u_islaCampo.y > 0.5 && ph == -71.0 && rg > 0.0 && sp < 0.0 && sp >= -65536.0) {
+    float ancho = 0.86 - 0.53 * rg;
+    cov[0][0] *= ancho; cov[2][2] *= ancho;
+    cov[1][1] *= 1.95 + 0.8 * rg;
+  }
   if (u_grass.x > 0.0 && rg > 0.0 && (float(a_index) >= u_grass.z && float(a_index) < u_grass.w || ph == -71.0 && kind == 0)) {
     vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = islaPaso(u_time);
     float gon = u_grass.x * (1.0 - smoothstep(15.0, 16.0, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
     float gsw = rg * (0.05 * sin(gt * 2.7 + gb.x * 1.7 + gb.y * 1.3) + 0.04 * sin(gt * 4.3 + gb.x * 3.1 - gb.y * 2.2) + 0.1 * gust * (0.6 + 0.4 * sin(gt * 1.1 + gb.x * 0.4)) * u_grass.y);
+    if (u_islaCampo.y > 0.5) {
+      // La ráfaga viaja sobre la pradera y la raíz permanece fija.
+      float ola = sin(dot(gb,vec2(0.87,0.42)) - gt * 1.65);
+      gsw = mix(gsw,rg * (0.034 * ola + 0.11 * gust * u_grass.y * (0.5 + 0.5 * ola)),0.72);
+    }
     pos.xz += gon * gsw * vec2(0.92, 0.38);
     float gr = u_islaHS.z > 0.0 ? u_islaHS.z : 0.55, gk = u_islaHS.z > 0.0 ? u_islaHS.w : 0.22;
     if (gq < gr && u_actor.w - ex < 0.45) { float gp = gon * ((gr - gq) / gr) * rg * gk; pos.xz += gd / (gq + 1e-3) * gp; pos.y -= gp * 0.45; } }
@@ -756,6 +768,13 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
     float fi = float(a_index), cls = (flags & 2) != 0 ? 3.0 : t3.x == -71.0 || wat ? 0.0 : 1.0;
     for (int k = 0; k < 4; k++) { vec4 r = u_styHero[k]; if ((fi >= r.x && fi < r.y) || (fi >= r.z && fi < r.w)) cls = 2.0; }
     v_islaHero = cls > 1.5 && cls < 2.5 ? 1.0 : cls > 0.5 ? 0.5 : 0.0;   // máscara para la última pasada: 1 personaje, 0,5 objeto (o luz), 0 fondo
+    if (cls < 0.5 && !wat && t3.y < 0.0 && u_sty3.w < 0.5) {
+      // Sombra fría bajo los apoyos. Las luces locales se suman después.
+      float datos = -t3.y - 1.0, sombra = mod(datos,256.0) / 255.0;
+      float ganancia = mod(floor(datos / 256.0),256.0) / 128.0;
+      color *= mix(1.0, ganancia, 0.84 * u_islaCampo.y);
+      color *= 1.0 - vec3(0.50,0.43,0.28) * sombra * u_islaCampo.x * (0.32 + 0.68 * u_islaCampo.z);
+    }
     float l = dot(color, vec3(0.299, 0.587, 0.114));
     if (u_sty3.w > 1.5) {   // mapa de calor: cuántos splats hay en su metro cúbico (u_dens: lo cuenta el juego en una caja a tu alrededor; u_densN.w = log2(1 + lo más caliente))
       vec3 dq = (pos - u_densBox.xyz) * u_densBox.w;
@@ -804,6 +823,12 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
       // sube y toma su color, el contrario baja; y un contraluz suave en el borde de la silueta del lado contrario
       if ((u_islaHL.w > 0.0 || u_islaHLc.w > 0.0) && cls > 1.5 && cls < 2.5) {
         vec3 hn = normalize(vec3(pos.x - u_actor.x, (pos.y - u_islaHG.y) * 0.35, pos.z - u_actor.y) + vec3(0.0, 1e-4, 0.0));
+        if (u_islaCampo.x > 0.5) {
+          // Una normal redondeada para la capucha y otra para el torso.
+          float altura = pos.y - u_islaHG.y;
+          float y = mix((altura + 0.21) * 0.55, altura, smoothstep(-0.11,-0.05,altura));
+          hn = normalize(vec3(pos.x - u_actor.x, y + 0.0001, pos.z - u_actor.y));
+        }
         float lam = dot(hn, u_islaHL.xyz), k = u_islaHL.w;
         color *= (1.0 + k * (lam > 0.0 ? 0.55 : 0.42) * lam) * mix(vec3(1.0), u_islaHLc.rgb, k * 0.35 * max(lam, 0.0));
         color += u_islaHLc.rgb * (u_styAmb.w > 0.5 ? u_styAmb.rgb * 0.5 + 0.5 : vec3(1.0)) * k * 0.09 * max(lam, 0.0);   // (lo muy oscuro, como la túnica, también recibe la luz)

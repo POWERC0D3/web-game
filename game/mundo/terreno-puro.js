@@ -95,7 +95,8 @@ function tpCelda(e) {
   const { x0, z0, N, paso, alt, mat, lat, mats, pal, sol } = e,
     M = N + 5, // lado de la rejilla con margen
     lado = N * paso,
-    D = new Float32Array(tpMaximo(e) * 16);
+    D = new Float32Array(tpMaximo(e) * 16),
+    sombra = tpSombras(x0, z0, lado, e.sombras);
   // normales en cada punto (con margen 1: el último punto de cada lado no tiene vecino fuera)
   const NX = new Float32Array(M * M),
     NY = new Float32Array(M * M),
@@ -237,6 +238,8 @@ function tpCelda(e) {
         3,
         0
       );
+      const osc = sombra(x, z);
+      if (osc > 0) D[(n - 1) * 16 + 13] = tpTono(osc, 1);
     }
   const suelo = n;
 
@@ -277,14 +280,18 @@ function tpCelda(e) {
         v = (z - z0) / paso,
         m = materialEn(u, v, gi, gj);
       if (!m.hierba || m.nada) continue;
-      const [h, , ny] = sitio(u, v);
+      const [h, nx, ny, nz] = sitio(u, v);
       if (aguaEn(u, v) > h - 0.02) continue; // (no bajo el agua)
       if (tpAzar(gi, gj, 23) > m.hierba * Math.min(1, Math.max(0, (ny - 0.6) * 4))) continue;
       const a = tpAzar(gi, gj, 24),
         alto = (m.alto || 1) * (0.1 + a * 0.2 + (tpAzar(gi, gj, 25) < 0.08 ? 0.12 : 0)),
         segs = alto > 0.22 ? 4 : 3,
         flor = tpAzar(gi, gj, 26) < (m.flores || 0),
-        rampa = m.hierbaRampa;
+        rampa = m.hierbaRampa,
+        osc = sombra(x, z),
+        // La mata comparte con el terreno su normal y un tono estable en coordenadas del mundo.
+        mancha = tpMancha(x, z, 1.9, 19) * 0.74 + tpMancha(x, z, 0.54, 39) * 0.26,
+        tono = 0.16 + 0.38 * luz(nx, ny, nz) + 0.62 * (mancha - 0.5);
       for (let s = 0; s < segs; s++) {
         const f = (s + 1) / segs,
           arriba = s === segs - 1,
@@ -309,6 +316,9 @@ function tpCelda(e) {
           f * f,
           h - 0.15
         );
+        const idx = Math.min(rampa.length - 1, Math.max(0, Math.floor((tono + f * 0.26) * rampa.length))),
+          verde = arriba && flor ? 1 : ((pal[rampa[idx]] >> 8) & 255) / Math.max(1, (color >> 8) & 255);
+        D[(n - 1) * 16 + 13] = tpTono(osc, verde, arriba && flor);
       }
     }
   const hierba = n - suelo - agua;
@@ -316,7 +326,10 @@ function tpCelda(e) {
   // piezas: copias de prototipos (pinos, rocas…), tal cual las entidades
   for (const p of e.piezas) {
     splatsCopiar(p.d, p.n, D, n, p.A, p.pos, 1, 0);
+    if (p.copa) tpCopa(p, D, n, sol);
     n += p.n;
   }
-  return { datos: D.slice(0, n * 16), n, suelo, agua, hierba, piezas: n - suelo - agua - hierba };
+  // Coste del modelo visual que ha llegado realmente al búfer, incluso al cambiar de variante.
+  const modelos = e.piezas.map(p => [p.proto, p.n]);
+  return { datos: D.slice(0, n * 16), n, suelo, agua, hierba, piezas: n - suelo - agua - hierba, modelos };
 }

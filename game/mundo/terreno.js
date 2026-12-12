@@ -247,7 +247,7 @@ function terHiloBucle() {
     e.mats = MATS;
     e.pal = PAL;
     e.sol = SOL;
-    e.piezas = e.piezas.map(p => ({ d: PROTOS[p.proto].d, n: PROTOS[p.proto].n, A: p.A, pos: p.pos }));
+    for (const p of e.piezas) p.d = PROTOS[p.proto].d;
     const r = tpCelda(e);
     self.postMessage({ id: m.id, r, ms: performance.now() - t0 }, [r.datos.buffer]);
   };
@@ -263,7 +263,9 @@ function terHilos() {
   if (TER_HILOS.lista || TER_HILOS.fallo) return TER_HILOS.lista;
   try {
     const src =
-        [tpAzar, tpMancha, splatsCopiar, tpMaximo, tpCelda, terHiloBucle].map(String).join('\n') + '\nterHiloBucle();',
+        [tpAzar, tpMancha, tpTono, tpSombras, tpCopa, splatsCopiar, tpMaximo, tpCelda, terHiloBucle]
+          .map(String)
+          .join('\n') + '\nterHiloBucle();',
       url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })),
       n = Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 4) / 4)));
     TER_HILOS.lista = [];
@@ -333,14 +335,20 @@ function terrenoEntrada(T, c) {
     hz0: c.cz * KH,
     agua: c.agua ? c.agua.slice() : null,
     aguaCol: terAguaColores(),
+    sombras: campoSombras(vecinas),
     piezas: c.piezas.map(p => {
-      const g = p.giro || 0,
+      // Solo se cambia la representación visual. Los datos del mapa y las colisiones siguen intactos.
+      const nombre = T.arte ? (PROTOS[p.proto]?.opc.varianteVisual?.() ?? p.proto) : p.proto,
+        pd = protoDatos(nombre),
+        g = p.giro || 0,
         s = p.escala || 1,
         co = Math.cos(g) * s,
         si = Math.sin(g) * s;
       return {
-        proto: p.proto,
-        n: protoDatos(p.proto).n,
+        proto: nombre,
+        n: pd.n,
+        copa: pd.opc.copa,
+        hojas: pd.opc.hojas,
         A: [co, 0, si, 0, s, 0, -si, 0, co],
         pos: [p.x, (terrenoAltura(T, p.x, p.z) ?? 0) + (p.dy || 0), p.z]
       };
@@ -470,6 +478,7 @@ function terrenoPaso() {
         aguaI: i0 + r.suelo,
         aguaN: r.agua,
         aguaVista: false,
+        modelos: r.modelos,
         cuenta: { suelo: r.suelo, agua: r.agua, hierba: r.hierba, piezas: r.piezas }
       });
       T.splats += r.n;
@@ -534,6 +543,7 @@ function terRehecha(T, c, vez, r) {
     aguaI: i0 + r.suelo,
     aguaN: r.agua,
     aguaVista: false,
+    modelos: r.modelos,
     cuenta: { suelo: r.suelo, agua: r.agua, hierba: r.hierba, piezas: r.piezas }
   });
   G.marks = null;

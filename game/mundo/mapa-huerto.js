@@ -398,83 +398,142 @@ proto('huer_escalera', 'decoración', ({ S }) => {
 });
 // un peral: tronco retorcido con raíces que se abren por el suelo, ramas que se separan y una copa de bultos de hojas
 // (cada bulto cubierto de hojitas: leaf), con peras colgando por debajo
-function hueProtoPeral(nombre, { alto, ancho, ramas }) {
-  proto(nombre, 'árbol', ({ S, B, P, azar }) => {
-    const tr = [[0, -0.3, 0]];
-    let x = 0,
-      z = 0;
-    for (let k = 1; k <= 4; k++) {
-      x += (azar() - 0.5) * 0.55;
-      z += (azar() - 0.5) * 0.55;
-      tr.push([x, (alto * 0.5 * k) / 4, z]);
+// Un peral de copa abierta. Las ramas sostienen abanicos de hojas con huecos entre pisos.
+// Las normales de cada grupo se calculan al plantar, una vez conocido el giro del árbol.
+function hueCopaAbierta(S, B, P, azar, top, ancho, ramas, copa) {
+  const grupo = S.grp(0.09);
+  function hoja(c, r) {
+    const radios = [r, r * 0.68, r * 0.88];
+    S.ball(c, radios, HUE_COPA, { ...grupo, res: 0.073, bump: [0.046, 6] });
+    copa.push([...c, ...radios]);
+  }
+  function pera(x, y, z) {
+    const rosa = azar() < 0.26;
+    B.iso(x, y + 0.166, z, 0.024, P(PA.corteza2), 2.6, {});
+    B.iso(x, y + 0.12, z, 0.026, P(PA.corteza2), 2.6, {});
+    // Cuello estrecho, base en sombra y un único destello sobre la piel.
+    B.iso(x, y + 0.05, z, 0.045, P(rosa ? PA.peraRosa : PA.pera3), 2.6, {});
+    B.iso(x, y - 0.046, z, 0.078, P(rosa ? PA.peraRosa : PA.pera2), 2.6, {});
+    B.iso(x + 0.012, y - 0.108, z, 0.05, P(rosa ? PA.corteza4 : PA.pera1), 2.6, {});
+    B.iso(x - 0.047, y - 0.008, z - 0.065, 0.024, P(PA.perg2), 2.6, {});
+    B.iso(x + 0.012, y + 0.132, z - 0.054, 0.032, P(PA.salvia5), 2.6, {});
+  }
+  const fase = azar() * TAU;
+  for (let k = 0; k <= ramas; k++) {
+    const a = fase + k * 2.4 + azar() * 0.22,
+      dx = Math.cos(a),
+      dz = Math.sin(a),
+      cima = k === ramas,
+      r = ancho * (0.175 + azar() * 0.035),
+      l = ancho * (cima ? 0.12 : 0.59 - (0.22 * k) / ramas + azar() * 0.085),
+      h = ancho * (cima ? 0.75 : 0.16 + (0.38 * k) / ramas + azar() * 0.06),
+      punto = (u, v, w) => [top[0] + u * dx - w * dz, top[1] + v, top[2] + u * dz + w * dx],
+      codo = punto(l * 0.48, h * 0.5 - 0.15, r * 0.33),
+      centro = punto(l, h, 0);
+    S.tube([top, codo, punto(l * 0.88, h - 0.28, 0), centro], 0.17, 0.048, HUE_CORTEZA, { res: 0.047 });
+    hoja(centro, r * 1.14);
+    for (const lado of [-1, 1]) {
+      const lateral = punto(l * 0.92, h - r * 0.17, lado * r * 1.05);
+      S.tube([codo, lateral], 0.083, 0.032, HUE_CORTEZA, { res: 0.049 });
+      hoja(lateral, r * 0.8);
+      hoja(punto(l + r * 0.8, h - r * 0.34, lado * r * 0.68), r * 0.59);
+      const f = punto(l + r * 0.7, h - r * 1.12, lado * r * 0.78);
+      pera(...f);
+      if (azar() < 0.45) pera(f[0] + 0.18, f[1] + 0.08, f[2] - 0.08);
     }
-    S.tube(tr, 0.4, 0.22, HUE_CORTEZA, { res: 0.05, bump: [0.05, 4] });
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * TAU + azar() * 0.5,
-        l = 1.1 + azar() * 1.3;
-      S.tube(
-        [
-          [0, 0.4, 0],
-          [Math.cos(a) * l * 0.4, 0.06, Math.sin(a) * l * 0.4],
-          [Math.cos(a + 0.35) * l, -0.12, Math.sin(a + 0.35) * l]
-        ],
-        0.2,
-        0.035,
-        HUE_CORTEZA,
-        { res: 0.04 }
-      );
-    }
-    const top = tr[4],
-      g = S.grp(0.12),
-      bultos = [],
-      // un racimo de bultos pequeños alrededor de un punto (la copa en «brócoli»: cada bulto, con su luz arriba y su
-      // sombra abajo, se lee por separado)
-      racimo = (c, R, n) => {
-        for (let j = 0; j < n; j++) {
-          const a = azar() * TAU,
-            e = Math.asin(azar() * 1.6 - 0.6),
-            d = R * Math.sqrt(azar()),
-            r = 0.3 + azar() * 0.28,
-            b = [
-              c[0] + Math.cos(a) * Math.cos(e) * d,
-              c[1] + Math.sin(e) * d * 0.8,
-              c[2] + Math.sin(a) * Math.cos(e) * d
-            ];
-          bultos.push([...b, r]);
-          S.ball(b, r, HUE_COPA, { ...g, res: 0.062, bump: [0.05, 7] });
-        }
-      };
-    for (let k = 0; k < ramas; k++) {
-      const a = (k / ramas) * TAU + azar() * 0.7,
-        el = 0.55 + azar() * 0.6,
-        L = ancho * (0.42 + azar() * 0.3),
-        p1 = [top[0] + Math.cos(a) * L * 0.45, top[1] + L * 0.5 * el, top[2] + Math.sin(a) * L * 0.45],
-        p2 = [top[0] + Math.cos(a) * L, top[1] + L * 0.6 * el + 0.3, top[2] + Math.sin(a) * L];
-      S.tube([top, p1, p2], 0.19, 0.06, HUE_CORTEZA, { res: 0.04 });
-      racimo(p2, 1.0, 11);
-      // el relleno de dentro, más grande y oscuro (no se ve, pero tapa los huecos entre racimos)
-      S.ball(
-        [(p2[0] + top[0]) / 2, p2[1] - 0.1, (p2[2] + top[2]) / 2],
-        0.8,
-        { r: [PA.salvia1, PA.salvia1, PA.salvia2] },
-        { res: 0.07 }
-      );
-    }
-    racimo([top[0], top[1] + ancho * 0.6, top[2]], ancho * 0.38, 16);
-    // peras: bajo los bultos de la copa (cuerpo, hombro y rabito)
-    for (let k = 0; k < 26; k++) {
-      const [bx, by, bz, br] = bultos[(azar() * bultos.length) | 0],
-        a = azar() * TAU,
-        d = br * (0.75 + azar() * 0.3),
-        px = bx + Math.cos(a) * d,
-        pz = bz + Math.sin(a) * d,
-        py = by - br * (0.35 + azar() * 0.45),
-        col = azar() < 0.35 ? PA.peraRosa : azar() < 0.5 ? PA.pera3 : PA.pera2;
-      B.iso(px, py, pz, 0.1, P(col), 2.6, {});
-      B.iso(px, py + 0.1, pz, 0.065, P(col === PA.pera2 ? PA.pera1 : PA.pera2), 2.6, {});
-      B.iso(px, py + 0.19, pz, 0.025, P(PA.corteza1), 2.6, {});
-    }
-  });
+    hoja(punto(l - r * 0.43, h + r * 0.49, -r * 0.18), r * 0.74);
+    hoja(punto(l + r * 1.11, h - r * 0.43, 0), r * 0.52);
+  }
+}
+function hueProtoPeral(nombre, { alto, ancho, ramas }, abierto = false) {
+  const copa = [],
+    variante = nombre.replace('peral_', 'peral_abierto_');
+  proto(
+    abierto ? variante : nombre,
+    'árbol',
+    ({ S, B, P, azar }) => {
+      if (abierto) azar = protoAzar(nombre);
+      const tr = [[0, -0.3, 0]];
+      let x = 0,
+        z = 0;
+      for (let k = 1; k <= 4; k++) {
+        x += (azar() - 0.5) * 0.55;
+        z += (azar() - 0.5) * 0.55;
+        tr.push([x, (alto * 0.5 * k) / 4, z]);
+      }
+      S.tube(tr, 0.4, 0.22, HUE_CORTEZA, { res: 0.05, bump: [0.05, 4] });
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * TAU + azar() * 0.5,
+          l = 1.1 + azar() * 1.3;
+        S.tube(
+          [
+            [0, 0.4, 0],
+            [Math.cos(a) * l * 0.4, 0.06, Math.sin(a) * l * 0.4],
+            [Math.cos(a + 0.35) * l, -0.12, Math.sin(a + 0.35) * l]
+          ],
+          0.2,
+          0.035,
+          HUE_CORTEZA,
+          { res: 0.04 }
+        );
+      }
+      if (abierto) return hueCopaAbierta(S, B, P, azar, tr[4], ancho, ramas, copa);
+      const top = tr[4],
+        g = S.grp(0.12),
+        bultos = [],
+        // un racimo de bultos pequeños alrededor de un punto (la copa en «brócoli»: cada bulto, con su luz arriba y su
+        // sombra abajo, se lee por separado)
+        racimo = (c, R, n) => {
+          for (let j = 0; j < n; j++) {
+            const a = azar() * TAU,
+              e = Math.asin(azar() * 1.6 - 0.6),
+              d = R * Math.sqrt(azar()),
+              r = 0.3 + azar() * 0.28,
+              b = [
+                c[0] + Math.cos(a) * Math.cos(e) * d,
+                c[1] + Math.sin(e) * d * 0.8,
+                c[2] + Math.sin(a) * Math.cos(e) * d
+              ];
+            bultos.push([...b, r]);
+            S.ball(b, r, HUE_COPA, { ...g, res: 0.062, bump: [0.05, 7] });
+          }
+        };
+      for (let k = 0; k < ramas; k++) {
+        const a = (k / ramas) * TAU + azar() * 0.7,
+          el = 0.55 + azar() * 0.6,
+          L = ancho * (0.42 + azar() * 0.3),
+          p1 = [top[0] + Math.cos(a) * L * 0.45, top[1] + L * 0.5 * el, top[2] + Math.sin(a) * L * 0.45],
+          p2 = [top[0] + Math.cos(a) * L, top[1] + L * 0.6 * el + 0.3, top[2] + Math.sin(a) * L];
+        S.tube([top, p1, p2], 0.19, 0.06, HUE_CORTEZA, { res: 0.04 });
+        racimo(p2, 1.0, 11);
+        // el relleno de dentro, más grande y oscuro (no se ve, pero tapa los huecos entre racimos)
+        S.ball(
+          [(p2[0] + top[0]) / 2, p2[1] - 0.1, (p2[2] + top[2]) / 2],
+          0.8,
+          { r: [PA.salvia1, PA.salvia1, PA.salvia2] },
+          { res: 0.07 }
+        );
+      }
+      racimo([top[0], top[1] + ancho * 0.6, top[2]], ancho * 0.38, 16);
+      // peras: bajo los bultos de la copa (cuerpo, hombro y rabito)
+      for (let k = 0; k < 26; k++) {
+        const [bx, by, bz, br] = bultos[(azar() * bultos.length) | 0],
+          a = azar() * TAU,
+          d = br * (0.75 + azar() * 0.3),
+          px = bx + Math.cos(a) * d,
+          pz = bz + Math.sin(a) * d,
+          py = by - br * (0.35 + azar() * 0.45),
+          col = azar() < 0.35 ? PA.peraRosa : azar() < 0.5 ? PA.pera3 : PA.pera2;
+        B.iso(px, py, pz, 0.1, P(col), 2.6, {});
+        B.iso(px, py + 0.1, pz, 0.065, P(col === PA.pera2 ? PA.pera1 : PA.pera2), 2.6, {});
+        B.iso(px, py + 0.19, pz, 0.025, P(PA.corteza1), 2.6, {});
+      }
+    },
+    abierto
+      ? { copa, hojas: HUE_COPA.r.map(k => PACK_TODO[k]) }
+      : { varianteVisual: () => (GFX.perales ? variante : nombre) }
+  );
+  if (!abierto) hueProtoPeral(nombre, { alto, ancho, ramas }, true);
 }
 hueProtoPeral('huer_peral_1', { alto: 3.6, ancho: 3.2, ramas: 5 });
 hueProtoPeral('huer_peral_2', { alto: 3.0, ancho: 2.7, ramas: 4 });

@@ -24,7 +24,7 @@ try {
   if (s && s.heroe) Object.assign(ESTILO.heroe, s.heroe);
 } catch (e) {}
 
-// dirección con la que está sombreado el mundo al construirlo (la luz por defecto del motor): el sol
+// Sol histórico para comparar. De día la opción de luz comparte SOL_MAPA con el escultor.
 const HEROE_SOL = norm([-0.52, 0.64, 0.57]);
 // la luz del personaje se mueve despacio hacia la que toca: al pasar junto a un farolillo gira suave, sin saltos
 const HL = { dir: [...HEROE_SOL], col: [1, 0.95, 0.85] };
@@ -32,9 +32,10 @@ function heroeLuz(nw) {
   const cx = hero.x,
     cy = hero.y + 0.45,
     cz = hero.z;
-  let dx = HEROE_SOL[0] * (1 - nw),
-    dy = HEROE_SOL[1] * (1 - nw),
-    dz = HEROE_SOL[2] * (1 - nw),
+  const sol = GFX.sol ? SOL_MAPA : HEROE_SOL;
+  let dx = sol[0] * (1 - nw),
+    dy = sol[1] * (1 - nw),
+    dz = sol[2] * (1 - nw),
     r = (1 - nw) * 1,
     g = (1 - nw) * 0.95,
     b = (1 - nw) * 0.85,
@@ -85,6 +86,37 @@ function heroeFrame(nw) {
     hs: [E.sombra * clamp(1 - alto / 1.5, 0, 1), E.ancho, 0.55 + 0.25 * E.hierba, 0.22 + 0.4 * E.hierba],
     hg: [suelo === null ? -99 : suelo, hero.y + 0.45, 0, 0]
   };
+}
+// Pliegues en el espacio local de los dos huesos del mago. Se aplican solo al cambiar
+// el ajuste, conservando el molde original y los índices de red y animación.
+function capaMago(on) {
+  if (G.telaActiva === on) return;
+  G.telaActiva = on;
+  const R = G.rig,
+    B = G.base,
+    D = G.D;
+  if (!G.telaBase) {
+    G.telaBase = [];
+    for (const tag of ['cape1', 'cape2'])
+      for (const i of R.list[R.names.indexOf(tag)]) {
+        const o = i * 16;
+        G.telaBase.push([o, B[o], B[o + 1], B[o + 2], D[o + 7]]);
+      }
+  }
+  for (const [o, x, y, z, c] of G.telaBase) {
+    const t = clamp((0.385 - y) / 0.3, 0, 1),
+      u = x / (y > 0.235 ? 0.12 : 0.13),
+      onda = Math.cos(u * 8.1 + 0.38 * t),
+      f = t * t,
+      borde = Math.abs(u);
+    B[o] = on ? x * (0.78 + 0.34 * t) : x;
+    B[o + 1] = on ? y + f * (0.023 * borde + 0.009 * onda) : y;
+    B[o + 2] = on ? z - 0.017 * t * (1 + onda) + 0.022 * borde * borde : z;
+    const estrella = Math.abs(x) * 1.48 + Math.abs(y - 0.285);
+    const oro = (t > 0.89 && t < 0.96) || estrella < 0.032;
+    B[o + 7] = D[o + 7] = on ? PACK[oro ? 50 : onda < -0.5 ? 26 : onda > 0.63 ? 28 : 27] : c;
+    G.stage.rows[o >> 13] = 1;
+  }
 }
 function heroeMenu() {
   const el = document.getElementById('estilo');
