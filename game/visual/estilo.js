@@ -431,7 +431,9 @@ function t3Frame(st, t) {
   const E = ESTILO.t3,
     nw = clamp(G.nightWas ?? 0, 0, 1);
   if (!E.on && !estiloNuevo()) return st;
-  st.t3a = estiloNuevo() ? [2, ESTILO.nuevo.contorno, ESTILO.nuevo.brillos, ESTILO.nuevo.salto] : [1, E.contorno, E.brillos, 0];
+  st.t3a = estiloNuevo()
+    ? [2, ESTILO.nuevo.contorno, ESTILO.nuevo.brillos, ESTILO.nuevo.salto]
+    : [1, E.contorno, E.brillos, 0];
   st.t3b = [0, E.nubes * (1 - nw) * (1 - WX.rain), E.olas, E.heroe];
   // (sin grano: parpadeaba en el suelo; la viñeta del motor no se usa: va en #vineta)
   st.t3c = [0, 0, 0, 0];
