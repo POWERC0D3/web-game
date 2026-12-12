@@ -138,14 +138,14 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
     let edgeProgram;
     const EDGE_FS = `#version 300 es
 precision highp float; precision highp int;
-uniform highp sampler2D u_crisp;
+uniform highp sampler2D u_crisp; uniform float u_none;
 layout(location=0) out vec4 o0;
 layout(location=1) out vec4 o1;
 void main(){
   ivec2 q = ivec2(gl_FragCoord.xy) >> 1, m = textureSize(u_crisp, 0) - 1;
   float d = texelFetch(u_crisp, clamp(q, ivec2(0), m), 0).r;
   bool s = d < 0.995, edge = false;
-  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
+  if (u_none < 0.5) for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
     if ((texelFetch(u_crisp, clamp(q + ivec2(x, y), ivec2(0), m), 0).r < 0.995) != s) edge = true;
   o0 = vec4(0.0);
   o1 = edge ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(s ? d : 1.0, 0.0, 0.0, 1.0);
@@ -829,11 +829,11 @@ void main(){
           gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
           gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1]);
           textureUnit(17, options.edgeMask);
-          fullscreen(edgeProgram, buffer.framebuffer, width, height, { u_crisp: 17 });
+          fullscreen(edgeProgram, buffer.framebuffer, width, height, { u_crisp: 17, u_none: +!!options.edgeNone });
           gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
           gl.depthMask(false); gl.depthFunc(gl.GREATER);
           gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-          pipeline.prepassDraw(16, 0, globalThis.__inkBlando ?? options.softSkip ?? 0);
+          if (!options.edgeNone) pipeline.prepassDraw(16, 0, globalThis.__inkBlando ?? options.softSkip ?? 0);   // (edgeNone: frame.nativeOnly, sin 2×2)
           gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
         } else pipeline.prepassDraw(16, 0, options.prepass === 1 ? (globalThis.__inkBlando ?? options.softSkip ?? 0) : 0);
       } else pipeline.draw();
@@ -1796,7 +1796,8 @@ void main(){
       if (edgeFirst)
         drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
       globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
-      drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
+      const nativeOnly = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true;   // isla: estilo nuevo, una sola pasada nativa
+      drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], edgeNone: nativeOnly, prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
         contourStage: shader.sharedContours && 2, prepass: 1, opaqueDepth: frame.opaqueDepth, softSkip: frame.softSkip,
         u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
       if (colored && !edgeFirst) globalThis.__inkPasos?.paso('contorno');
@@ -2082,9 +2083,9 @@ void main(){
         u_sty0: frame.style?.s0 || [0, 1, 1, 1], u_sty1: frame.style?.s1 || [1, 1, 0, 1], u_sty2: frame.style?.s2 || [0, 0, 0, 0],
         u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16),
         u_styR: frame.style?.R || new Float32Array(32), u_styRc: frame.style?.Rc || [0, 0, 0, 0], u_styB: [frame.style?.bloom || 0, frame.style?.ol || 0, 0.25 / (2 * camera.radius), 0],
-        u_t3a: frame.style?.t3a ? [frame.style.t3a[0], frame.style.t3a[1], frame.style.t3a[2], 0.3 / (2 * camera.radius)] : [0, 0, 0, 1], u_t3c: frame.style?.t3c || [0, 0, 0, 0],
+        u_t3a: frame.style?.t3a ? [frame.style.t3a[0], frame.style.t3a[1], frame.style.t3a[2], (frame.style.t3a[3] || 0.3) / (2 * camera.radius)] : [0, 0, 0, 1], u_t3c: frame.style?.t3c || [0, 0, 0, 0],
         // isla: contorno del personaje (la máscara del personaje va en el azul del tercer destino de los splats)
-        ...islaObjetos(frame.style, camera, colored && !water && !layeredGlass), ...islaBruma(frame, world, camera, colored && !water && !layeredGlass), u_islaMask: 10, u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
+        ...islaObjetos(frame.style, camera, colored && !water && !layeredGlass), ...islaBruma(frame, world, camera, colored && !water && !layeredGlass), u_islaMask: 10, u_islaSolo: +((globalThis.__inkSolo ?? frame.nativeOnly) === true && colored && !water && !layeredGlass), u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
         u_sprLayer: 13, u_markA: +(cleaning || !!clusters), u_pal: pal, u_n: palCount, u_luma: 0,
         u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1), u_ditherOff: frame.style?.dith || [0, 0],
         u_line: rgb(world.pal[lineIndex] ?? 0),

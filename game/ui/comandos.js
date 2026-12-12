@@ -193,6 +193,15 @@ const VER = {
   wind: ['Efectos', 'viento', () => !!GFX.wind, () => pulsa('[data-tog="wind"]')],
   clouds: ['Efectos', 'nubes', () => !!GFX.clouds, () => pulsa('[data-tog="clouds"]')],
   lights: ['Efectos', 'luces', () => !!GFX.lights, () => pulsa('[data-tog="lights"]')],
+  newstyle: [
+    'Estilo',
+    'estilo nuevo (una sola pasada)',
+    () => estiloNuevo(),
+    on => {
+      ESTILO.nuevo.on = on;
+      estiloGuardar();
+    }
+  ],
   pixelart: ['Estilo', 'pixel art 3D', () => !!ESTILO.t3.on, on => pulsa(`[data-t3on="${on ? 1 : 0}"]`)],
   stable: ['Estilo', 'imagen estable', () => !!ESTILO.calma.on, on => pulsa(`[data-calmaon="${on ? 1 : 0}"]`)],
   outline: [
@@ -965,6 +974,24 @@ cmd(['respawn', 'spawn'], '/respawn', 'vuelve al punto de inicio', () => {
   respawn();
   return 'De vuelta al inicio.';
 });
+cmd(
+  ['style'],
+  '/style [new|old] | /style set <outline|rim> <0–1> | /style set gap <metros>',
+  'estilo de dibujo: el nuevo (una sola pasada, contorno y brillos del filtro final) o el de siempre',
+  ([a, b, c]) => {
+    const N = ESTILO.nuevo;
+    if (a === 'new' || a === 'old') N.on = a === 'new';
+    else if (a === 'set') {
+      const k = { outline: 'contorno', rim: 'brillos', gap: 'salto' }[b],
+        v = +c;
+      if (!k || !(v >= 0 && v <= (k === 'salto' ? 5 : 1))) throw new Error('/style set outline|rim <0–1> | gap <0–5>');
+      N[k] = v;
+    } else if (a) throw new Error('/style new | old | set …');
+    estiloGuardar();
+    return `Estilo: ${N.on ? 'nuevo' : 'el de siempre'} · contorno ${N.contorno} · brillos ${N.brillos} · salto ${N.salto} m`;
+  },
+  () => ['new', 'old', 'set']
+);
 cmd(['clear', 'cls'], '/clear', 'limpia el chat', () => {
   chatLog.textContent = '';
 });

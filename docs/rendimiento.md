@@ -535,3 +535,8 @@ El acabado solo lee la pasada 2×2 en los píxeles del borde de las siluetas con
 dibuja antes la nativa, una máscara marca lo que está a ≤2 píxeles de un borde y la 2×2 solo pinta ahí. Mismo arnés, ms de
 GPU (sin → con): isla 4,1 → 3,5; amapolas 2,9 → 2,3; templo 5,7 → 5,0; castillo 4,5 → 4,2; principal 2,1 → 1,7. La
 pasada 2×2 baja a la mitad. Aspecto: 15–20 píxeles distintos por imagen (0,005 %, puntitos de luz sueltos).
+
+### Estilo nuevo (B1, `/style new`): una sola pasada
+
+Sin la pasada 2×2; el contorno y los brillos salen del filtro final. Ms de GPU (de siempre → nuevo): isla 3,4 → 2,7;
+amapolas 2,2 → 1,8; templo 5,0 → 3,8; castillo 3,9 → 3,2; principal 1,7 → 1,4.

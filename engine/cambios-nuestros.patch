@@ -171,14 +171,14 @@
 +    let edgeProgram;
 +    const EDGE_FS = `#version 300 es
 +precision highp float; precision highp int;
-+uniform highp sampler2D u_crisp;
++uniform highp sampler2D u_crisp; uniform float u_none;
 +layout(location=0) out vec4 o0;
 +layout(location=1) out vec4 o1;
 +void main(){
 +  ivec2 q = ivec2(gl_FragCoord.xy) >> 1, m = textureSize(u_crisp, 0) - 1;
 +  float d = texelFetch(u_crisp, clamp(q, ivec2(0), m), 0).r;
 +  bool s = d < 0.995, edge = false;
-+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
++  if (u_none < 0.5) for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
 +    if ((texelFetch(u_crisp, clamp(q + ivec2(x, y), ivec2(0), m), 0).r < 0.995) != s) edge = true;
 +  o0 = vec4(0.0);
 +  o1 = edge ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(s ? d : 1.0, 0.0, 0.0, 1.0);
@@ -300,11 +300,11 @@
 +          gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
 +          gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1]);
 +          textureUnit(17, options.edgeMask);
-+          fullscreen(edgeProgram, buffer.framebuffer, width, height, { u_crisp: 17 });
++          fullscreen(edgeProgram, buffer.framebuffer, width, height, { u_crisp: 17, u_none: +!!options.edgeNone });
 +          gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
 +          gl.depthMask(false); gl.depthFunc(gl.GREATER);
 +          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-+          pipeline.prepassDraw(16, 0, globalThis.__inkBlando ?? options.softSkip ?? 0);
++          if (!options.edgeNone) pipeline.prepassDraw(16, 0, globalThis.__inkBlando ?? options.softSkip ?? 0);   // (edgeNone: frame.nativeOnly, sin 2×2)
 +          gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
 +        } else pipeline.prepassDraw(16, 0, options.prepass === 1 ? (globalThis.__inkBlando ?? options.softSkip ?? 0) : 0);
        } else pipeline.draw();
@@ -363,7 +363,7 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1688,11 +1791,17 @@
+@@ -1688,11 +1791,18 @@
            indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
          textureUnit(13,glassBoundary.textures[0]);
        }
@@ -374,7 +374,8 @@
 +      if (edgeFirst)
 +        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
 +      globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
-+      drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
++      const nativeOnly = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true;   // isla: estilo nuevo, una sola pasada nativa
++      drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], edgeNone: nativeOnly, prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
 +        contourStage: shader.sharedContours && 2, prepass: 1, opaqueDepth: frame.opaqueDepth, softSkip: frame.softSkip,
          u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
 -      if (colored)
@@ -385,7 +386,7 @@
        if (ordering) {
          function sortedGeometry(center, index, snap, scale) {
            const rect = surfaceOrderRegion(ordering.region, center.width, center.height);
-@@ -1712,6 +1821,7 @@
+@@ -1712,6 +1822,7 @@
          geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
          if (colored) contours = sortedGeometry(contours, 1, 1, 1);
        }
@@ -393,7 +394,7 @@
        if (orderReport) frame.surfaceOrderReport?.(orderReport);
        if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
        if (captureNormals) {
-@@ -1908,6 +2018,7 @@
+@@ -1908,6 +2019,7 @@
          } else detailTable.bind();
          if (protectResolve) detailTable.bind(detailResolveUnit);
        }
@@ -401,7 +402,7 @@
        let resolve;
        const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
        const relitPattern = patterned && relighting;
-@@ -1935,6 +2046,7 @@
+@@ -1935,6 +2047,7 @@
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -409,7 +410,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2078,15 @@
+@@ -1966,8 +2079,15 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -417,16 +418,16 @@
 +        u_sty0: frame.style?.s0 || [0, 1, 1, 1], u_sty1: frame.style?.s1 || [1, 1, 0, 1], u_sty2: frame.style?.s2 || [0, 0, 0, 0],
 +        u_sty3: frame.style?.s3 || [1, 1, 1, 0], u_styHero: frame.style?.hero || new Float32Array(16),
 +        u_styR: frame.style?.R || new Float32Array(32), u_styRc: frame.style?.Rc || [0, 0, 0, 0], u_styB: [frame.style?.bloom || 0, frame.style?.ol || 0, 0.25 / (2 * camera.radius), 0],
-+        u_t3a: frame.style?.t3a ? [frame.style.t3a[0], frame.style.t3a[1], frame.style.t3a[2], 0.3 / (2 * camera.radius)] : [0, 0, 0, 1], u_t3c: frame.style?.t3c || [0, 0, 0, 0],
++        u_t3a: frame.style?.t3a ? [frame.style.t3a[0], frame.style.t3a[1], frame.style.t3a[2], (frame.style.t3a[3] || 0.3) / (2 * camera.radius)] : [0, 0, 0, 1], u_t3c: frame.style?.t3c || [0, 0, 0, 0],
 +        // isla: contorno del personaje (la máscara del personaje va en el azul del tercer destino de los splats)
-+        ...islaObjetos(frame.style, camera, colored && !water && !layeredGlass), ...islaBruma(frame, world, camera, colored && !water && !layeredGlass), u_islaMask: 10, u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
++        ...islaObjetos(frame.style, camera, colored && !water && !layeredGlass), ...islaBruma(frame, world, camera, colored && !water && !layeredGlass), u_islaMask: 10, u_islaSolo: +((globalThis.__inkSolo ?? frame.nativeOnly) === true && colored && !water && !layeredGlass), u_islaLimpio: +(!!frame.style?.hol && colored && !water && !layeredGlass), u_islaOl: frame.style?.hol && colored && !water && !layeredGlass ? [frame.style.hol[0], frame.style.hol[1], 0.05 / (2 * camera.radius), frame.style.hol[2]] : [0, 0, 0, 0],
          u_sprLayer: 13, u_markA: +(cleaning || !!clusters), u_pal: pal, u_n: palCount, u_luma: 0,
 -        u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1),
 +        u_bypass: +(raw || !!portableStages), u_colored: +colored, u_dither: dither * 0.3 * (world.dither ?? 1), u_ditherOff: frame.style?.dith || [0, 0],
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2422,55 @@
+@@ -2303,6 +2423,55 @@
    }
  }
  
@@ -838,7 +839,7 @@
  }`;
    return { vertex: SPLAT_VS, fragment: SPLAT_FS };
  }
-@@ -1104,6 +1311,16 @@
+@@ -1104,6 +1311,19 @@
  }`;
  }
  
@@ -849,13 +850,16 @@
 +  if (!glsl.includes(viejo)) throw new Error('isla: no encuentro el tramado de PixelLook');
 +  // y el personaje sin tramado (u_islaLimpio): con la luz con dirección sus tonos quedan entre dos de la paleta y el tramado lo
 +  // llenaría de cuadritos; sin él, salen bandas limpias de luz y sombra, como un sprite pintado a mano
-+  return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio;
-+` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
++  // (u_islaSolo: sin la pasada 2×2, frame.nativeOnly; los bordes contra el cielo se quedan con el píxel nativo)
++  const borde = 'if (coverage > 0.0 && (coverage < 1.0 ||';
++  if (!glsl.includes(borde)) throw new Error('isla: no encuentro el borde de PixelLook');
++  return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio, u_islaSolo;
++` + glsl.replace(borde, 'if (u_islaSolo < 0.5 && coverage > 0.0 && (coverage < 1.0 ||').replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
 +}
  export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
    paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
    environment = false, emitterFog=false, relighting = false, packedTone = false, cutaway, facingColors = false,
-@@ -1575,7 +1792,7 @@
+@@ -1575,7 +1795,7 @@
    vec3 shifted=rear?texelFetch(u_glassBack,source,0).rgb:texelFetch(u_scene,source,0).rgb;
    return clamp(color + (shifted-texelFetch(u_glassBack,p,0).rgb)*through,0.0,1.0);
  }` : ''}
@@ -864,7 +868,7 @@
  ${marks ? markResolve : ''}
  ${paletteConstraints ? constraintGlsl(masked,marks) : ''}
  ${protectGaps ? detailFlagsGLSL : ''}
-@@ -1651,7 +1868,7 @@
+@@ -1651,7 +1871,7 @@
    ${contributions ? '' : 'else {'}
  ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, c, constrained)) { g_constrained = true; return constrained; }' : ''}
      if (u_toneOn > 0.5) return toneAt(c, artPixel);
@@ -873,7 +877,7 @@
      float th = (BAYER[(grid.x & 3) + ((grid.y & 3) << 2)] + 0.5) / 16.0 - 0.5;
      c = clamp(c + th * u_dither, 0.0, 1.0);
    ${contributions ? '' : '}'}
-@@ -1675,12 +1892,170 @@
+@@ -1675,12 +1895,174 @@
    return plainAt(p);
  }
  float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }
@@ -1009,7 +1013,11 @@
 +  if (u_t3a.x > 0.5) { float dc = depthAt(p);
 +    if (dc < 0.99) { float dl = depthAt(p - ivec2(1, 0)), dr = depthAt(p + ivec2(1, 0)), du = depthAt(p + ivec2(0, 1)), db = depthAt(p - ivec2(0, 1)), g = u_t3a.w;
 +      float far = 0.0;
-+      far += clamp((dl - dc) / g - 1.0, 0.0, 1.0); far += clamp((dr - dc) / g - 1.0, 0.0, 1.0); far += clamp((du - dc) / g - 1.0, 0.0, 1.0); far += clamp((db - dc) / g - 1.0, 0.0, 1.0);
++      // (isla: al salto se le quita la pendiente que trae la superficie, medida al otro lado: en un suelo visto de lado los
++      // splats no dejan rayas entre ellos; el cielo, 1, cuenta como salto entero. Solo con u_t3a.x = 2, el estilo nuevo)
++      float pe = u_t3a.x > 1.5 ? 1.0 : 0.0;
++      far += clamp((dl - dc - pe * (dr < 0.995 ? max(dc - dr, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((dr - dc - pe * (dl < 0.995 ? max(dc - dl, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
++      far += clamp((du - dc - pe * (db < 0.995 ? max(dc - db, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((db - dc - pe * (du < 0.995 ? max(dc - du, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
 +      far = smoothstep(0.2, 0.6, far);
 +      float rx = dl + dr - 2.0 * dc, ry = du + db - 2.0 * dc, convex = (1.0 - far) * smoothstep(0.35, 0.9, max(rx, ry) / g) * step(0.0, (du - db) + (dl - dr));
 +      c = mix(c, c * 1.3 + 0.035, convex * u_t3a.z);

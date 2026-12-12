@@ -155,6 +155,7 @@ function estiloFrame(t) {
     !ESTILO.capas &&
     !CALOR.on &&
     !ESTILO.t3.on &&
+    !estiloNuevo() &&
     !ESTILO.calma.on &&
     !ESTILO.heroe.on &&
     !ESTILO.objetos.on &&
@@ -416,11 +417,21 @@ function vinetaPaso() {
     v = GFX.vineta === false ? 0 : Math.round((E.vinDia + (E.vinNoche - E.vinDia) * smooth01(osc)) * 100) / 100;
   if (v !== vinetaVa) vinetaEl.style.opacity = String((vinetaVa = v));
 }
+/* ---- estilo nuevo (/style new|old), a prueba ----
+   Una sola pasada de splats a la resolución de los píxeles (sin la de 2×2, que daba el borde oscuro contra el cielo):
+   el contorno sale del filtro final (saltos de profundidad y cielo) y las aristas que miran a la luz se aclaran. */
+const NUEVO_BASE = { on: false, contorno: 0.55, brillos: 0.6, salto: 0.8 }; // (salto: metros de profundidad para que haya contorno)
+ESTILO.nuevo = { ...NUEVO_BASE, ...(ESTILO.nuevo || {}) };
+try {
+  const s = JSON.parse(guardadoLeer('estilo1') || 'null');
+  if (s && s.nuevo) Object.assign(ESTILO.nuevo, s.nuevo);
+} catch (e) {}
+const estiloNuevo = () => !!ESTILO.nuevo.on;
 function t3Frame(st, t) {
   const E = ESTILO.t3,
     nw = clamp(G.nightWas ?? 0, 0, 1);
-  if (!E.on) return st;
-  st.t3a = [1, E.contorno, E.brillos, 0];
+  if (!E.on && !estiloNuevo()) return st;
+  st.t3a = estiloNuevo() ? [2, ESTILO.nuevo.contorno, ESTILO.nuevo.brillos, ESTILO.nuevo.salto] : [1, E.contorno, E.brillos, 0];
   st.t3b = [0, E.nubes * (1 - nw) * (1 - WX.rain), E.olas, E.heroe];
   // (sin grano: parpadeaba en el suelo; la viñeta del motor no se usa: va en #vineta)
   st.t3c = [0, 0, 0, 0];

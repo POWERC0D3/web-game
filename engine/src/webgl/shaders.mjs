@@ -1318,8 +1318,11 @@ function islaTramado(glsl) {
   if (!glsl.includes(viejo)) throw new Error('isla: no encuentro el tramado de PixelLook');
   // y el personaje sin tramado (u_islaLimpio): con la luz con dirección sus tonos quedan entre dos de la paleta y el tramado lo
   // llenaría de cuadritos; sin él, salen bandas limpias de luz y sombra, como un sprite pintado a mano
-  return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio;
-` + glsl.replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
+  // (u_islaSolo: sin la pasada 2×2, frame.nativeOnly; los bordes contra el cielo se quedan con el píxel nativo)
+  const borde = 'if (coverage > 0.0 && (coverage < 1.0 ||';
+  if (!glsl.includes(borde)) throw new Error('isla: no encuentro el borde de PixelLook');
+  return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio, u_islaSolo;
+` + glsl.replace(borde, 'if (u_islaSolo < 0.5 && coverage > 0.0 && (coverage < 1.0 ||').replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
 }
 export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
   paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
@@ -2024,7 +2027,11 @@ vec3 islaEstilo(vec3 c, ivec2 p) {
   if (u_t3a.x > 0.5) { float dc = depthAt(p);
     if (dc < 0.99) { float dl = depthAt(p - ivec2(1, 0)), dr = depthAt(p + ivec2(1, 0)), du = depthAt(p + ivec2(0, 1)), db = depthAt(p - ivec2(0, 1)), g = u_t3a.w;
       float far = 0.0;
-      far += clamp((dl - dc) / g - 1.0, 0.0, 1.0); far += clamp((dr - dc) / g - 1.0, 0.0, 1.0); far += clamp((du - dc) / g - 1.0, 0.0, 1.0); far += clamp((db - dc) / g - 1.0, 0.0, 1.0);
+      // (isla: al salto se le quita la pendiente que trae la superficie, medida al otro lado: en un suelo visto de lado los
+      // splats no dejan rayas entre ellos; el cielo, 1, cuenta como salto entero. Solo con u_t3a.x = 2, el estilo nuevo)
+      float pe = u_t3a.x > 1.5 ? 1.0 : 0.0;
+      far += clamp((dl - dc - pe * (dr < 0.995 ? max(dc - dr, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((dr - dc - pe * (dl < 0.995 ? max(dc - dl, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
+      far += clamp((du - dc - pe * (db < 0.995 ? max(dc - db, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((db - dc - pe * (du < 0.995 ? max(dc - du, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
       far = smoothstep(0.2, 0.6, far);
       float rx = dl + dr - 2.0 * dc, ry = du + db - 2.0 * dc, convex = (1.0 - far) * smoothstep(0.35, 0.9, max(rx, ry) / g) * step(0.0, (du - db) + (dl - dr));
       c = mix(c, c * 1.3 + 0.035, convex * u_t3a.z);
