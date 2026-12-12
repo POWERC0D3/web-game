@@ -1479,6 +1479,25 @@ function cusApartar(m) {
     hero.z = m.pos[2] + (dz / d) * r;
   }
 }
+// uno del servidor: dónde está (mobRedMover) y su estado, que llega con el ataque dentro; el tiempo en cada estado
+// lo lleva cada cliente desde que le llega (las fotos van todas con el mismo retraso)
+function cusRed(m, dt) {
+  mobRedMover(m, dt);
+  const A = m.anim,
+    cod = m.est;
+  if (cod !== A.cod) {
+    A.cod = cod;
+    const d = MOBC.mobEstDe(cod);
+    m.estRed = d.est;
+    if (d.ataque) m.ataque = d.ataque;
+    m.t = 0;
+  } else m.t = (m.t || 0) + dt;
+  m.est = m.estRed || 'duerme';
+  if (m.giroObj !== undefined) m.giro += cusDifAng(m.giroObj, m.giro) * Math.min(1, dt * 8);
+  m.fase = (m.fase || 0) + (m.v * dt) / CUSTODIO_ZANCADA;
+  if (m.est === 'despierta' && m.t === 0) return 'despierta';
+  return '';
+}
 mobTipo('custodio', {
   props: [],
   crear(m) {
@@ -1496,8 +1515,8 @@ mobTipo('custodio', {
       t0 = m.t || 0,
       est0 = m.est,
       fase0 = Math.floor(m.fase || 0);
-    const ev = m.red ? mobRedMover(m, dt) : MOBC.mobPaso(m, dt, mobCtx(m));
-    if (ev === 'fuera') {
+    const ev = m.red ? cusRed(m, dt) : MOBC.mobPaso(m, dt, mobCtx(m));
+    if (ev === 'fuera' || (m.red && m.muerto && m.est === 'muere' && m.t >= MOBC.CUS_DURA.muere)) {
       mobBorrar(m);
       return;
     }

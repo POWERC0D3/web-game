@@ -10,12 +10,27 @@
    (color y tam del slime, especie del animal) }. mobPaso devuelve lo que ha pasado ('' | 'salta' | 'cae' | 'fuera'),
    para que el juego ponga sonidos y aplastones. */
 
-import { CUSTODIO, pasoCustodio } from './custodio.js';
+import { CUSTODIO, CUS_ATAQUE_N, CUS_ESTADOS, pasoCustodio } from './custodio.js';
 export * from './custodio.js';
 
-export const MOB_TIPOS_RED = ['slime', 'animal'];
-// los estados, en el orden en que viajan (un byte)
-export const MOB_ESTADOS = ['quieto', 'carga', 'aire', 'anda', 'huye'];
+export const MOB_TIPOS_RED = ['slime', 'animal', 'custodio'];
+// los estados, en el orden en que viajan (un byte); los del custodio, con el ataque dentro ('ataque:tajo'…)
+export const MOB_ESTADOS = [
+  'quieto',
+  'carga',
+  'aire',
+  'anda',
+  'huye',
+  ...CUS_ESTADOS.filter(e => e !== 'ataque'),
+  ...CUS_ATAQUE_N.map(a => 'ataque:' + a)
+];
+/** El estado de un mob como viaja (con el ataque, si lo hay). @param {any} m */
+export const mobEstCodigo = m => (m.est === 'ataque' ? 'ataque:' + m.ataque : m.est);
+/** Y al revés: { est, ataque }. @param {string} c */
+export const mobEstDe = c => {
+  const [est, ataque] = c.split(':');
+  return { est, ataque };
+};
 
 export const SLIME_TAM = {
   g: { r: 0.42, vida: 6, salto: 3.6, hijo: 'm', espera: [0.7, 1.6] },
@@ -241,6 +256,7 @@ function pasoAnimal(m, dt, { suelo, cerca, azar }) {
  * @param {any} m @param {number[]} dir @param {number} empuje
  */
 export function mobEmpujon(m, dir, empuje) {
+  if (m.tipo === 'custodio') return; // (no se le mueve a golpes: se tambalea, ver golpeCustodio)
   if (m.tipo === 'slime') {
     const k = 0.6 / Math.sqrt(SLIME_TAM[m.tam].r); // los pequeños salen más lejos
     m.vel = [dir[0] * empuje * k * 0.5, 2 + Math.abs(empuje) * 0.15, dir[1] * empuje * k * 0.5];

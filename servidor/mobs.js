@@ -20,7 +20,10 @@ import {
   mobsSeparar,
   sueloDeRejilla,
   MOB_TIPOS_RED,
-  MOB_ESTADOS
+  MOB_ESTADOS,
+  mobEstCodigo,
+  golpeCustodio,
+  muereCustodio
 } from '../compartido/mobs.js';
 import { azar } from '../compartido/azar.js';
 import { codificarMobs, BYTES, LIMITES, TXT } from '../compartido/protocolo.js';
@@ -121,7 +124,8 @@ export class MobsSala {
       m.pos = [...op.mover.pos];
       m.casa = [...op.mover.pos];
       m.vel = [0, 0, 0];
-      m.est = 'quieto';
+      m.est = m.tipo === 'custodio' ? 'duerme' : 'quieto';
+      if (m.tipo === 'custodio') m.giroCasa = m.giro;
       m.suelo = sueloDeRejilla(op.mover.rej);
     } else if (op.borrar !== undefined) {
       const m = this.mobs.get(op.borrar);
@@ -186,14 +190,22 @@ export class MobsSala {
   golpe(client, g) {
     const m = this.mobs.get(g.id),
       p = this.sala.poses.get(client.sessionId);
-    if (!m || m.inmune > 0) return;
+    if (!m || m.inmune > 0 || m.muerto) return;
     if (p && Math.hypot(m.pos[0] - p.x, m.pos[2] - p.z) > GOLPE_LEJOS) return;
     m.vida -= g.dano;
     mobEmpujon(m, g.dir, g.empuje);
     const M = this.estado.get(String(m.id));
     if (M) M.vida = Math.max(0, m.vida);
+    if (m.tipo === 'custodio' && m.vida > 0) golpeCustodio(m, g.dano);
     if (m.vida > 0) {
       this.sala.broadcast(TXT.mob, { golpe: m.id }, { except: client });
+      return;
+    }
+    // el custodio muere despacio: sigue en la sala hasta que su cerebro diga 'fuera'
+    if (m.tipo === 'custodio') {
+      m.muerto = true;
+      muereCustodio(m);
+      this.sala.broadcast(TXT.mob, { muere: m.id, largo: true, x: m.pos[0], y: m.pos[1], z: m.pos[2] });
       return;
     }
     this.quitar(m);
@@ -212,7 +224,7 @@ export class MobsSala {
       L = [];
     for (const m of this.mobs.values()) {
       const giro = cuantGiro(m.giroObj ?? m.giro),
-        est = Math.max(0, MOB_ESTADOS.indexOf(m.est));
+        est = Math.max(0, MOB_ESTADOS.indexOf(mobEstCodigo(m)));
       m._foto = { id: m.id, x: m.pos[0], y: m.pos[1], z: m.pos[2], giro, est };
       m._clave = `${Math.round(m.pos[0] * 100)},${Math.round(m.pos[1] * 100)},${Math.round(m.pos[2] * 100)},${giro},${est}`;
       L.push(m);

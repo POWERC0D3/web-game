@@ -8,7 +8,7 @@ import { cuantPos, descuantPos } from './cuantizar.js';
 import { CLIMA_PESOS } from './reloj.js';
 import { azarHash } from './azar.js';
 
-export const PROTO = 10;
+export const PROTO = 11;
 export const MSG = { ESTADO: 1, FOTO: 2, MOBS: 3 };
 export const TXT = {
   hora: 'hora',
