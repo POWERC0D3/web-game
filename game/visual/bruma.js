@@ -4,11 +4,16 @@
    splats: u_islaBr en engine/src/webgl/shaders.mjs), así que el borde no se ve y lo lejano se pierde en la bruma; la
    profundidad se va con él al fondo, para que la última pasada no le ponga contorno. En la isla no hace falta (su borde
    es el de la isla), salvo que se pida. Entra y sale suave al cambiar de mapa; con el editor abierto no hay radio. */
-const BRUMA_BASE = { on: true, isla: false, desde: 0.45, hasta: 0.9 };
+const BRUMA_BASE = { on: true, isla: false, desde: 0.85, hasta: 1 }; // (solo el último trozo antes del borde: se ve lejos)
 ESTILO.bruma = { ...BRUMA_BASE };
 try {
   const s = JSON.parse(guardadoLeer('estilo1') || 'null');
   if (s && s.bruma) Object.assign(ESTILO.bruma, s.bruma);
+  // la bruma de antes empezaba a media distancia y tapaba lo lejano: a quien la tenga guardada se le pone la nueva una vez
+  if (!guardadoLeer('bruma2')) {
+    Object.assign(ESTILO.bruma, { desde: BRUMA_BASE.desde, hasta: BRUMA_BASE.hasta });
+    guardadoPoner('bruma2', '1');
+  }
 } catch (e) {}
 const BRUMA = { k: 0, t: 0 };
 // ¿toca bruma aquí? (en un terreno por celdas, o en la isla si se pide; nunca sin radio)

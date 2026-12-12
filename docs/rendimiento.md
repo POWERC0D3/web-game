@@ -517,3 +517,14 @@ Mismo arnés, PC con otras cosas abiertas (las cifras sueltas bailan ±0,5 ms), 
   cuesta +1–1,5 ms.
 - Shader a medida (A2): el de píxel ya es corto tras la pasada previa; lo que pesa es escribir y mezclar en 2–3 destinos.
   Quitar el segundo destino de la pasada 2×2 cambia el contorno contra el cielo (0,06–0,7 % de píxeles): descartado.
+
+### Radio 35 m y bruma solo en el borde
+
+Bruma del 85 al 100 % del radio (antes, del 45 al 90 %). Ms de GPU:
+
+| Escena | Radio 20 | Radio 30 | Radio 35 |
+|---|---|---|---|
+| Principal | 1,7 | 2,2 | 2,1 |
+| Amapolas (suelo) | 1,9 | 3,2 | 2,8 |
+| Templo (lejos) | 4,8 | 6,3 | 5,9 |
+| Castillo | 3,3 | 3,7 | 3,6 |
