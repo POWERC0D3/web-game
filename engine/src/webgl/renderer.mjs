@@ -1,4 +1,5 @@
 import { gaussianFilter } from './gaussian-filter.mjs';
+import { createIslaHistory } from './isla-history.mjs';
 import { surfaceHistory, createSurfaceHistory } from './surface-history.mjs';
 import { createLivePixelBoundaries } from './live-pixel-boundaries.mjs';
 import { createCoverageVote } from './coverage-vote.mjs';
@@ -206,7 +207,7 @@ void main(){
     let opticsDefinition, opticsWorld, opticsPlan, opticsTime;
     const cleaned = target(), finished = target();
     const holdSettings = surfaceHistory.prepare(true);
-    let lightingHistory, paletteHistory, liveBoundaries;
+    let lightingHistory, paletteHistory, liveBoundaries, islaHistory;
     const detailAPI = toolkit.DetailBudgets ?? toolkit.KIT?.detailBudgets;
     const detailResolveUnit = 26; // Unit 7 can hold a palette constraint or layered glass during resolve.
     const qualityAPI = toolkit.KIT?.passQuality;
@@ -238,7 +239,7 @@ void main(){
     let rasterKey = 0;
     const sort = createDepthSorter(), transparencyAPI = toolkit.KIT?.procedural?.splatOrder;
     // isla: ordenación repartida entre núcleos (parallel-sort.mjs); se crea la primera vez que el mundo la admite
-    let parSort = null, parTried = false, parHeld = 0, parShown = false;
+    let parSort = null, parTried = false, parHeld = 0, parShown = false, parPredicted = false;
     const afterimagesAPI = toolkit.KIT?.afterimages;
     const previewPipelines = [];
     const surfacePipelines = [], brickPipelines=new Map();
@@ -294,7 +295,7 @@ void main(){
       const usePar = world.cull && frame.parallelSort !== false && !plan && !tolerance && !moving.length && !back.length && canReuse &&
           (rasterRows === undefined || rasterRows === world.data) && !(world.gaussianSort === 'cameraDistance' && !camera.ortho);
       // isla: fuera de este camino los workers no se enteran de las filas cambiadas: al volver, se empieza de cero
-      if (!usePar && parSort && parShown) { parSort.reset(); parShown = false; }
+      if (!usePar && parSort && parShown) { parSort.reset(); parShown = parPredicted = false; }
       world.sortMode = usePar && parSort && !parSort.failed ? 'paralelo' : 'normal';
       if (usePar) {
         if (!parTried) { parTried = true; if (parallelSortWorkers() >= 2) parSort = createParallelSorter(); }
@@ -308,9 +309,13 @@ void main(){
             world.sortAge = 0;
           } else world.sortAge = (world.sortAge || 0) + 1; // fotogramas que lleva en pantalla el mismo orden
           world.sortMs = parSort.stats.lastMs;
-          if (!parSort.busy && (!parShown || ++parHeld >= (frame.sortHold || 1))) {
+          if (!parSort.busy && (!parShown || parPredicted || ++parHeld >= (frame.sortHold || 1))) {
             parHeld = 0;
-            parSort.start(world, frame.sortTurn ? islaGirarVista(camera.view, frame.target, frame.sortTurn) : camera.view, world.cull, rasterRows !== undefined, +((globalThis.__inkClave ?? frame.sortKey) === 'distancia'));   // isla: clave fija por distancia
+            // Al frenar, pedir la vista real en cuanto se liberen los workers.
+            parPredicted = !!(frame.sortFast && (frame.sortTurn || frame.sortPitch));
+            const view = frame.sortPitch ? makeCamera(world, { ...frame, yaw: frame.yaw - (frame.sortTurn || 0), pitch: frame.pitch + frame.sortPitch }, width, height).view :
+              frame.sortTurn ? islaGirarVista(camera.view, frame.target, frame.sortTurn) : camera.view;
+            parSort.start(world, view, world.cull, rasterRows !== undefined, (globalThis.__inkClave ?? frame.sortKey) === 'distancia' ? (frame.sortFast ? 2 : 1) : 0);   // isla: clave fija por distancia
             const inkPerf = globalThis.__inkPerf;
             if (inkPerf) inkPerf.parallel = parSort.stats;
           }
@@ -1979,9 +1984,14 @@ void main(){
         sceneTexture=result.texture;
         if(result.report)frame.surfaceHistoryFrame(result.report);
       }
+      let nativeColor = paintOnPatterns ? paintOverlay.textures[0] : contours.textures[0];
+      if (primary && frame.islaColor && colored && contours === islaContours && !paintOnPatterns && !camera.ortho) {
+        islaHistory ??= createIslaHistory(historyResources);
+        nativeColor = islaHistory.draw(contours, camera, inverseView(camera.view, camera.eye), isNew || historyCut, frame.islaColor);
+      } else if (primary) islaHistory?.clear();
       textureUnit(1,sceneTexture);
       textureUnit(2, geometry.textures[1]);
-      textureUnit(5, paintOnPatterns ? paintOverlay.textures[0] : contours.textures[0]);
+      textureUnit(5, nativeColor);
       textureUnit(6, paintOnPatterns ? paintOverlay.textures[1] : contours.textures[1]);
       textureUnit(9, owner.textures[0]);
       textureUnit(18, contours.textures.length > 3 ? contours.textures[3] : null);   // isla: normal (estilo nuevo)

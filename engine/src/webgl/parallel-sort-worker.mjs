@@ -120,10 +120,11 @@ function handle(m) {
       mirados += b - r * ROW;
       for (let i = r * ROW, o = i * 4; i < b; i++, o += 4) {
         const z = depth[i] = m2 * xyza[o] + m6 * xyza[o + 1] + m10 * xyza[o + 2] + m14;
+        if (fija === 2) continue;
         if (z < min) min = z;
         if (z > max) max = z;
       }
-      if (fija)
+      if (fija && (fija !== 2 || !cl))
         for (let i = r * ROW, o = i * 4; i < b; i++, o += 4) {
           const x = xyza[o], y = xyza[o + 1], zz = xyza[o + 2], vx = m0 * x + m4 * y + m8 * zz + m12, vy = m1 * x + m5 * y + m9 * zz + m13, vz = depth[i];
           distF[i] = Math.sqrt(vx * vx + vy * vy + vz * vz);
@@ -135,7 +136,9 @@ function handle(m) {
         if (skip[r]) continue;
         for (let i = r * ROW, b = Math.min(len, i + ROW), o = i * 4; i < b; i++, o += 4) {
           const x = xyza[o], y = xyza[o + 1], z = xyza[o + 2], dz = -depth[i];
-          cull[i] = dz < 0.05 || Math.abs(m0 * x + m4 * y + m8 * z + m12) > dz * tx + mg || Math.abs(m1 * x + m5 * y + m9 * z + m13) > dz * ty + mg ? 1 : 0;
+          const vx = m0 * x + m4 * y + m8 * z + m12, vy = m1 * x + m5 * y + m9 * z + m13;
+          cull[i] = dz < 0.05 || Math.abs(vx) > dz * tx + mg || Math.abs(vy) > dz * ty + mg ? 1 : 0;
+          if (fija === 2 && !cull[i]) distF[i] = Math.sqrt(vx * vx + vy * vy + dz * dz);
         }
       }
       const nI = isl.length, IX = new Float64Array(nI), IZ = new Float64Array(nI), IR = new Float64Array(nI), IS = new Float64Array(nI);
@@ -166,27 +169,33 @@ function handle(m) {
         }
       }
     } else for (let r = 0; r < rows; r++) if (!skip[r]) cull.fill(0, r * ROW, Math.min(len, (r + 1) * ROW));
+    // La clave fija no necesita los extremos globales. Contar sin otra ida y vuelta.
+    if (fija === 2) return handle({ type: 'hist', job: m.job, mirados });
     port.postMessage({ type: 'depth', job: m.job, min, max, mirados });
     return;
   }
   if (m.type === 'hist') {
     const min = m.min, scale = 65535 / (m.max - min || 1);
     counts.fill(0);
-    let kept = 0;
+    let kept = 0, first = 65535, last = 0;
     for (let r = 0; r < rows; r++) {
       if (skip[r]) continue;
       for (let i = r * ROW, b = Math.min(len, i + ROW); i < b; i++) {
         if (useAlpha && xyza[i * 4 + 3] <= 0 || cull[i]) continue;
         if (fija) {
           const k = (distI[i] - FIJA_0) >> 11; // (de lejos a cerca: los tramos van al revés)
-          counts[keys[i] = 65535 - (k < 0 ? 0 : k > 65535 ? 65535 : k)]++;
+          const key = 65535 - (k < 0 ? 0 : k > 65535 ? 65535 : k);
+          counts[keys[i] = key]++;
+          if (key < first) first = key;
+          if (key > last) last = key;
         } else counts[keys[i] = (depth[i] - min) * scale | 0]++;
         kept++;
       }
     }
-    const hist = counts.slice();
+    if (fija !== 2) { first = 0; last = 65535; }
+    const hist = counts.slice(first, last + 1);
     keptHere = kept;
-    port.postMessage({ type: 'hist', job: m.job, hist, kept }, [hist.buffer]);
+    port.postMessage({ type: 'hist', job: m.job, hist, kept, first, mirados: m.mirados }, [hist.buffer]);
     return;
   }
   if (m.type === 'place') {
@@ -199,7 +208,7 @@ function handle(m) {
       for (let i = r * ROW, b = Math.min(len, i + ROW); i < b; i++) {
         if (useAlpha && xyza[i * 4 + 3] <= 0 || cull[i]) continue;
         pos[p++] = start + i;
-        pos[p++] = off[keys[i]]++;
+        pos[p++] = off[keys[i] - (m.first || 0)]++;
       }
     }
     port.postMessage({ type: 'place', job: m.job, pos }, [pos.buffer]);

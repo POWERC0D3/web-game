@@ -65,7 +65,8 @@ function fromWorker(w, m) {
     fases.push(performance.now() - t0);
     for (const p of ports) p.postMessage({ type: 'hist', job, min: minAll, max: maxAll });
   } else if (m.type === 'hist') {
-    hists[w] = m.hist;
+    hists[w] = m;
+    mirados += m.mirados || 0;
     kept += m.kept;
     if (++replies < n) return;
     replies = 0;
@@ -73,12 +74,12 @@ function fromWorker(w, m) {
     // dónde empieza cada tramo para cada worker: todo lo de tramos anteriores, más lo de workers anteriores en este tramo.
     // Se recorre cada array seguido (no a saltos entre workers) y cada worker recibe lo suyo en cuanto está
     const run = new Uint32Array(65536);
-    for (let x = 0; x < n; x++) { const h = hists[x]; for (let k = 0; k < 65536; k++) run[k] += h[k]; }
+    for (let x = 0; x < n; x++) { const { hist, first } = hists[x]; for (let k = 0; k < hist.length; k++) run[first+k] += hist[k]; }
     for (let k = 0, acc = 0; k < 65536; k++) { const t = run[k]; run[k] = acc; acc += t; }
     for (let x = 0; x < n; x++) {
-      const h = hists[x], off = new Uint32Array(65536);
-      for (let k = 0; k < 65536; k++) { off[k] = run[k]; run[k] += h[k]; }
-      ports[x].postMessage({ type: 'place', job, off }, [off.buffer]);
+      const { hist: off, first } = hists[x];
+      for (let k = 0; k < off.length; k++) { const count = off[k]; off[k] = run[first+k]; run[first+k] += count; }
+      ports[x].postMessage({ type: 'place', job, off, first }, [off.buffer]);
     }
   } else if (m.type === 'place') {
     positions[w] = m.pos;

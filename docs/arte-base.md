@@ -1,6 +1,6 @@
 ﻿# Comparar el aspecto de la isla y los mundos
 
-Rama `codex/arte-base` a partir de `arte-detalle` en `e3fbd4f`. El selector de **O → Imagen → Aspecto** guarda la elección en el equipo. Mejorado activa los cinco ajustes. Original los desactiva sin tocar la paleta, resolución, modo de shader ni clima elegidos. El coste de luces apagadas se evita en ambos modos.
+Rama `codex/arte-base` a partir de `arte-detalle` en `e3fbd4f`. El selector de **O → Imagen → Aspecto** guarda la elección en el equipo. Mejorado activa los siete ajustes principales. Color estable se desactiva al elegir cualquiera de los dos preajustes. Original los desactiva sin tocar la paleta, resolución, modo de shader ni clima elegidos. El coste de luces apagadas se evita en ambos modos.
 
 | Ajuste | Qué mirar |
 | --- | --- |
@@ -9,6 +9,11 @@ Rama `codex/arte-base` a partir de `arte-detalle` en `e3fbd4f`. El selector de *
 | Perales | Usar `/tp world huerto` y cambiar de aspecto. Los modelos alternativos comparten tronco y semilla. Al conmutar se vuelven a cargar las celdas del Huerto, con una breve desaparición del terreno. La posición y las colisiones se mantienen. |
 | Capa | Acercar la cámara detrás de Power y cambiar de dirección. El bajo lleva retraso respecto a los hombros. |
 | Giro estable | Girar junto a un peral. Ajusta la predicción del orden paralelo durante giros continuos. No afecta al control de cámara. |
+| Inclinación | Anticipa el giro vertical al solicitar una ordenación. |
+| Orden rápido | Reduce las esperas entre trabajadores y amplía la predicción cuando se acumula retraso. |
+| Color estable | Experimento opcional de reproyección en objetos. Apagado por defecto. |
+
+Para comparar únicamente la estabilidad con la versión anterior, deja **Giro estable** encendido, apaga **Color estable** y alterna **Inclinación** y **Orden rápido**. Ver [pruebas de cámara](giro.md).
 
 ## Criterios para crear mundos
 

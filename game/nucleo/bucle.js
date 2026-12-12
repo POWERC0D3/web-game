@@ -262,11 +262,16 @@ function frame(now) {
     dq = gq ? null : depGpuBegin();
   const giroOrden = RC.yaw - (G.yawAntes ?? RC.yaw);
   G.yawAntes = RC.yaw;
+  const vertical = RC.pitch - (G.pitchAntes ?? RC.pitch);
+  G.pitchAntes = RC.pitch;
+  const inclina = GFX.giroVertical && Math.abs(vertical) > 1e-4 && Math.abs(vertical) < 0.08;
+  const gira = Math.abs(giroOrden) > 1e-4 || inclina;
   const adelanto = adelantoGiro(
     prediccionGiro,
-    giroOrden,
+    inclina && Math.abs(vertical) > Math.abs(giroOrden) ? vertical : giroOrden,
     G.world.sortAge === 0,
-    GFX.giroEstable && G.world.sortMode === 'paralelo' && rawDt < 0.1
+    GFX.giroEstable && G.world.sortMode === 'paralelo' && rawDt < 0.1,
+    GFX.giroPreciso
   );
   const fr = {
     raw: ADM.nopix,
@@ -281,8 +286,11 @@ function frame(now) {
     sky: G.sky,
     dof: ED.on ? null : G.dof, // (en el editor, sin desenfoque: los gizmos van muy cerca de la cámara)
     // mientras la cámara gira: reordenar en cada fotograma y con la cámara adelantada a donde estará cuando llegue el orden
-    sortHold: Math.abs(giroOrden) > 1e-4 ? 1 : GFX.sort,
-    sortTurn: giroOrden * (globalThis.__inkAdelanto ?? -adelanto),
+    sortHold: gira ? 1 : GFX.sort,
+    sortFast: GFX.giroPreciso,
+    sortPitch: inclina ? clamp(vertical * adelanto, -0.08, 0.08) : 0,
+    islaColor: GFX.colorEstable && gira && !ED.on && !MAP.e && !ADM.nopix && Math.abs(giroOrden) < 0.06,
+    sortTurn: giroOrden * (globalThis.__inkAdelanto ?? -prediccionLimitada(giroOrden, adelanto, GFX.giroPreciso)),
     sortKey: 'distancia', // (el orden de los splats, por distancia a la cámara y con tramos fijos: no se recolocan al girar)
     nativeOnly: estiloNuevo(), // (estilo nuevo: sin la pasada 2×2; visual/estilo.js)
     trama: estiloNuevo() && ESTILO.nuevo.trama, // (estilo nuevo: lo transparente, con tramado en vez de mezcla)

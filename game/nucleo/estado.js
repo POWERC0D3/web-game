@@ -95,6 +95,9 @@ const GFX = {
   perales: true,
   capaMago: true,
   giroEstable: true,
+  giroVertical: true,
+  giroPreciso: true,
+  colorEstable: false,
   prof: false
 };
 try {

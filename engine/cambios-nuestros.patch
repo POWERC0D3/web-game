@@ -155,7 +155,13 @@
    // make the solids added so far walkable (heightAt) without drawing any of them
 --- a/src/webgl/renderer.mjs
 +++ b/src/webgl/renderer.mjs
-@@ -33,6 +33,16 @@ import { createTargets } from './targets.mjs';
+@@ -1,4 +1,5 @@
+ import { gaussianFilter } from './gaussian-filter.mjs';
++import { createIslaHistory } from './isla-history.mjs';
+ import { surfaceHistory, createSurfaceHistory } from './surface-history.mjs';
+ import { createLivePixelBoundaries } from './live-pixel-boundaries.mjs';
+ import { createCoverageVote } from './coverage-vote.mjs';
+@@ -33,6 +34,16 @@ import { createTargets } from './targets.mjs';
  import { createSplatPipeline } from './pipeline.mjs';
  import { pixelShaderSources, scenePaletteSize } from './shaders.mjs';
  import { createDepthSorter, makeCamera, cameraPose, withCameraPose, captureStreamingCamera } from './view.mjs';
@@ -172,7 +178,7 @@
  import { waterBackgroundShader } from './water-optics.mjs';
  import { createEnvironment } from './environment.mjs';
  import { environmentBackgroundShader } from './environment-shaders.mjs';
-@@ -133,6 +143,23 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -133,6 +144,23 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
      const program = source => resources.program(sources.POST_VS, source);
      let simple = simpleOnly ? program(simpleResolve(sources.POST_FS)) : undefined;
      let simpleGaps;
@@ -196,7 +202,7 @@
      const clean = program(sources.CLEAN_FS);
      // Rebirth hosts can opt into geometry specialization through the lower
      // level pipeline. The canvas path specializes its own fullscreen resolve.
-@@ -166,11 +193,11 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -166,11 +194,11 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
      let drawNativeCels, probeNativeDepth;
      const materialControls=createMaterialControls(gl,resources,targets,maxSize,toolkit);
      const skyPrograms = new Map();
@@ -210,16 +216,25 @@
      const portalPrograms = new Map();
      const portalTargets = { destinations: [] }, reflectedPortalTargets = { destinations: [] };
      const portalApertures = [];
-@@ -210,6 +237,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -179,7 +207,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+     let opticsDefinition, opticsWorld, opticsPlan, opticsTime;
+     const cleaned = target(), finished = target();
+     const holdSettings = surfaceHistory.prepare(true);
+-    let lightingHistory, paletteHistory, liveBoundaries;
++    let lightingHistory, paletteHistory, liveBoundaries, islaHistory;
+     const detailAPI = toolkit.DetailBudgets ?? toolkit.KIT?.detailBudgets;
+     const detailResolveUnit = 26; // Unit 7 can hold a palette constraint or layered glass during resolve.
+     const qualityAPI = toolkit.KIT?.passQuality;
+@@ -210,6 +238,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
      const rasterKeys = new WeakMap(), warnedPalettes = new WeakSet();
      let rasterKey = 0;
      const sort = createDepthSorter(), transparencyAPI = toolkit.KIT?.procedural?.splatOrder;
 +    // isla: ordenación repartida entre núcleos (parallel-sort.mjs); se crea la primera vez que el mundo la admite
-+    let parSort = null, parTried = false, parHeld = 0, parShown = false;
++    let parSort = null, parTried = false, parHeld = 0, parShown = false, parPredicted = false;
      const afterimagesAPI = toolkit.KIT?.afterimages;
      const previewPipelines = [];
      const surfacePipelines = [], brickPipelines=new Map();
-@@ -260,8 +289,40 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -260,8 +290,44 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
        }
        const moving = world.moving ?? [], back = world.back ?? [];
        const canReuse = reuseOrder && !world.anim?.bones?.length;
@@ -228,7 +243,7 @@
 +      const usePar = world.cull && frame.parallelSort !== false && !plan && !tolerance && !moving.length && !back.length && canReuse &&
 +          (rasterRows === undefined || rasterRows === world.data) && !(world.gaussianSort === 'cameraDistance' && !camera.ortho);
 +      // isla: fuera de este camino los workers no se enteran de las filas cambiadas: al volver, se empieza de cero
-+      if (!usePar && parSort && parShown) { parSort.reset(); parShown = false; }
++      if (!usePar && parSort && parShown) { parSort.reset(); parShown = parPredicted = false; }
 +      world.sortMode = usePar && parSort && !parSort.failed ? 'paralelo' : 'normal';
 +      if (usePar) {
 +        if (!parTried) { parTried = true; if (parallelSortWorkers() >= 2) parSort = createParallelSorter(); }
@@ -242,9 +257,13 @@
 +            world.sortAge = 0;
 +          } else world.sortAge = (world.sortAge || 0) + 1; // fotogramas que lleva en pantalla el mismo orden
 +          world.sortMs = parSort.stats.lastMs;
-+          if (!parSort.busy && (!parShown || ++parHeld >= (frame.sortHold || 1))) {
++          if (!parSort.busy && (!parShown || parPredicted || ++parHeld >= (frame.sortHold || 1))) {
 +            parHeld = 0;
-+            parSort.start(world, frame.sortTurn ? islaGirarVista(camera.view, frame.target, frame.sortTurn) : camera.view, world.cull, rasterRows !== undefined, +((globalThis.__inkClave ?? frame.sortKey) === 'distancia'));   // isla: clave fija por distancia
++            // Al frenar, pedir la vista real en cuanto se liberen los workers.
++            parPredicted = !!(frame.sortFast && (frame.sortTurn || frame.sortPitch));
++            const view = frame.sortPitch ? makeCamera(world, { ...frame, yaw: frame.yaw - (frame.sortTurn || 0), pitch: frame.pitch + frame.sortPitch }, width, height).view :
++              frame.sortTurn ? islaGirarVista(camera.view, frame.target, frame.sortTurn) : camera.view;
++            parSort.start(world, view, world.cull, rasterRows !== undefined, (globalThis.__inkClave ?? frame.sortKey) === 'distancia' ? (frame.sortFast ? 2 : 1) : 0);   // isla: clave fija por distancia
 +            const inkPerf = globalThis.__inkPerf;
 +            if (inkPerf) inkPerf.parallel = parSort.stats;
 +          }
@@ -260,7 +279,7 @@
        if (canReuse && !isNew && (frame.changedRows?.length === 0 || plan && !world.count && !frame.changedRows) &&
            !frame.resetTransparency && !seeking && sorted?.tolerance === tolerance && sameValues(sorted.clock,clock) &&
            (!tolerance || sorted.histories === histories) &&
-@@ -279,8 +340,13 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -279,8 +345,13 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          data: source.data, layout: frame.instances, view: camera.view, time: sceneTime, tolerance, depthAt: i => depths[i],
          transparentAt: i => transparencyAPI.isTransparent(data, i, data[i * 16 + 3], opticalSplats?.[i * 12 + 3], backRows)
        }) : undefined;
@@ -274,7 +293,7 @@
        pipeline.setOrder(submitted(order,!!plan), !!plan);
        sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
          clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;
-@@ -617,6 +683,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -617,6 +688,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            } else {
              gl.clearBufferfv(gl.COLOR, 0, options.background);
              gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 1]);
@@ -283,7 +302,7 @@
            }
            if (options.layeredGlass && !water) {
              const at = buffer.textures.length-2;
-@@ -713,7 +781,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -713,7 +786,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          u_historyOwner:!!options.historyOwner,
          u_gaussianMaterialPass: !!options.u_gaussianMaterialPass, u_surfacePeel: false,
          u_gaussianNormalCutoff: options.u_gaussianNormalCutoff ?? 0,
@@ -292,7 +311,7 @@
          u_materialGridScale: options.u_materialGridScale ?? 1,
          u_facingGridScale: options.u_materialGridScale ?? 1,
          u_spriteLodGrid: options.spriteGrid ?? [1,1],
-@@ -743,6 +811,41 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -743,6 +816,41 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            shader.set({ u_contourStage: 2, u_snap: options.u_snap });
          }
          pipeline.drawProjectedContours();
@@ -334,7 +353,7 @@
        } else pipeline.draw();
        if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
        gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
-@@ -1129,7 +1232,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1129,7 +1237,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          else dryGlassGeometry ??= target(4);
        }
        let geometry = waterScene ? (layeredGlass ? wetGlassGeometry : wetGeometry) :
@@ -343,7 +362,7 @@
        const worldIdentity = viewPoses?.source(world) ?? world;
        const isNew = worldIdentity !== lastWorld || world.data !== lastData || world.count !== lastCount || group !== lastInstances;
        const materialStyles = !!(world.materialPixelStyles || group && instancePlan(group).hasMaterialPixelStyles);
-@@ -1607,6 +1710,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1607,6 +1715,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            layers: ordering?.layers ?? 0, passes: ordering ? (ordering.layers + Number(ordering.overflow)) * (colored ? 2 : 1) : 0 };
        }
        const shader = pipeline.programFor({
@@ -354,7 +373,7 @@
          sharedContours: frame.sharedContourProjection === true && colored && !gaussianProfile?.pixelArea && !gaussianProfile?.automatic && !ordering && !hasFine && !waterScene &&
            !env && !surfaces && !preview && !proxy && !depthProxy && !spriteRows?.length && !emitterFrame?.display &&
            detailGeometry[1] <= detailGeometry[0],
-@@ -1624,6 +1731,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1624,6 +1736,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
        shader.pbr = !!pbr;
        gl.useProgram(shader.p);
        const growth = world.grow ?? {};
@@ -362,7 +381,7 @@
        shader.set({
          ...(pbr&&{...pbrUniforms,u_pbrRowCount:world.count,u_pbrView:camera.view,u_pbrReach:camera.radius}),
          u_data: 0, u_bones: 4, u_fine: 7, u_filterRows:filterUnit,
-@@ -1633,8 +1741,13 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1633,8 +1746,13 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
@@ -378,7 +397,7 @@
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
            u_waterAndRainTime:[motion.water,rainClocks[1]] }),
-@@ -1662,7 +1775,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1662,7 +1780,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
        const captureSplatCoverage = world.gaussianHarmonics && frame[gaussianCoverageFrame];
@@ -387,7 +406,7 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1688,11 +1801,22 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1688,11 +1806,22 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
          textureUnit(13,glassBoundary.textures[0]);
        }
@@ -414,7 +433,7 @@
        if (ordering) {
          function sortedGeometry(center, index, snap, scale) {
            const rect = surfaceOrderRegion(ordering.region, center.width, center.height);
-@@ -1712,6 +1836,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1712,6 +1841,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
          if (colored) contours = sortedGeometry(contours, 1, 1, 1);
        }
@@ -422,15 +441,26 @@
        if (orderReport) frame.surfaceOrderReport?.(orderReport);
        if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
        if (captureNormals) {
-@@ -1859,6 +1984,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
-       textureUnit(5, paintOnPatterns ? paintOverlay.textures[0] : contours.textures[0]);
+@@ -1854,11 +1984,17 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+         sceneTexture=result.texture;
+         if(result.report)frame.surfaceHistoryFrame(result.report);
+       }
++      let nativeColor = paintOnPatterns ? paintOverlay.textures[0] : contours.textures[0];
++      if (primary && frame.islaColor && colored && contours === islaContours && !paintOnPatterns && !camera.ortho) {
++        islaHistory ??= createIslaHistory(historyResources);
++        nativeColor = islaHistory.draw(contours, camera, inverseView(camera.view, camera.eye), isNew || historyCut, frame.islaColor);
++      } else if (primary) islaHistory?.clear();
+       textureUnit(1,sceneTexture);
+       textureUnit(2, geometry.textures[1]);
+-      textureUnit(5, paintOnPatterns ? paintOverlay.textures[0] : contours.textures[0]);
++      textureUnit(5, nativeColor);
        textureUnit(6, paintOnPatterns ? paintOverlay.textures[1] : contours.textures[1]);
        textureUnit(9, owner.textures[0]);
 +      textureUnit(18, contours.textures.length > 3 ? contours.textures[3] : null);   // isla: normal (estilo nuevo)
        const pixelOutline = look.outline === true ? {} : look.outline;
        const mat = materials?.gpu;
        const patternedUniforms = patterned ? {
-@@ -1908,6 +2034,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1908,6 +2044,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          } else detailTable.bind();
          if (protectResolve) detailTable.bind(detailResolveUnit);
        }
@@ -438,7 +468,7 @@
        let resolve;
        const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
        const relitPattern = patterned && relighting;
-@@ -1935,6 +2062,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1935,6 +2072,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -446,7 +476,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2094,15 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1966,8 +2104,15 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -463,7 +493,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2438,55 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -2303,6 +2448,55 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
    }
  }
  
@@ -1288,7 +1318,7 @@
          const j = counts[keys[i]]++ * 2;
 --- /dev/null
 +++ b/src/webgl/parallel-sort-coordinator.mjs
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,95 @@
 +// isla: coordina la ordenación repartida (ver parallel-sort.mjs). Habla con cada worker por su propio canal, así las tres
 +// fases van seguidas sin esperar a que el hilo principal termine su fotograma; al final junta el orden y lo devuelve.
 +// mirados: splats que han mirado los workers (los de filas saltadas no cuentan); fases: ms desde el encargo al acabar
@@ -1356,7 +1386,8 @@
 +    fases.push(performance.now() - t0);
 +    for (const p of ports) p.postMessage({ type: 'hist', job, min: minAll, max: maxAll });
 +  } else if (m.type === 'hist') {
-+    hists[w] = m.hist;
++    hists[w] = m;
++    mirados += m.mirados || 0;
 +    kept += m.kept;
 +    if (++replies < n) return;
 +    replies = 0;
@@ -1364,12 +1395,12 @@
 +    // dónde empieza cada tramo para cada worker: todo lo de tramos anteriores, más lo de workers anteriores en este tramo.
 +    // Se recorre cada array seguido (no a saltos entre workers) y cada worker recibe lo suyo en cuanto está
 +    const run = new Uint32Array(65536);
-+    for (let x = 0; x < n; x++) { const h = hists[x]; for (let k = 0; k < 65536; k++) run[k] += h[k]; }
++    for (let x = 0; x < n; x++) { const { hist, first } = hists[x]; for (let k = 0; k < hist.length; k++) run[first+k] += hist[k]; }
 +    for (let k = 0, acc = 0; k < 65536; k++) { const t = run[k]; run[k] = acc; acc += t; }
 +    for (let x = 0; x < n; x++) {
-+      const h = hists[x], off = new Uint32Array(65536);
-+      for (let k = 0; k < 65536; k++) { off[k] = run[k]; run[k] += h[k]; }
-+      ports[x].postMessage({ type: 'place', job, off }, [off.buffer]);
++      const { hist: off, first } = hists[x];
++      for (let k = 0; k < off.length; k++) { const count = off[k]; off[k] = run[first+k]; run[first+k] += count; }
++      ports[x].postMessage({ type: 'place', job, off, first }, [off.buffer]);
 +    }
 +  } else if (m.type === 'place') {
 +    positions[w] = m.pos;
@@ -1385,7 +1416,7 @@
 +}
 --- /dev/null
 +++ b/src/webgl/parallel-sort-worker.mjs
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,216 @@
 +// isla: un trozo de la ordenación de splats (ver parallel-sort.mjs y parallel-sort-coordinator.mjs). Guarda x, y, z y alfa de sus splats [start, end)
 +// y, por fases: profundidad + recorte + mínimo/máximo → recuento por tramos → sitio de cada splat en el orden final.
 +// Las cuentas son las mismas, en el mismo orden, que createDepthSorter en view.mjs (salvo con la clave fija por distancia, fija = 1).
@@ -1508,10 +1539,11 @@
 +      mirados += b - r * ROW;
 +      for (let i = r * ROW, o = i * 4; i < b; i++, o += 4) {
 +        const z = depth[i] = m2 * xyza[o] + m6 * xyza[o + 1] + m10 * xyza[o + 2] + m14;
++        if (fija === 2) continue;
 +        if (z < min) min = z;
 +        if (z > max) max = z;
 +      }
-+      if (fija)
++      if (fija && (fija !== 2 || !cl))
 +        for (let i = r * ROW, o = i * 4; i < b; i++, o += 4) {
 +          const x = xyza[o], y = xyza[o + 1], zz = xyza[o + 2], vx = m0 * x + m4 * y + m8 * zz + m12, vy = m1 * x + m5 * y + m9 * zz + m13, vz = depth[i];
 +          distF[i] = Math.sqrt(vx * vx + vy * vy + vz * vz);
@@ -1523,7 +1555,9 @@
 +        if (skip[r]) continue;
 +        for (let i = r * ROW, b = Math.min(len, i + ROW), o = i * 4; i < b; i++, o += 4) {
 +          const x = xyza[o], y = xyza[o + 1], z = xyza[o + 2], dz = -depth[i];
-+          cull[i] = dz < 0.05 || Math.abs(m0 * x + m4 * y + m8 * z + m12) > dz * tx + mg || Math.abs(m1 * x + m5 * y + m9 * z + m13) > dz * ty + mg ? 1 : 0;
++          const vx = m0 * x + m4 * y + m8 * z + m12, vy = m1 * x + m5 * y + m9 * z + m13;
++          cull[i] = dz < 0.05 || Math.abs(vx) > dz * tx + mg || Math.abs(vy) > dz * ty + mg ? 1 : 0;
++          if (fija === 2 && !cull[i]) distF[i] = Math.sqrt(vx * vx + vy * vy + dz * dz);
 +        }
 +      }
 +      const nI = isl.length, IX = new Float64Array(nI), IZ = new Float64Array(nI), IR = new Float64Array(nI), IS = new Float64Array(nI);
@@ -1554,27 +1588,33 @@
 +        }
 +      }
 +    } else for (let r = 0; r < rows; r++) if (!skip[r]) cull.fill(0, r * ROW, Math.min(len, (r + 1) * ROW));
++    // La clave fija no necesita los extremos globales. Contar sin otra ida y vuelta.
++    if (fija === 2) return handle({ type: 'hist', job: m.job, mirados });
 +    port.postMessage({ type: 'depth', job: m.job, min, max, mirados });
 +    return;
 +  }
 +  if (m.type === 'hist') {
 +    const min = m.min, scale = 65535 / (m.max - min || 1);
 +    counts.fill(0);
-+    let kept = 0;
++    let kept = 0, first = 65535, last = 0;
 +    for (let r = 0; r < rows; r++) {
 +      if (skip[r]) continue;
 +      for (let i = r * ROW, b = Math.min(len, i + ROW); i < b; i++) {
 +        if (useAlpha && xyza[i * 4 + 3] <= 0 || cull[i]) continue;
 +        if (fija) {
 +          const k = (distI[i] - FIJA_0) >> 11; // (de lejos a cerca: los tramos van al revés)
-+          counts[keys[i] = 65535 - (k < 0 ? 0 : k > 65535 ? 65535 : k)]++;
++          const key = 65535 - (k < 0 ? 0 : k > 65535 ? 65535 : k);
++          counts[keys[i] = key]++;
++          if (key < first) first = key;
++          if (key > last) last = key;
 +        } else counts[keys[i] = (depth[i] - min) * scale | 0]++;
 +        kept++;
 +      }
 +    }
-+    const hist = counts.slice();
++    if (fija !== 2) { first = 0; last = 65535; }
++    const hist = counts.slice(first, last + 1);
 +    keptHere = kept;
-+    port.postMessage({ type: 'hist', job: m.job, hist, kept }, [hist.buffer]);
++    port.postMessage({ type: 'hist', job: m.job, hist, kept, first, mirados: m.mirados }, [hist.buffer]);
 +    return;
 +  }
 +  if (m.type === 'place') {
@@ -1587,7 +1627,7 @@
 +      for (let i = r * ROW, b = Math.min(len, i + ROW); i < b; i++) {
 +        if (useAlpha && xyza[i * 4 + 3] <= 0 || cull[i]) continue;
 +        pos[p++] = start + i;
-+        pos[p++] = off[keys[i]]++;
++        pos[p++] = off[keys[i] - (m.first || 0)]++;
 +      }
 +    }
 +    port.postMessage({ type: 'place', job: m.job, pos }, [pos.buffer]);
@@ -1712,5 +1752,84 @@
 +      return true;
 +    },
 +    dispose() { coordinator.terminate(); for (const x of workers) x.terminate(); }
++  };
++}
+--- /dev/null
++++ b/src/webgl/isla-history.mjs
+@@ -0,0 +1,76 @@
++// Historial de un solo fotograma, antes de la paleta. Nunca realimentamos la mezcla.
++const fragment = `#version 300 es
++precision highp float;
++precision highp int;
++uniform highp sampler2D u_color, u_depth, u_mask, u_last;
++uniform mat4 u_inverseView, u_oldView, u_oldProjection;
++uniform vec2 u_range, u_oldRange, u_scale;
++uniform bool u_valid, u_debug;
++layout(location=0) out vec4 paint;
++layout(location=1) out vec4 sampleOld;
++
++void main() {
++  ivec2 p = ivec2(gl_FragCoord.xy), size = textureSize(u_color, 0);
++  paint = texelFetch(u_color,p,0);
++  sampleOld = vec4(0.);
++  vec4 mask = texelFetch(u_mask,p,0), dep = texelFetch(u_depth,p,0);
++  // Solo el interior de los objetos. Se excluyen fondo, personaje, vidrio y bordes.
++  if (abs(mask.b-.5)>.012 || mask.a<.99 || dep.g>.001 || dep.r>=.995 || dep.r<=0.) return;
++  sampleOld = vec4(paint.rgb,dep.r);
++  if (!u_valid) return;
++  float z = mix(u_range.x,u_range.y,dep.r);
++  vec2 xy = (gl_FragCoord.xy/vec2(size)*2.-1.)*u_scale*z;
++  vec4 old = u_oldView*(u_inverseView*vec4(xy,-z,1.));
++  vec4 clip = u_oldProjection*old;
++  if (clip.w<=0.) return;
++  vec2 q = (clip.xy/clip.w*.5+.5)*vec2(size);
++  if (any(lessThan(q,vec2(0))) || any(greaterThanEqual(q,vec2(size)))) return;
++  vec4 prior = texelFetch(u_last,ivec2(q),0);
++  // La profundidad nativa es RGBA8. Rechazar si ni siquiera coinciden los intervalos.
++  float expected = (-old.z-u_oldRange.x)/(u_oldRange.y-u_oldRange.x);
++  if (prior.a==0. || abs(prior.a-expected)>1.01/255.) return;
++  vec3 delta = abs(prior.rgb-paint.rgb);
++  float d = max(delta.r,max(delta.g,delta.b));
++  if (d<.012 || d>.36) return;
++  vec3 lo=paint.rgb, hi=lo;
++  for (int i=0;i<4;i++) {
++    ivec2 r = clamp(p+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0),ivec2(0),size-1);
++    if (abs(texelFetch(u_depth,r,0).r-dep.r)>.006 || abs(texelFetch(u_mask,r,0).b-.5)>.02) return;
++    vec3 c=texelFetch(u_color,r,0).rgb;
++    lo=min(lo,c); hi=max(hi,c);
++  }
++  vec2 off=abs(fract(q)-.5);
++  float weight=.32*(1.-smoothstep(.20,.36,d))*(1.-smoothstep(.25,.5,max(off.x,off.y)));
++  vec3 change=(clamp(prior.rgb,lo,hi)-paint.rgb)*weight;
++  paint.rgb+=change;
++  if (u_debug && length(change)>.004) paint.rgb=vec3(1.,0.,1.);
++}`;
++
++export function createIslaHistory({ target, program, textureUnit, fullscreen }) {
++  const buffers = [target(2), target(2)], shader = program(fragment);
++  let index = 0, last;
++  return {
++    clear() { last = undefined; },
++    draw(input, camera, inverse, cut, mode) {
++      const { width, height, textures } = input;
++      const out = buffers[index], prior = buffers[1-index];
++      const valid = !!last && !cut && prior.width === width && prior.height === height &&
++        camera.tangent === last.tangent && Math.hypot(...camera.eye.map((x,i)=>x-last.eye[i])) < 1;
++      const old = valid ? last : camera;
++      out.resize(width,height);
++      textureUnit(1,textures[0]);
++      textureUnit(2,textures[1]);
++      textureUnit(5,textures[2]);
++      textureUnit(6,valid ? prior.textures[1] : textures[0]);
++      fullscreen(shader,out.framebuffer,width,height,{
++        u_color:1, u_depth:2, u_mask:5, u_last:6, u_valid:valid, u_debug:mode==='debug',
++        u_inverseView:inverse, u_oldView:old.view, u_oldProjection:old.projection,
++        u_range:camera.depthRange, u_oldRange:old.depthRange,
++        u_scale:[camera.tangent*camera.aspect,camera.tangent]
++      });
++      last = camera;
++      index = 1-index;
++      return out.textures[0];
++    }
 +  };
 +}

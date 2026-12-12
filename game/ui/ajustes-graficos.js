@@ -1,6 +1,6 @@
 /* ---------------- panel de gráficos ---------------- */
 const gfxEl = document.getElementById('gfx');
-const aspectoOpciones = ['sol', 'prado', 'perales', 'capaMago', 'giroEstable'];
+const aspectoOpciones = ['sol', 'prado', 'perales', 'capaMago', 'giroEstable', 'giroVertical', 'giroPreciso'];
 // La geometría del Huerto comparte el espacio con las entidades. Soltar las celdas primero
 // permite volver a la versión densa sin reservar dos huertos ni cambiar la posición del jugador.
 function aspectoReconstruir() {
@@ -41,6 +41,7 @@ for (const b of gfxEl.querySelectorAll('[data-aspecto]'))
     const on = b.dataset.aspecto === '1',
       cambiar = GFX.perales !== on;
     for (const k of aspectoOpciones) GFX[k] = on;
+    GFX.colorEstable = false;
     if (cambiar) aspectoReconstruir();
     gfxUI();
     try {
@@ -68,6 +69,9 @@ document.getElementById('mReset').onclick = () => {
     perales: true,
     capaMago: true,
     giroEstable: true,
+    giroVertical: true,
+    giroPreciso: true,
+    colorEstable: false,
     res: 0,
     radius: 35,
     gradual: true,
