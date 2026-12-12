@@ -544,3 +544,13 @@ amapolas 2,2 → 1,8; templo 5,0 → 3,8; castillo 3,9 → 3,2; principal 1,7 �
 Con la normal de cada splat y la luz por píxel (B1b y B2b): isla 3,1; amapolas 2,0; templo 4,8; castillo 3,9; principal
 1,6 ms (el de siempre, en la misma tanda: 3,5; 2,4; 5,0; 4,4; 1,7). La luz cuesta 0,3–1 ms (un destino más y la normal
 suavizada con 8 vecinas).
+
+### Tramado en el estilo nuevo (`/style set dither on`) y el huerto (12 de diciembre de 2026)
+
+El huerto es el mapa más cargado: 2,1 M de splats en total, ~0,8–1 M en pantalla. Casi todo son piezas (perales de
+38–57 k splats cada uno, ×11; losas de 1,1 k, ×22); la hierba son ~0,1 M. Con la copa a `res 0,08` (antes 0,065) y las
+losas a 0,045 (antes 0,03), un 21 % menos en pantalla sin que se note.
+
+Ms de GPU (de frente a la mano / desde arriba), de siempre → nuevo → nuevo con tramado: antes del ajuste, 9,8 → 9,9 →
+7,8 y 8,6 → 8,0 → 6,8; después, — → 8,6 → 8,1 y 8,2 → 7,4 → 6,8 (medidas con ruido: el PC estaba en uso). El tramado
+ahorra 0,5–2 ms: los bordes descartados no se mezclan.

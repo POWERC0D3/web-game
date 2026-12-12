@@ -88,7 +88,7 @@ HUE_MAT = {
   prado: terMaterial({
     nombre: 'huer_prado',
     suelo: [PA.salvia2, PA.salvia3, PA.salvia3, PA.salvia4, PA.salvia4],
-    hierba: 1,
+    hierba: 0.7,
     alto: 1.1,
     hierbaRampa: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6],
     flores: 0.05,
@@ -98,7 +98,7 @@ HUE_MAT = {
   flores: terMaterial({
     nombre: 'huer_flores',
     suelo: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia4, PA.salvia5],
-    hierba: 1,
+    hierba: 0.8,
     alto: 1.3,
     hierbaRampa: [PA.salvia3, PA.salvia4, PA.salvia4, PA.salvia5, PA.salvia6],
     flores: 0.26,
@@ -435,7 +435,7 @@ function hueProtoPeral(nombre, { alto, ancho, ramas }) {
               c[2] + Math.sin(a) * Math.cos(e) * d
             ];
           bultos.push([...b, r]);
-          S.ball(b, r, HUE_COPA, { ...g, res: 0.065, bump: [0.05, 7] });
+          S.ball(b, r, HUE_COPA, { ...g, res: 0.08, bump: [0.05, 7] });
         }
       };
     for (let k = 0; k < ramas; k++) {
@@ -504,7 +504,7 @@ const HUE_LOSA = {
 proto('huer_losa', 'roca', ({ S, azar }) => {
   S.box([0, 0.02, 0], [0.36 + azar() * 0.12, 0.06, 0.28 + azar() * 0.1], HUE_LOSA, {
     rd: 0.08,
-    res: 0.03,
+    res: 0.045,
     bump: [0.015, 3],
     ax: arteEje(azar() * 3)
   });
