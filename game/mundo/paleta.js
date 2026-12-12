@@ -190,7 +190,37 @@ const PAL_ARTE = {
   estanque2: 0x2f7280,
   estanque3: 0x58a0a8,
   nenufar: 0x4e9640,
-  florRosa: 0xf08cc0
+  florRosa: 0xf08cc0,
+  // huerto de la mano: verdes salvia apagados, mármol crema, latón y verdín, peras, corteza y un cielo de pergamino
+  salvia1: 0x18221c,
+  salvia2: 0x27352a,
+  salvia3: 0x3b4c39,
+  salvia4: 0x55684a,
+  salvia5: 0x7a8a5e,
+  salvia6: 0xa8b07c,
+  marmol1: 0x5e554c,
+  marmol2: 0x8c8272,
+  marmol3: 0xb8ad98,
+  marmol4: 0xdcd2bc,
+  marmol5: 0xf4ecda,
+  laton1: 0x4e3212,
+  laton2: 0x86591e,
+  laton3: 0xc08c34,
+  laton4: 0xeccb6e,
+  verdin1: 0x1a3232,
+  verdin2: 0x2b4f4a,
+  verdin3: 0x4c7a70,
+  pera1: 0x7c6e28,
+  pera2: 0xb89e3e,
+  pera3: 0xe2cc74,
+  peraRosa: 0xd27c66,
+  corteza1: 0x241c16,
+  corteza2: 0x3e3226,
+  corteza3: 0x63523f,
+  corteza4: 0x8e7b62,
+  perg1: 0xece2c4,
+  perg2: 0xcfc6a2,
+  perg3: 0xa7a684
 };
 const PA = {};
 const PAL_TODO = PAL.slice();

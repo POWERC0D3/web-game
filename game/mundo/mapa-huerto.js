@@ -1,0 +1,754 @@
+/* ---- mapa de arte «Huerto de la mano» (sin imagen propia: un intento de llegar a mucho detalle con el escultor del
+   motor) ----
+   Una isla flotante con un huerto viejo de perales. En medio sale del suelo una mano de piedra gigante, con la palma
+   hacia ti, que sostiene un astrolabio de latón y verdín (un aro gira solo). Una escalera de madera apoyada en la
+   muñeca sube hasta la palma; raíces y hiedra trepan por la piedra; el musgo crece en todo lo que mira arriba. Una senda
+   de losas sube desde donde apareces. Alrededor, el mar de nubes y unos cúmulos en un cielo de pergamino.
+   Cómo se hace el detalle (todo con el escultor del motor, S.*):
+   - SDF: formas que se funden (grupos de S.grp), cortes en negativo (grietas) y relieve (bump);
+   - calcas / pintar encima: tex (punteado de la piedra), wear (aristas claras), grime (lo hundido se ensucia de verde),
+     top (musgo y hojas en lo que mira arriba);
+   - spaghetti: hojas (leaf) sobre las copas y la hiedra, y raíces y ramas como tubos finos. */
+const HUE = {
+  x: -2800,
+  z: -2600,
+  y: 12,
+  lado: 64,
+  R0: 25,
+  mano: { x: 0, z: -5 }, // la mano (la palma mira a +z)
+  senda: [
+    [0.5, 21],
+    [-1.6, 15],
+    [0.8, 9.5],
+    [0.2, 2.6]
+  ]
+};
+const HUE_SEMILLA = 11;
+const HUE_R = (() => arteContorno({ semilla: HUE_SEMILLA }, HUE.R0, 0.13, 3))();
+// los perales: [u, v, variante, giro, escala]
+const HUE_PERALES = [
+  [-9, -9, 1, 0.3, 1.1],
+  [9.5, -10, 2, 1.7, 1.05],
+  [-13, 2, 3, 2.4, 0.95],
+  [12.5, 1, 1, 4.1, 1],
+  [-6.5, 10, 2, 5.2, 0.85],
+  [8, 12, 3, 0.9, 0.9],
+  [-1, -16.5, 3, 3.3, 1.15],
+  [-15.5, -8, 2, 1.1, 0.8],
+  [16, -6, 3, 2.2, 0.85],
+  [-17, 9, 1, 4.6, 0.75],
+  [5, 18, 2, 2.9, 0.7]
+];
+const hueHash = (x, y, z) => {
+  const v = Math.sin(Math.floor(x) * 127.1 + Math.floor(y) * 311.7 + Math.floor(z) * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+function hueSenda(u, v) {
+  const L = HUE.senda;
+  let mejor = Infinity;
+  for (let k = 0; k < L.length - 1; k++) {
+    const [ax, az] = L[k],
+      [bx, bz] = L[k + 1],
+      dx = bx - ax,
+      dz = bz - az,
+      t = clamp(((u - ax) * dx + (v - az) * dz) / (dx * dx + dz * dz), 0, 1);
+    mejor = Math.min(mejor, Math.hypot(u - ax - dx * t, v - az - dz * t));
+  }
+  return mejor;
+}
+function hueAltura(u, v) {
+  const r = Math.hypot(u, v),
+    R = HUE_R(Math.atan2(v, u));
+  if (r > R) return null;
+  const M = { semilla: HUE_SEMILLA },
+    canto = smooth01((R - r) / 2.4),
+    dm = Math.hypot(u - HUE.mano.x, v - HUE.mano.z),
+    monte = 1.3 * Math.pow(smooth01(1 - dm / 9), 1.3),
+    ondas = 0.6 + 0.8 * arteRuido(M, u, v, 16, 1) + 0.25 * arteRuido(M, u, v, 5, 5);
+  let h = ondas + monte;
+  const ds = hueSenda(u, v);
+  if (ds < 1.1) h -= 0.06 * (1 - ds / 1.1);
+  return h * (0.6 + 0.4 * canto) - (1 - canto) * 0.7;
+}
+let HUE_MAT = null;
+function hueMaterial(u, v, h, ny) {
+  const T = HUE_MAT,
+    M = { semilla: HUE_SEMILLA },
+    ds = hueSenda(u, v) + (arteMancha(M, u, v, 1.2, 9) - 0.5) * 0.5;
+  if (ny < 0.5) return T.tierra;
+  if (ds < 0.55) return T.senda;
+  if (ds < 1) return T.pisado;
+  // bajo los perales, sombra y hojarasca
+  for (const [x, z, , , e] of HUE_PERALES) if (Math.hypot(u - x, v - z) < 3.2 * e) return T.sombra;
+  const m = arteMancha(M, u, v, 6, 13);
+  if (m > 0.68) return T.flores;
+  return T.prado;
+}
+HUE_MAT = {
+  prado: terMaterial({
+    nombre: 'huer_prado',
+    suelo: [PA.salvia2, PA.salvia3, PA.salvia3, PA.salvia4, PA.salvia4],
+    hierba: 1,
+    alto: 1.1,
+    hierbaRampa: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6],
+    flores: 0.05,
+    florTam: 1.1,
+    florRampa: [PA.florBlanca, PA.florBlanca, PA.florRosa, PA.peraRosa, PA.pera3]
+  }),
+  flores: terMaterial({
+    nombre: 'huer_flores',
+    suelo: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia4, PA.salvia5],
+    hierba: 1,
+    alto: 1.3,
+    hierbaRampa: [PA.salvia3, PA.salvia4, PA.salvia4, PA.salvia5, PA.salvia6],
+    flores: 0.26,
+    florTam: 1.2,
+    florRampa: [PA.florBlanca, PA.florRosa, PA.florBlanca, PA.peraRosa, PA.florAmarillaLuz, PA.florBlanca]
+  }),
+  sombra: terMaterial({
+    nombre: 'huer_sombra',
+    suelo: [PA.salvia1, PA.corteza2, PA.salvia2, PA.corteza3, PA.salvia3],
+    hierba: 0.6,
+    alto: 0.8,
+    hierbaRampa: [PA.salvia1, PA.salvia2, PA.salvia3, PA.salvia4],
+    flores: 0.08,
+    florTam: 1.1,
+    florRampa: [PA.pera2, PA.peraRosa, PA.florBlanca]
+  }),
+  pisado: terMaterial({
+    nombre: 'huer_pisado',
+    suelo: [PA.corteza3, PA.salvia3, PA.corteza4, PA.salvia4, PA.marmol2],
+    hierba: 0.4,
+    alto: 0.6,
+    hierbaRampa: [PA.salvia3, PA.salvia4, PA.salvia5],
+    flores: 0.05,
+    florTam: 1.1,
+    florRampa: [PA.florBlanca]
+  }),
+  senda: terMaterial({
+    nombre: 'huer_senda',
+    suelo: [PA.corteza3, PA.corteza4, PA.corteza4, PA.marmol2, PA.marmol3],
+    hierba: 0.05,
+    luz: 0.03,
+    hierbaRampa: [PA.salvia4],
+    florRampa: [PA.florBlanca]
+  }),
+  tierra: terMaterial({
+    nombre: 'huer_tierra',
+    suelo: [PA.corteza2, PA.corteza3, PA.corteza3, PA.corteza4],
+    hierba: 0.25,
+    hierbaRampa: [PA.salvia2, PA.salvia3],
+    florRampa: [PA.florBlanca]
+  })
+};
+
+/* ---------------- materiales del escultor ---------------- */
+// mármol viejo: aristas más claras (wear), lo hundido sucio de verde (grime), musgo con hojitas en lo que mira arriba
+// (top + leaf) y un punteado fino pintado encima (tex), como la piedra de un grabado
+const HUE_MARMOL = {
+    r: [PA.marmol1, PA.marmol2, PA.marmol2, PA.marmol3, PA.marmol3, PA.marmol4, PA.marmol4, PA.marmol5],
+    wear: { t: 0.25 },
+    grime: { ramp: [PA.salvia2, PA.salvia3, PA.salvia3, PA.salvia4], from: 0.3, to: 0.6 },
+    top: { min: 0.66, r: [PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6], leaf: {} },
+    tex: (x, y, z, ny, t) => {
+      const h = hueHash(x * 13, y * 13, z * 13);
+      return h < 0.07 ? (t > 0.5 ? PA.marmol2 : PA.marmol1) : h > 0.975 ? PA.marmol5 : undefined;
+    }
+  },
+  HUE_CORTEZA = {
+    r: [PA.corteza1, PA.corteza2, PA.corteza2, PA.corteza3, PA.corteza3, PA.corteza4],
+    wear: { t: 0.2 },
+    root: 0.25,
+    top: { min: 0.8, r: [PA.salvia3, PA.salvia4, PA.salvia5] }
+  },
+  HUE_COPA = {
+    r: [PA.salvia1, PA.salvia2, PA.salvia2, PA.salvia3, PA.salvia3, PA.salvia4, PA.salvia5, PA.salvia6],
+    leaf: {}
+  },
+  HUE_HIEDRA = { r: [PA.salvia1, PA.salvia2, PA.salvia3, PA.salvia4, PA.salvia5], leaf: {} },
+  HUE_LATON = {
+    r: [PA.laton1, PA.laton2, PA.laton2, PA.laton3, PA.laton3, PA.laton4],
+    wear: { t: 0.3 },
+    grime: { ramp: [PA.verdin1, PA.verdin2, PA.verdin3], from: 0.25, to: 0.55 },
+    gloss: { c: PA.perg1, at: 0.96 }
+  },
+  HUE_VERDIN = { r: [PA.verdin1, PA.verdin2, PA.verdin2, PA.verdin3, PA.verdin3, PA.salvia5], wear: { t: 0.3 } },
+  HUE_MADERA = { r: [PA.corteza2, PA.corteza3, PA.corteza3, PA.corteza4], wear: { t: 0.2 } };
+
+/* ---------------- prototipos ---------------- */
+// la mano: el antebrazo sale del suelo casi recto y la mano se dobla hacia atrás en la muñeca, con la palma mirando
+// hacia arriba y adelante, como quien sostiene una esfera; los dedos se abren en abanico y se curvan alrededor del
+// astrolabio (que va aparte, en HUE_ASTRO). Todo en un grupo que se funde poco (los dedos no se pegan entre sí)
+const HUE_MUNECA = [0, 2.3, -0.3],
+  HUE_INCL = 0.6,
+  // ejes de la mano: X (del índice al meñique), Y (de la muñeca a los dedos), Z (hacia donde mira la palma)
+  HUE_EJES = [
+    [1, 0, 0],
+    [0, Math.cos(HUE_INCL), -Math.sin(HUE_INCL)],
+    [0, Math.sin(HUE_INCL), Math.cos(HUE_INCL)]
+  ],
+  hueEnMano = ([x, y, z]) => {
+    const [X, Y, Z] = HUE_EJES,
+      W = HUE_MUNECA;
+    return [0, 1, 2].map(i => W[i] + x * X[i] + y * Y[i] + z * Z[i]);
+  },
+  // el centro del astrolabio, en el hueco de la palma
+  HUE_ASTRO = hueEnMano([0, 1.75, 1.95]);
+proto(
+  'huer_mano',
+  'decoración',
+  ({ S, azar }) => {
+    const g = S.grp(0.22),
+      o = { ...g, res: 0.07, bump: [0.035, 3] },
+      eje = HUE_EJES;
+    // antebrazo
+    S.tube(
+      [
+        [0, -2.2, -0.65],
+        [0, 0.6, -0.45],
+        [0, 2.1, -0.32]
+      ],
+      1.12,
+      0.92,
+      HUE_MARMOL,
+      { ...o, res: 0.09 }
+    );
+    // palma (algo más ancha arriba) y el pulpejo del pulgar
+    S.box(hueEnMano([0, 1.35, 0]), [1.4, 1.3, 0.48], HUE_MARMOL, { ...o, rd: 0.42, ax: eje });
+    S.ball(hueEnMano([-0.85, 0.75, 0.3]), [0.7, 0.85, 0.42], HUE_MARMOL, { ...o });
+    S.ball(hueEnMano([0.9, 0.9, 0.2]), [0.55, 0.85, 0.36], HUE_MARMOL, { ...o });
+    // dedos: índice a meñique, en abanico, tres falanges que se doblan hacia la palma
+    for (const [i, x] of [-1.08, -0.36, 0.36, 1.08].entries()) {
+      const L = [1.0, 1.12, 1.06, 0.82][i],
+        sx = x * 0.22,
+        y0 = 2.55,
+        p = [
+          [x, y0, 0.05],
+          [x + sx * 0.9 * L, y0 + 1.05 * L, 0.3],
+          [x + sx * 1.35 * L, y0 + 1.75 * L, 0.95],
+          [x + sx * 1.5 * L, y0 + 2.0 * L, 1.62]
+        ].map(hueEnMano);
+      S.tube(p, 0.34, 0.25, HUE_MARMOL, { ...o, res: 0.055 });
+      S.ball(p[1], 0.35, HUE_MARMOL, { ...o, res: 0.055 });
+      S.ball(p[2], 0.3, HUE_MARMOL, { ...o, res: 0.05 });
+      // la uña, por fuera de la punta
+      S.ball(hueEnMano([x + sx * 1.48 * L, y0 + 2.08 * L, 1.45]), [0.19, 0.08, 0.16], HUE_MARMOL, { res: 0.03 });
+    }
+    // pulgar, del lado del índice, abierto y cerrándose por delante
+    S.tube(
+      [
+        [-1.25, 0.55, 0.35],
+        [-2.05, 1.25, 0.85],
+        [-2.3, 1.95, 1.55],
+        [-2.0, 2.35, 2.15]
+      ].map(hueEnMano),
+      0.46,
+      0.29,
+      HUE_MARMOL,
+      { ...o, res: 0.055 }
+    );
+    // pliegues de la palma y de los nudillos (surcos en negativo)
+    for (const [a, b] of [
+      [
+        [-1.2, 2.05, 0.45],
+        [1.1, 1.75, 0.45]
+      ],
+      [
+        [-0.5, 0.4, 0.45],
+        [0.3, 1.5, 0.48]
+      ]
+    ])
+      S.tube([a, b].map(hueEnMano), 0.06, 0.04, HUE_MARMOL, { neg: true, res: 0.03 });
+    // grietas: surcos finos en negativo que bajan por el antebrazo
+    for (let k = 0; k < 6; k++) {
+      const a = -1.2 + azar() * 2.4,
+        y0 = -1.2 + azar() * 2.6,
+        pts = [];
+      for (let j = 0; j < 5; j++) {
+        const y = y0 + j * 0.42,
+          aa = a + (azar() - 0.5) * 0.35,
+          r = 1.1 - (y + 2.2) * 0.045;
+        pts.push([Math.sin(aa) * r, y, Math.cos(aa) * r - 0.6 + (y + 2.2) * 0.065]);
+      }
+      S.tube(pts, 0.07, 0.03, HUE_MARMOL, { neg: true, res: 0.035 });
+    }
+    // raíces que abrazan el antebrazo: hélices finas de corteza que suben desde el suelo
+    for (let k = 0; k < 4; k++) {
+      const a0 = (k / 4) * TAU + azar() * 0.6,
+        vueltas = 0.6 + azar() * 0.5,
+        alto = 1.4 + azar() * 1.4,
+        pts = [];
+      for (let j = 0; j <= 8; j++) {
+        const t = j / 8,
+          a = a0 + t * vueltas * TAU,
+          y = -0.4 + t * alto,
+          r = 1.2 - (y + 2.2) * 0.045;
+        pts.push([Math.sin(a) * r, y, Math.cos(a) * r - 0.6 + (y + 2.2) * 0.065]);
+      }
+      S.tube(pts, 0.17, 0.05, HUE_CORTEZA, { res: 0.05 });
+    }
+    // hiedra que cuelga del dorso de la mano
+    for (const [x, y, largo] of [
+      [0.9, 2.2, 2.2],
+      [-0.5, 2.5, 1.6],
+      [1.3, 1.2, 2.4],
+      [-1.2, 1.6, 1.5]
+    ]) {
+      const [px, py, pz] = hueEnMano([x, y, -0.5]),
+        pts = [];
+      for (let j = 0; j <= 5; j++) pts.push([px + Math.sin(j * 1.3) * 0.12, py - (j / 5) * largo, pz - 0.1 - j * 0.04]);
+      S.tube(pts, 0.11, 0.05, HUE_HIEDRA, { res: 0.07 });
+    }
+  },
+  { choque: { cajas: [[-2.4, 2.4, -2, 2.4]], alto: 7 } }
+);
+// el astrolabio: un núcleo de verdín con su ecuador de latón y dientes de engranaje, tres aros fijos cruzados y planetas
+proto('huer_astrolabio', 'decoración', ({ S, B, P, azar }) => {
+  const c = [0, 0, 0],
+    rx = a => [
+      [1, 0, 0],
+      [0, Math.cos(a), -Math.sin(a)],
+      [0, Math.sin(a), Math.cos(a)]
+    ],
+    rz = a => [
+      [Math.cos(a), -Math.sin(a), 0],
+      [Math.sin(a), Math.cos(a), 0],
+      [0, 0, 1]
+    ];
+  S.ball(c, 0.58, HUE_VERDIN, { res: 0.05, bump: [0.02, 6] });
+  S.torus(c, 0.6, 0.07, HUE_LATON, { res: 0.03 });
+  for (let k = 0; k < 28; k++) {
+    const a = (k / 28) * TAU;
+    S.box([Math.cos(a) * 0.68, 0, Math.sin(a) * 0.68], [0.04, 0.05, 0.04], HUE_LATON, { res: 0.02, ax: arteEje(-a) });
+  }
+  // un engranaje grande a un lado, con su eje
+  S.torus([0, 0.25, 0.62], 0.3, 0.05, HUE_LATON, { res: 0.025, ax: rx(Math.PI / 2) });
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * TAU;
+    S.box([Math.cos(a) * 0.36, 0.25 + Math.sin(a) * 0.36, 0.62], [0.035, 0.035, 0.04], HUE_LATON, { res: 0.02 });
+  }
+  S.ball([0, 0.25, 0.64], 0.08, HUE_LATON, { res: 0.02 });
+  // los aros fijos
+  for (const ax of [rx(0.25), rx(1.25), rz(-0.95)]) S.torus(c, 1.15, 0.055, HUE_LATON, { res: 0.03, ax });
+  // el eje polar y sus remates
+  S.tube(
+    [
+      [-0.35, -1.35, 0.15],
+      [0.35, 1.35, -0.15]
+    ],
+    0.045,
+    0.045,
+    HUE_LATON,
+    { res: 0.02 }
+  );
+  S.ball([0.37, 1.42, -0.16], 0.1, HUE_LATON, { res: 0.02 });
+  S.ball([-0.37, -1.42, 0.16], 0.1, HUE_LATON, { res: 0.02 });
+  // planetas sobre los aros
+  for (const [x, y, z, r, col] of [
+    [1.12, 0.2, 0.15, 0.13, PA.pera3],
+    [-0.5, 0.95, 0.55, 0.1, PA.peraRosa],
+    [0.2, -0.75, -0.85, 0.09, PA.laton4]
+  ])
+    S.ball([x, y, z], r, { r: [col, col] }, { res: 0.02 });
+  // motas de óxido claro pintadas a mano sobre el núcleo
+  for (let k = 0; k < 120; k++) {
+    const a = azar() * TAU,
+      e = Math.asin(azar() * 2 - 1),
+      r = 0.6;
+    B.iso(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r, 0.025, P(PA.verdin3), 2.6, {});
+  }
+});
+// el aro que gira (aparte, para moverlo desde el paso del mapa)
+proto('huer_aro', 'decoración', ({ S }) => {
+  const ax = [
+    [1, 0, 0],
+    [0, Math.cos(0.42), -Math.sin(0.42)],
+    [0, Math.sin(0.42), Math.cos(0.42)]
+  ];
+  S.torus([0, 0, 0], 1.42, 0.05, HUE_LATON, { res: 0.03, ax });
+  S.ball([1.42, 0, 0], 0.14, { r: [PA.laton3, PA.laton4] }, { res: 0.02 });
+  S.ball([-1.42, 0, 0], 0.09, { r: [PA.verdin3, PA.salvia6] }, { res: 0.02 });
+});
+// la escalera de madera, apoyada (sube hacia -z): dos largueros y travesaños, con una cuerda atada arriba
+proto('huer_escalera', 'decoración', ({ S }) => {
+  const A = [0, 0, 0],
+    Bf = [0, 5.4, -1.55];
+  for (const x of [-0.34, 0.34])
+    S.tube(
+      [
+        [A[0] + x, A[1], A[2]],
+        [Bf[0] + x, Bf[1], Bf[2]]
+      ],
+      0.065,
+      0.055,
+      HUE_MADERA,
+      { res: 0.03 }
+    );
+  for (let t = 0.06; t < 0.97; t += 0.07)
+    S.box([0, A[1] + (Bf[1] - A[1]) * t, A[2] + (Bf[2] - A[2]) * t], [0.34, 0.035, 0.05], HUE_MADERA, { res: 0.025 });
+  S.torus([0.34, 5.0, -1.44], 0.1, 0.025, { r: [PA.perg2, PA.perg3] }, { res: 0.02 });
+});
+// un peral: tronco retorcido con raíces que se abren por el suelo, ramas que se separan y una copa de bultos de hojas
+// (cada bulto cubierto de hojitas: leaf), con peras colgando por debajo
+function hueProtoPeral(nombre, { alto, ancho, ramas }) {
+  proto(nombre, 'árbol', ({ S, B, P, azar }) => {
+    const tr = [[0, -0.3, 0]];
+    let x = 0,
+      z = 0;
+    for (let k = 1; k <= 4; k++) {
+      x += (azar() - 0.5) * 0.55;
+      z += (azar() - 0.5) * 0.55;
+      tr.push([x, (alto * 0.5 * k) / 4, z]);
+    }
+    S.tube(tr, 0.4, 0.22, HUE_CORTEZA, { res: 0.05, bump: [0.05, 4] });
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * TAU + azar() * 0.5,
+        l = 1.1 + azar() * 1.3;
+      S.tube(
+        [
+          [0, 0.4, 0],
+          [Math.cos(a) * l * 0.4, 0.06, Math.sin(a) * l * 0.4],
+          [Math.cos(a + 0.35) * l, -0.12, Math.sin(a + 0.35) * l]
+        ],
+        0.2,
+        0.035,
+        HUE_CORTEZA,
+        { res: 0.04 }
+      );
+    }
+    const top = tr[4],
+      g = S.grp(0.12),
+      bultos = [],
+      // un racimo de bultos pequeños alrededor de un punto (la copa en «brócoli»: cada bulto, con su luz arriba y su
+      // sombra abajo, se lee por separado)
+      racimo = (c, R, n) => {
+        for (let j = 0; j < n; j++) {
+          const a = azar() * TAU,
+            e = Math.asin(azar() * 1.6 - 0.6),
+            d = R * Math.sqrt(azar()),
+            r = 0.3 + azar() * 0.28,
+            b = [
+              c[0] + Math.cos(a) * Math.cos(e) * d,
+              c[1] + Math.sin(e) * d * 0.8,
+              c[2] + Math.sin(a) * Math.cos(e) * d
+            ];
+          bultos.push([...b, r]);
+          S.ball(b, r, HUE_COPA, { ...g, res: 0.065, bump: [0.05, 7] });
+        }
+      };
+    for (let k = 0; k < ramas; k++) {
+      const a = (k / ramas) * TAU + azar() * 0.7,
+        el = 0.55 + azar() * 0.6,
+        L = ancho * (0.42 + azar() * 0.3),
+        p1 = [top[0] + Math.cos(a) * L * 0.45, top[1] + L * 0.5 * el, top[2] + Math.sin(a) * L * 0.45],
+        p2 = [top[0] + Math.cos(a) * L, top[1] + L * 0.6 * el + 0.3, top[2] + Math.sin(a) * L];
+      S.tube([top, p1, p2], 0.19, 0.06, HUE_CORTEZA, { res: 0.04 });
+      racimo(p2, 1.0, 11);
+      // el relleno de dentro, más grande y oscuro (no se ve, pero tapa los huecos entre racimos)
+      S.ball([(p2[0] + top[0]) / 2, p2[1] - 0.1, (p2[2] + top[2]) / 2], 0.8, HUE_COPA, { res: 0.12 });
+    }
+    racimo([top[0], top[1] + ancho * 0.6, top[2]], ancho * 0.38, 16);
+    // peras: bajo los bultos de la copa (cuerpo, hombro y rabito)
+    for (let k = 0; k < 26; k++) {
+      const [bx, by, bz, br] = bultos[(azar() * bultos.length) | 0],
+        a = azar() * TAU,
+        d = br * (0.75 + azar() * 0.3),
+        px = bx + Math.cos(a) * d,
+        pz = bz + Math.sin(a) * d,
+        py = by - br * (0.35 + azar() * 0.45),
+        col = azar() < 0.35 ? PA.peraRosa : azar() < 0.5 ? PA.pera3 : PA.pera2;
+      B.iso(px, py, pz, 0.1, P(col), 2.6, {});
+      B.iso(px, py + 0.1, pz, 0.065, P(col === PA.pera2 ? PA.pera1 : PA.pera2), 2.6, {});
+      B.iso(px, py + 0.19, pz, 0.025, P(PA.corteza1), 2.6, {});
+    }
+  });
+}
+hueProtoPeral('huer_peral_1', { alto: 3.6, ancho: 3.2, ramas: 5 });
+hueProtoPeral('huer_peral_2', { alto: 3.0, ancho: 2.7, ramas: 4 });
+hueProtoPeral('huer_peral_3', { alto: 4.2, ancho: 3.6, ramas: 6 });
+// una mata de hojas con flores blancas
+proto('huer_mata', 'decoración', ({ S, B, P, azar }) => {
+  const g = S.grp(0.35);
+  for (let k = 0; k < 5; k++) {
+    const a = azar() * TAU,
+      d = k ? 0.35 + azar() * 0.4 : 0;
+    S.ball([Math.cos(a) * d, 0.35 + azar() * 0.2, Math.sin(a) * d], 0.38 + azar() * 0.2, HUE_COPA, {
+      ...g,
+      res: 0.07
+    });
+  }
+  for (let k = 0; k < 30; k++) {
+    const a = azar() * TAU,
+      e = azar() * 1.2,
+      r = 0.72;
+    B.iso(
+      Math.cos(a) * Math.cos(e) * r,
+      0.35 + Math.sin(e) * r * 0.8,
+      Math.sin(a) * Math.cos(e) * r,
+      0.045,
+      P(azar() < 0.75 ? PA.florBlanca : PA.florRosa),
+      2.6,
+      {}
+    );
+  }
+});
+// una losa de la senda y un trozo de piedra caído (un dedo roto, medio hundido, con musgo)
+// (piedra gastada y más oscura que la mano, con el canto claro: así se lee cada losa y no una mancha)
+const HUE_LOSA = {
+  r: [PA.corteza3, PA.marmol1, PA.marmol2, PA.marmol2, PA.marmol3],
+  wear: { t: 0.35 },
+  grime: { ramp: [PA.salvia2, PA.salvia3], from: 0.3, to: 0.6 }
+};
+proto('huer_losa', 'roca', ({ S, azar }) => {
+  S.box([0, 0.02, 0], [0.36 + azar() * 0.12, 0.06, 0.28 + azar() * 0.1], HUE_LOSA, {
+    rd: 0.08,
+    res: 0.03,
+    bump: [0.015, 3],
+    ax: arteEje(azar() * 3)
+  });
+});
+proto('huer_ruina', 'roca', ({ S }) => {
+  const g = S.grp(0.2);
+  S.tube(
+    [
+      [-1.6, 0.1, 0],
+      [0, 0.35, 0.1],
+      [1.2, 0.45, -0.1]
+    ],
+    0.42,
+    0.34,
+    HUE_MARMOL,
+    { ...g, res: 0.06, bump: [0.03, 3] }
+  );
+  S.ball([0.05, 0.4, 0.08], 0.44, HUE_MARMOL, { ...g, res: 0.06 });
+  S.ball([1.3, 0.5, -0.1], [0.15, 0.22, 0.2], HUE_MARMOL, { res: 0.03 });
+  // la rotura: un corte plano al otro extremo
+  S.box([-1.9, 0.2, 0], [0.35, 0.8, 0.8], HUE_MARMOL, { neg: true, res: 0.04 });
+});
+// cúmulos de pergamino y el mar de nubes
+for (const [v, ancho, alto, torres, base] of [
+  [1, 26, 18, 4, 7],
+  [2, 34, 24, 5, 9],
+  [3, 44, 5, 2, 12]
+])
+  arteProtoCumulo(`huer_cumulo_${v}`, {
+    bolas: arteBolasCumulo(ancho, alto, { torres, base }),
+    rampa: [PA.perg3, PA.perg3, PA.perg2, PA.perg2, PA.perg1, PA.perg1, PA.marmol5],
+    paso: v === 3 ? 2.4 : 1.5,
+    den: v === 3 ? 0.9 : 0.75,
+    alfa: v === 3 ? 0.6 : 0.85,
+    abajo: 0.8,
+    sol: [-0.6, 0.7, 0.2]
+  });
+arteProtoEstrellas('huer_estrellas', [PA.perg1, PA.marmol5, PA.pera3]);
+arteProtoPanza('huer_panza', {
+  R: a => HUE_R(a) - 0.45,
+  alto: 18,
+  bulto: 1.1,
+  puntas: 5,
+  capas: [
+    [PA.corteza3, PA.corteza4, PA.corteza4, PA.marmol2],
+    [PA.corteza2, PA.corteza3, PA.corteza4, PA.marmol2],
+    [PA.corteza2, PA.corteza2, PA.corteza3, PA.corteza4],
+    [PA.corteza1, PA.corteza2, PA.corteza2, PA.corteza3]
+  ],
+  cuelga: { n: 1000, largo: [0.2, 2.2], cols: [PA.salvia3, PA.salvia2, PA.corteza2, PA.salvia4, PA.salvia1] }
+});
+
+/* ---------------- el mapa ---------------- */
+function huePiezas(M, c, x0, z0) {
+  const en = (x, z) => x >= x0 && x < x0 + TER_CELDA && z >= z0 && z < z0 + TER_CELDA,
+    pon = (u, v, p, g, e, dy = -0.05) => {
+      const x = M.x + u,
+        z = M.z + v;
+      if (en(x, z)) c.piezas.push({ proto: p, x, z, dy, giro: g, escala: e });
+    };
+  for (const [u, v, k, g, e] of HUE_PERALES) pon(u, v, `huer_peral_${k}`, g, e, -0.1);
+  // losas a lo largo de la senda
+  const L = HUE.senda;
+  for (let k = 0; k < L.length - 1; k++) {
+    const [ax, az] = L[k],
+      [bx, bz] = L[k + 1],
+      n = Math.round(Math.hypot(bx - ax, bz - az) / 1.05);
+    for (let j = 0; j < n; j++) {
+      const t = (j + 0.5) / n,
+        h = hueHash(k * 31 + j, 7, 3);
+      pon(ax + (bx - ax) * t + (h - 0.5) * 0.4, az + (bz - az) * t, 'huer_losa', h * 6, 0.9 + h * 0.3, 0.02);
+    }
+  }
+  for (const [u, v, g, e] of [
+    [-4.5, 4, 0.4, 1],
+    [5.5, 5.5, 2.2, 0.9],
+    [-10, -3.5, 1.3, 1.1],
+    [10.5, -4, 4.2, 1],
+    [3, -12, 5.1, 0.9],
+    [-4, 15, 2.8, 0.8],
+    [13, 7.5, 0.7, 0.85]
+  ])
+    pon(u, v, 'huer_mata', g, e);
+  pon(7, 3.5, 'huer_ruina', 0.6, 1, 0.05);
+}
+function hueEntidades(M) {
+  const H = HUE.mano,
+    yh = arteAltura(M, H.x, H.z),
+    base = [M.x + H.x, yh - 0.1, M.z + H.z],
+    // (el astrolabio, entre los dedos: en el sitio de la mano, girado con ella)
+    centro = [base[0] + HUE_ASTRO[0], base[1] + HUE_ASTRO[1], base[2] + HUE_ASTRO[2]],
+    ye = arteAltura(M, H.x + 1.9, H.z + 3.6),
+    L = [
+      { id: 'huer-mano', proto: 'huer_mano', pos: base, giro: 0, escala: 1 },
+      { id: 'huer-astrolabio', proto: 'huer_astrolabio', pos: centro, giro: 0.3, escala: 1 },
+      { id: 'huer-aro', proto: 'huer_aro', pos: centro, giro: 0, escala: 1 },
+      {
+        id: 'huer-escalera',
+        proto: 'huer_escalera',
+        pos: [M.x + H.x + 1.9, ye - 0.05, M.z + H.z + 3.6],
+        giro: 0.12,
+        escala: 1
+      },
+      { id: 'huer-panza', proto: 'huer_panza', pos: [M.x, M.y - 0.4, M.z], giro: 0, escala: 1 },
+      { id: 'huer-estrellas', proto: 'huer_estrellas', pos: [M.x, M.y, M.z], giro: 0, escala: 1 }
+    ];
+  for (const [k, [a, d, y, p, e]] of [
+    [4.7, 150, -24, 2, 2.1],
+    [4.0, 145, -20, 1, 1.9],
+    [5.4, 150, -22, 1, 2],
+    [3.2, 160, -24, 2, 2.3],
+    [0.9, 160, -26, 1, 1.9],
+    [2.1, 150, -20, 2, 1.8],
+    [1.2, 95, -60, 3, 1.6],
+    [4.3, 95, -62, 3, 1.7],
+    [2.8, 100, -64, 3, 1.6],
+    [5.7, 100, -58, 3, 1.5]
+  ].entries())
+    L.push({
+      id: `huer-cumulo-${k}`,
+      proto: `huer_cumulo_${p}`,
+      pos: [M.x + Math.cos(a) * d, M.y + y, M.z + Math.sin(a) * d],
+      giro: -a + Math.PI / 2,
+      escala: e
+    });
+  return L;
+}
+// el aro del astrolabio gira despacio; de día vuelan pétalos de peral; de noche, luciérnagas y estrellas
+function huePaso(M, dt) {
+  const noche = WX.day > 0.56 || WX.day < 0.09,
+    est = ENTS.get('huer-estrellas'),
+    aro = ENTS.get('huer-aro');
+  if (est && est.visible !== noche) entCambiar(est.id, { visible: noche });
+  if (aro) {
+    M.giroAro = ((M.giroAro || 0) + dt * 0.35) % TAU;
+    entCambiar(aro.id, { giro: M.giroAro });
+  }
+  M.tPetalo = (M.tPetalo || 0) - dt;
+  if (M.tPetalo > 0) return;
+  M.tPetalo = noche ? 0.12 : 0.07;
+  const a = Math.random() * TAU,
+    r = 1.5 + Math.random() * 12,
+    p = [hero.x + Math.cos(a) * r, hero.y + 0.3 + Math.random() * (noche ? 1.5 : 3), hero.z + Math.sin(a) * r];
+  if (noche)
+    fx(
+      p,
+      [(Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.3],
+      5,
+      [PA.florAmarillaLuz, PA.pera3],
+      0,
+      0,
+      0.3,
+      2.4,
+      FXM.DERIVA | FXM.TITILA,
+      0.7,
+      1.4,
+      0.3
+    );
+  else
+    fx(
+      p,
+      [0.8 + Math.random() * 0.5, -0.1 + Math.random() * 0.2, 0.3 + Math.random() * 0.3],
+      5,
+      [PA.florBlanca, PA.florBlanca, PA.florRosa],
+      0,
+      0.05,
+      0.2,
+      2.6,
+      FXM.HOJA,
+      0.9,
+      2.2,
+      0.4
+    );
+}
+
+mapaArte('huerto', {
+  nombre: 'Huerto de la mano',
+  x: HUE.x,
+  z: HUE.z,
+  y: HUE.y,
+  lado: HUE.lado,
+  semilla: HUE_SEMILLA,
+  canto: 1.2,
+  altura: hueAltura,
+  material: hueMaterial,
+  piezas: huePiezas,
+  entidades: hueEntidades,
+  paso: huePaso,
+  aparicion: [0.5, 20],
+  sitios: { mano: [0.6, 1], escalera: [1, -0.6], borde: [22, 3] },
+  ruta: HUE.senda,
+  arte: {
+    paleta: [
+      'perg1',
+      'perg2',
+      'perg3',
+      'cieloNoche',
+      'cieloHondo',
+      'salvia1',
+      'salvia2',
+      'salvia3',
+      'salvia4',
+      'salvia5',
+      'salvia6',
+      'marmol1',
+      'marmol2',
+      'marmol3',
+      'marmol4',
+      'marmol5',
+      'laton1',
+      'laton2',
+      'laton3',
+      'laton4',
+      'verdin1',
+      'verdin2',
+      'verdin3',
+      'pera1',
+      'pera2',
+      'pera3',
+      'peraRosa',
+      'corteza1',
+      'corteza2',
+      'corteza3',
+      'corteza4',
+      'florBlanca',
+      'florRosa',
+      'florAmarillaLuz',
+      'ocaso1',
+      'ocaso3'
+    ],
+    // [fase, tinte, cielo, brillo]: de día, un cielo claro de pergamino; al atardecer, ámbar; de noche, azul hondo
+    cielo: [
+      [0.0, [120, 130, 180], [14, 20, 40], 0.84],
+      [0.08, [250, 210, 180], [120, 110, 120], 0.96],
+      [0.13, [255, 238, 214], [190, 184, 160], 1.02],
+      [0.18, [255, 250, 236], [200, 198, 178], 1.06],
+      [0.42, [255, 248, 230], [198, 196, 176], 1.06],
+      [0.47, [255, 230, 196], [210, 186, 150], 1.04],
+      [0.51, [255, 204, 150], [200, 150, 110], 1.0],
+      [0.545, [240, 176, 130], [150, 110, 110], 0.96],
+      [0.58, [190, 150, 180], [70, 60, 100], 0.9],
+      [0.62, [140, 140, 200], [26, 32, 70], 0.86],
+      [0.68, [120, 130, 180], [14, 20, 40], 0.84],
+      [1.0, [120, 130, 180], [14, 20, 40], 0.84]
+    ],
+    estilo: { satFondo: 0.9, satObj: 0.95, satHero: 1, bri: 1.02, con: 1.02, warm: 0.08, pastel: 0 },
+    luz: { noche: 0.5, personaje: 0.8 }
+  }
+});
