@@ -46,7 +46,9 @@ const cut = (src, name) => {
   if (a < 0 || b < a) throw new Error('prepass: no marker ' + name);
   return { before: src.slice(0, a), body: src.slice(a + name.length + 5, b), after: src.slice(b + name.length + 5) };
 };
-export function prepassSources(vertex) {
+// zpass (u_zpass): 0 = todo, en el orden de siempre; 1 = solo lo opaco, de delante atrás, con profundidad (lo tapado ni se
+// pinta) y sin su borde suave (a < 0,5 no cuenta); 2 = solo lo transparente, de atrás adelante, detrás de lo opaco
+export function prepassSources(vertex, fragment, softMode = 2) {
   const drop = (src, name, put = '') => { const c = cut(src, name); return c.before + put + c.after; };
   const geo0 = cut(vertex, 'GEO0').body, geo1 = cut(vertex, 'GEO1').body, pos = cut(vertex, 'POS').body;
   const mainAt = vertex.indexOf('void main(){');
@@ -69,9 +71,10 @@ flat in vec4 o_p0, o_p1, o_p2, o_p3, o_p4, o_p5;
 layout(location=0) out vec4 w0; layout(location=1) out vec4 w1; layout(location=2) out vec4 w2;
 layout(location=3) out vec4 w3; layout(location=4) out vec4 w4; layout(location=5) out vec4 w5;
 void main(){ w0 = o_p0; w1 = o_p1; w2 = o_p2; w3 = o_p3; w4 = o_p4; w5 = o_p5; }`;
-  const read = header + `uniform highp sampler2DArray u_prepass;
+  const read = header + `uniform highp sampler2DArray u_prepass; uniform int u_zpass, u_zn;
 void main(){
-  ivec2 q = ivec2(gl_InstanceID & ${prepassWidth - 1}, gl_InstanceID >> ${Math.log2(prepassWidth)});
+  int ii = u_zpass == 1 ? u_zn - 1 - gl_InstanceID : gl_InstanceID;
+  ivec2 q = ivec2(ii & ${prepassWidth - 1}, ii >> ${Math.log2(prepassWidth)});
   vec4 p0 = texelFetch(u_prepass, ivec3(q, 0), 0);
   if (p0.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 p1 = texelFetch(u_prepass, ivec3(q, 1), 0), p2 = texelFetch(u_prepass, ivec3(q, 2), 0), p3 = texelFetch(u_prepass, ivec3(q, 3), 0),
@@ -91,9 +94,16 @@ void main(){
 ${geo0}
 ${geo1}
   v_color = vec4(min(color, 1.0), alpha * dofK);
+  bool solidZ = v_color.a >= 1.0 && v_coverage != ${softMode} && v_gl < 0.5 && v_depth >= 0.0;
+  if (u_zpass == 1 && !solidZ || u_zpass == 2 && solidZ) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 ${pos}
+  if (u_zpass > 0) gl_Position.z = clip.z / clip.w;
 }`;
-  return { write, writeFragment, read };
+  const cutAt = '  if (a < 0.004) discard;\n', mainFs = fragment.indexOf('void main(){');
+  if (fragment.split(cutAt).length !== 2 || mainFs < 0) throw new Error('prepass: fragment shader not as expected');
+  const readFragment = (fragment.slice(0, mainFs) + 'uniform int u_zpass;\n' + fragment.slice(mainFs))
+    .replace(cutAt, cutAt + '  if (u_zpass == 1 && a < 0.5) discard;\n');
+  return { write, writeFragment, read, readFragment };
 }
 
 export function splatShaderSources(ascii, sampleCoverage, {

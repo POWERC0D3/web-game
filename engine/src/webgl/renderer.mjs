@@ -794,7 +794,15 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
           gl.enable(gl.BLEND);
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         }
-        pipeline.prepassDraw(16);
+        if ((globalThis.__inkOpacos ?? options.opaqueDepth) === true) {
+          // isla: lo opaco de delante atrás con profundidad (lo que queda tapado no llega a pintarse) y después lo transparente
+          buffer.ensureDepth(true);
+          gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.clearBufferfv(gl.DEPTH, 0, [1]);
+          pipeline.prepassDraw(16, 1);
+          gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+          pipeline.prepassDraw(16, 2);
+          gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
+        } else pipeline.prepassDraw(16);
       } else pipeline.draw();
       if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
       gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
@@ -1752,11 +1760,11 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
       }
       globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
       drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
-        contourStage: shader.sharedContours && 2, prepass: 1,
+        contourStage: shader.sharedContours && 2, prepass: 1, opaqueDepth: frame.opaqueDepth,
         u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
       if (colored) globalThis.__inkPasos?.paso('contorno');
       if (colored)
-        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, prepass: 2, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
+        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, prepass: 2, opaqueDepth: frame.opaqueDepth, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
       if (ordering) {
         function sortedGeometry(center, index, snap, scale) {
           const rect = surfaceOrderRegion(ordering.region, center.width, center.height);

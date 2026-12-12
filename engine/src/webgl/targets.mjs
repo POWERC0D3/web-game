@@ -10,6 +10,7 @@ export function createTargets(gl, resources) {
     const framebuffer = resources.allocate('Framebuffer');
     const textures = Array.from({ length: colors }, () => resources.texture());
     let depthBuffer = depth ? resources.allocate('Renderbuffer') : null;
+    let depthFormat = gl.DEPTH_COMPONENT16;   // isla: 24 bits si alguien lo pide (ensureDepth(true): los splats opacos con profundidad)
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     const attachments = textures.map((texture, i) => {
       const attachment = gl.COLOR_ATTACHMENT0 + i;
@@ -32,11 +33,15 @@ export function createTargets(gl, resources) {
         for (const texture of textures) resources.free(texture);
         if (depthBuffer) resources.free(depthBuffer);
       },
-      ensureDepth() {
+      ensureDepth(deep = false) {
+        if (deep && depthFormat !== gl.DEPTH_COMPONENT24) {
+          depthFormat = gl.DEPTH_COMPONENT24;
+          if (depthBuffer && w && h) { gl.bindRenderbuffer(gl.RENDERBUFFER, depthBuffer); gl.renderbufferStorage(gl.RENDERBUFFER, depthFormat, w, h); }
+        }
         if(depthBuffer)return;
         depthBuffer=resources.allocate('Renderbuffer');
         gl.bindRenderbuffer(gl.RENDERBUFFER,depthBuffer);
-        if(w&&h)gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+        if(w&&h)gl.renderbufferStorage(gl.RENDERBUFFER,depthFormat,w,h);
         gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depthBuffer);
       },
@@ -51,7 +56,7 @@ export function createTargets(gl, resources) {
         }
         if (depthBuffer) {
           gl.bindRenderbuffer(gl.RENDERBUFFER, depthBuffer);
-          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
+          gl.renderbufferStorage(gl.RENDERBUFFER, depthFormat, width, height);
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)

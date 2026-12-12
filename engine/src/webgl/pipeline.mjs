@@ -99,8 +99,8 @@ export function createSplatPipeline(gl, { ascii, specialize = true, sampleCovera
         if (features?.prepass && !ascii) {
           if (prepass === undefined) {
             try {
-              const src = prepassSources(vertex);
-              const write = resources.program(src.write, src.writeFragment), read = resources.program(src.read, fragment);
+              const src = prepassSources(vertex, fragment, coverageRules?.softCoverage ?? 2);
+              const write = resources.program(src.write, src.writeFragment), read = resources.program(src.read, src.readFragment);
               const latest = Object.create(null);
               const texture = resources.allocate('Texture'), framebuffer = resources.allocate('Framebuffer');
               const writeVao = resources.allocate('VertexArray');
@@ -213,14 +213,14 @@ export function createSplatPipeline(gl, { ascii, specialize = true, sampleCovera
         gl.bindVertexArray(prepass.writeVao);
         gl.drawArrays(gl.POINTS, 0, orderCount);
       },
-      prepassDraw(unit) {
+      prepassDraw(unit, zpass = 0) {
         check();
         if (!prepass || !orderCount) return;
         gl.useProgram(prepass.read.p);
         prepass.read.set(prepass.latest);
         gl.activeTexture(gl.TEXTURE0 + unit);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, prepass.texture);
-        prepass.read.set({ u_prepass: unit });
+        prepass.read.set({ u_prepass: unit, u_zpass: zpass, u_zn: orderCount });
         gl.bindVertexArray(vao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, orderCount);
         gl.useProgram(prepass.shader.p);
