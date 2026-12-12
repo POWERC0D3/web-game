@@ -2,6 +2,7 @@
   const pine = { r: [9, 10, 11, 12] },
     bark = { r: [16, 20, 17, 21] },
     deadM = { r: [16, 17, 18, 19] };
+  const copasPino = [];
   for (const [x, z, sc] of TREES) {
     const h = (2.0 + rnd() * 1.1) * sc,
       lean = [(rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.25];
@@ -16,6 +17,7 @@
       { res: 0.045 }
     );
     const tiers = 4 + (rnd() < 0.5 ? 1 : 0);
+    copasPino.push({ x, z, sc, h, lean, tiers });
     for (let k = 0; k < tiers; k++) {
       const f = k / tiers,
         y = GY + h * (0.18 + f * 0.7),

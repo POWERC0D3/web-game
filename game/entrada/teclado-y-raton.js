@@ -4,6 +4,16 @@ addEventListener('keydown', e => {
   if (ED.on) return; // el editor tiene sus propias teclas (editor/editor.js)
   // con el panel de admin abierto se puede seguir andando (para ver los ajustes en movimiento), salvo escribiendo en él
   if (menuOpen && !(panelEl === adminEl && !/^(SELECT|TEXTAREA)$/.test(e.target.tagName))) return;
+  if (
+    e.code === 'KeyV' &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.target.closest?.('input,textarea,select,[contenteditable]')
+  ) {
+    if (!e.repeat) lumbreElegir(!LUMBRE.on, true);
+    return;
+  }
   if (e.code === 'Tab') e.preventDefault();
   // Shift: la habilidad de movilidad equipada (un dash o un esquive)
   if (!e.repeat && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) moveKey();

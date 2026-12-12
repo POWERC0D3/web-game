@@ -461,3 +461,78 @@ function drawVox(ctx, model, ang, tilt = -0.42) {
       ctx.stroke();
     }
 }
+
+// Lumbre: una vista siempre sale del modelo de vóxeles, nunca de girar el
+// fotograma previo. En las tarjetas, 26 píxeles de arte se muestran a 52.
+const VOX_HOJAS = new Map(),
+  VOX_ULTIMO = new WeakMap();
+function voxIndice(ang, n) {
+  return ((Math.round((ang * n) / TAU) % n) + n) % n;
+}
+function voxLienzo(lado) {
+  const c = document.createElement('canvas');
+  c.width = c.height = lado;
+  return c.getContext('2d', { willReadFrequently: true });
+}
+// Una única silueta rodea la proyección completa. Alfa binaria para evitar
+// bordes borrosos. Nunca se amplía el contorno recién añadido.
+function voxRecortar(datos, n) {
+  for (let i = 3; i < datos.length; i += 4) datos[i] = datos[i] >= 128 ? 255 : 0;
+  for (let i = 3; i < datos.length; i += 4) {
+    if (datos[i]) continue;
+    const x = (i >> 2) % n;
+    if (
+      (x > 0 && datos[i - 4] === 255) ||
+      (x < n - 1 && datos[i + 4] === 255) ||
+      datos[i - 4 * n] === 255 ||
+      datos[i + 4 * n] === 255
+    ) {
+      datos[i - 3] = 21;
+      datos[i - 2] = 22;
+      datos[i - 1] = 43;
+      datos[i] = 1;
+    }
+  }
+  for (let i = 3; i < datos.length; i += 4) if (datos[i] === 1) datos[i] = 255;
+}
+function voxVista(ctx, model, ang, tilt = -0.42) {
+  if (!LUMBRE.on) {
+    VOX_ULTIMO.delete(ctx);
+    drawVox(ctx, model, ang, tilt);
+    return;
+  }
+  const tarjeta = ctx.canvas.width === 104,
+    lado = tarjeta ? 26 : 75,
+    pasos = tarjeta ? 80 : 144;
+  const indice = voxIndice(ang, pasos),
+    prev = VOX_ULTIMO.get(ctx);
+  if (prev?.model === model && prev.indice === indice && prev.tilt === tilt) return;
+  // Solo las tarjetas reutilizan la vuelta entera. La vista ampliada
+  // conserva un fotograma. Ambas usan la misma rejilla de píxeles al volver.
+  let hoja = VOX_HOJAS.get(model);
+  if (tarjeta && (!hoja || hoja.tilt !== tilt)) {
+    if (VOX_HOJAS.size >= 40) VOX_HOJAS.delete(VOX_HOJAS.keys().next().value);
+    const atlas = document.createElement('canvas');
+    atlas.width = 10 * lado;
+    atlas.height = 8 * lado;
+    hoja = { tilt, ctx: atlas.getContext('2d'), listos: new Uint8Array(pasos) };
+    VOX_HOJAS.set(model, hoja);
+  }
+  const x = tarjeta ? (indice % 10) * lado : 0,
+    y = tarjeta ? Math.floor(indice / 10) * lado : 0;
+  const tmp = prev?.tmp ?? voxLienzo(lado);
+  if (!tarjeta || !hoja.listos[indice]) {
+    drawVox(tmp, model, (indice * TAU) / pasos, tilt);
+    const img = tmp.getImageData(0, 0, lado, lado);
+    voxRecortar(img.data, lado);
+    if (tarjeta) {
+      hoja.ctx.putImageData(img, x, y);
+      hoja.listos[indice] = 1;
+    } else tmp.putImageData(img, 0, 0);
+  }
+  const W = ctx.canvas.width;
+  ctx.clearRect(0, 0, W, W);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tarjeta ? hoja.ctx.canvas : tmp.canvas, x, y, lado, lado, 0, 0, W, W);
+  VOX_ULTIMO.set(ctx, { model, indice, tilt, tmp });
+}

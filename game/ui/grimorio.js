@@ -103,11 +103,14 @@ function showInv(ab, slot) {
 function invLoop(now) {
   if (!invOpen) return;
   const t = now / 1000;
-  for (const ic of iconCanvases) drawVox(ic.ctx, ic.m, t * 1.1 + ic.ph);
+  for (const ic of iconCanvases) voxVista(ic.ctx, ic.m, t * 1.1 + ic.ph);
   const big = document.getElementById('invBig').getContext('2d');
-  if (invMode === 'char') drawVox(big, VOX['char_' + CHARS[charSel].id], t * 0.8, -0.2);
-  else if (invSel) drawVox(big, VOX[invSel], t * 0.8, -0.38);
-  else big.clearRect(0, 0, big.canvas.width, big.canvas.height);
+  if (invMode === 'char') voxVista(big, VOX['char_' + CHARS[charSel].id], t * 0.8, -0.2);
+  else if (invSel) voxVista(big, VOX[invSel], t * 0.8, -0.38);
+  else {
+    VOX_ULTIMO.delete(big);
+    big.clearRect(0, 0, big.canvas.width, big.canvas.height);
+  }
   invRaf = requestAnimationFrame(invLoop);
 }
 // el grimorio solo se abre junto al dado y los personajes ante la vidriera

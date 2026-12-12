@@ -521,7 +521,7 @@
      throw new TypeError('Ink Studio needs a canvas or OffscreenCanvas');
 --- a/src/webgl/shaders.mjs
 +++ b/src/webgl/shaders.mjs
-@@ -35,6 +35,103 @@
+@@ -35,6 +35,103 @@ uniform highp sampler2D u_relight;
  vec4 relightAt(int row) { return texelFetch(u_relight, ivec2(row & 511, row >> 9), 0); }
  `;
  
@@ -625,7 +625,7 @@
  export function splatShaderSources(ascii, sampleCoverage, {
    water = false, airPockets = false, layered = false, atlas = false, portal = false, instances = false,
    contributions = false, masked = false, textured = false, layeredGlass = false, coverageRules, materialStyles = false,
-@@ -69,6 +166,10 @@
+@@ -69,6 +166,10 @@ uniform mat4 u_view, u_proj;
  uniform bool u_geometryDepth;
  uniform vec2 u_viewport;
  uniform float u_focal, u_time, u_scale, u_snap, u_dilate, u_near, u_ortho, u_idx;
@@ -636,7 +636,7 @@
  uniform bool u_motionCadence, u_motionWind;
  uniform vec4 u_effectTimes, u_effectWind;
  uniform vec2 u_waterAndRainTime, u_rainWind; uniform float u_emissiveWind;
-@@ -85,7 +186,7 @@
+@@ -85,7 +186,7 @@ ${optical ? `uniform highp sampler2D u_optical;
  flat out vec4 v_optical;
  flat out vec3 v_scatterTint, v_reflectTint;
  flat out float v_opticalFog;` : ''}
@@ -645,7 +645,7 @@
  uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
  uniform vec4 u_sh[16]; uniform int u_shn;
  uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
-@@ -112,7 +213,7 @@
+@@ -112,7 +213,7 @@ ${gaussianMath.glsl}` : ''}
  ${portal ? 'flat out vec3 v_portalDepth;' : ''}
  ${!portal || layeredGlass || depthMeshProxy ? 'flat out float v_ownerDepth;' : ''}
  ${cutaway ? 'flat out vec4 v_sectionSample;' : ''}
@@ -654,7 +654,7 @@
  ${water && !portal ? 'flat out float v_waterAxial;' : ''}
  ${environment ? 'flat out float v_envAxial;' : ''}
  ${ascii ? ascii.vsDecl : ''}// Inked detail (an option, off unless asked for): a dab may carry a 4 by 4 picture of the surface under it. Its two half-axes are
-@@ -170,6 +271,7 @@
+@@ -170,6 +271,7 @@ void main(){
      v_coverage = int(a_contourStyle.y);
      v_as = a_contourStyle.z;
      v_ast = a_contourStyle.w;
@@ -662,7 +662,7 @@
      v_ownerDepth = 0.0;
      v_fm = v_ft = vec4(0.0);
      v_fk = -1.0;
-@@ -219,6 +321,41 @@
+@@ -219,6 +321,41 @@ void main(){
    v_footprintStyle=vec2(footprintId,footprintSettings.x);
    ` : ''}
    vec3 pos = t0.xyz; float alpha = t0.w;
@@ -704,7 +704,7 @@
    if (alpha <= 0.0 || (!u_preserveSceneY && pos.y < -30.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (what is put away is put far below: it is not drawn from there)
    mat3 cov = mat3(t1.x, t1.y, t1.z,  t1.y, t2.x, t2.y,  t1.z, t2.y, t2.z);
    ${instances ? `if (a_instance != 0) {
-@@ -264,8 +401,12 @@
+@@ -264,8 +401,12 @@ void main(){
      v_pbrPigment.rgb=vec3(albedo>>16,(albedo>>8)&255,albedo&255)/255.0;
    }
    ` : ''}
@@ -718,7 +718,7 @@
    ${sampleCoverage ? 'if (!sampleCoverageVisible(kraw, u_sampleWithdrawal)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }' : ''}
    float ph = t3.x, sp = t3.y, rg = t3.z, ex = t3.w, sc = u_scale;
    bool snap = false, stat = a_index < u_dyn.x || a_index >= u_dyn.y, pv = (flags & 8) != 0, green = (flags & 2) == 0 && color.g - max(color.r, color.b) > 0.06, veg = green || (flags & 6) == 0 && color.b - color.g > 0.15 && color.r - color.g > 0.08, fire = false;   // what grows: green things, and the purple grass
-@@ -283,7 +424,7 @@
+@@ -283,7 +424,7 @@ void main(){
      else if (veg && eco.b > hb * 0.8 + 0.1 && up < 1.2) { float lm = dot(color, vec3(0.3, 0.59, 0.11)); veg = false; green = false; color = lm < 0.45 ? vec3(0.54, 0.52, 0.58) : lm < 0.62 ? vec3(0.56, 0.77, 0.96) : vec3(0.96, 0.95, 0.92); }   // rime on the grass
    }
    bool fabric = (kraw & 6144) == 4096;
@@ -727,7 +727,7 @@
    float bendTime = fabric && u_motionCadence ? u_effectTimes.y : foliageTime;
    float fallTime = u_motionCadence ? ((kraw & 8192) != 0 ? u_waterAndRainTime.y : u_effectTimes.z) : u_time;
    float flickerTime = u_motionCadence ? u_effectTimes.w : u_time;
-@@ -315,6 +456,17 @@
+@@ -315,6 +456,39 @@ void main(){
    else if (kind == 15) { float pr = fract(foliageTime * sp / rg + ph); pos.y -= pr * rg; pos.x += sin(pr * 11.0 + ph * 40.0) * ex; pos.z += cos(pr * 7.0 + ph * 23.0) * ex * 0.6;   // flutter down: a leaf or a flake, swinging as it falls
                           alpha *= smoothstep(0.0, 0.05, pr) * (1.0 - smoothstep(0.92, 1.0, pr)); }
    else if (kind == 14) { float hg = max(0.0, pos.y - ex); pos.x += rg * hg * sin(foliageTime * sp + ph); pos.z += rg * 0.6 * hg * sin(foliageTime * sp * 0.73 + ph * 1.7); }   // sways as a whole from its foot (a placed copy: ex is where its foot is)
@@ -735,6 +735,28 @@
 +  // vaivén con ráfagas en la dirección del viento y se aparta a su paso. rg = cuánto se mueve (más arriba, más). Mismas
 +  // cuentas que tenía la CPU; a más de ~15 u del personaje se queda quieta (fuera de la pantalla). También la hierba de las
 +  // celdas de terreno: marca de fondo (-71), tipo 0 y rg > 0; ex = altura de su pie menos 0,15 (en la isla, 0)
++  // Lumbre: cambiar los tres ejes de la gaussiana con S·cov·S.
++  // La escala conserva el centro; solo el viento desplaza las puntas.
++  if (u_sty0.x > 1.5 && kind == 0) {
++    bool hoja = ph <= -73.0 && ph >= -74.0;
++    bool hierba = rg > 0.0 && (ph == -71.0 || (float(a_index) >= u_grass.z && float(a_index) < u_grass.w));
++    if (ph <= -77.0 && ph >= -78.0) {
++      // Segunda silueta horneada al modelar, compartida por todas las copias.
++      float punta = -77.0-ph;
++      pos += t3.yzw;
++      pos.xz += vec2(0.047,0.021)*punta*punta*sin(islaPaso(u_time)*1.1 + pos.z*0.52)*u_grass.x*u_grass.y;
++    }
++    if (hoja && u_grass.x > 0.0) {
++      // La raíz queda quieta. La amplitud crece hacia la punta.
++      float h = -73.0-ph;
++      float onda = sin(islaPaso(u_time)*1.32 + dot(pos.xz,vec2(0.56,0.32)));
++      pos.xz += vec2(0.039,0.016)*h*h*onda*u_grass.x*u_grass.y;
++    }
++    if (hoja || hierba) {
++      vec3 k = hoja ? vec3(1.19, 0.89, 1.19) : vec3(1.08, 1.16, 1.08);
++      cov[0] *= k * k.x; cov[1] *= k * k.y; cov[2] *= k * k.z;
++    }
++  }
 +  if (u_grass.x > 0.0 && rg > 0.0 && (float(a_index) >= u_grass.z && float(a_index) < u_grass.w || ph == -71.0 && kind == 0)) {
 +    vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = islaPaso(u_time);
 +    float gon = u_grass.x * (1.0 - smoothstep(15.0, 16.0, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
@@ -745,7 +767,7 @@
    if ((flags & 2) != 0 && (kind == 1 || (kind == 7 && ex != -7.0))) alpha *= 1.0 - u_emissiveWind;
    if ((flags & 32) != 0) { float gt = (u_time - u_born.x) * u_born.y; if (u_born.w > 0.0) gt = mod(gt, u_born.w); float gs = clamp((gt - ex) / u_born.z, 0.0, 1.0);   // born: not there till its time, then it grows to its size
                             if (gs <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } sc *= gs * (2.0 - gs); }
-@@ -425,6 +577,7 @@
+@@ -425,6 +599,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
    v_gaussianGain = filtered ? 1.0 : -1.0;
    v_gaussianX = v_gaussianY = v_gaussianZ = vec4(0.0);
    ` : ''}
@@ -753,7 +775,7 @@
    float iz = -1.0 / cam.z;
    vec2 lim = 1.3 * 0.5 * u_viewport / u_focal;
    float tx = ${gaussianFilter ? 'filtered ? cam.x : ' : ''}clamp(cam.x * iz, -lim.x, lim.x) / iz;
-@@ -436,6 +589,7 @@
+@@ -436,6 +611,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
    ${engraving ? engravingVertex : ''}
    ${marks ? markVertex : ''}
    mat3 c2 = T * cov * transpose(T);
@@ -761,7 +783,7 @@
    ${sharedContours ? `
    if (u_contourStage == 1) {
      vec2 center = clip.xy / clip.w;
-@@ -450,6 +604,7 @@
+@@ -450,6 +626,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
      gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
      return;
    }` : ''}
@@ -769,7 +791,7 @@
    float variance = continuous ? ${variance} * u_materialGridScale * u_materialGridScale : u_dilate;
    ${gaussianFilter ? `
    if (filtered) {
-@@ -467,6 +622,11 @@
+@@ -467,6 +644,11 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
      if (mod(u_gaussianFilter.y,2.0)>0.5 || u_gaussianFilter.y==4.0)
        v_gaussianGain=gaussianOpacity(vec3(c2[0][0],c2[0][1],c2[1][1]),variance);
    }` : ''}
@@ -781,7 +803,7 @@
    float A = c2[0][0] + variance, B = c2[0][1], C = c2[1][1] + variance;
    ${stableDetail ? `
    v_detailTexture = 1.0;
-@@ -571,7 +731,9 @@
+@@ -571,7 +753,9 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
    vec2 extN = ext * 2.0 / u_viewport;
    if (any(greaterThan(abs(ndc) - extN, vec2(1.0)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
    v_d = a_corner * ext;
@@ -791,7 +813,7 @@
    if (${instances ? 'a_instance == 0 && ' : ''}u_fineOn > 0.5 && plain && color == colorF) {   // (a dab that has been recoloured since it was baked, by anything, is drawn plain)
      ivec2 fq = ivec2((a_index & 511) * 3, row); vec4 f1 = texelFetch(u_fine, fq + ivec2(1, 0), 0), f2 = texelFetch(u_fine, fq + ivec2(2, 0), 0);
      if (f2.w > 0.5 && f1.w == t1.w) { vec3 pu = T * (FM * f1.xyz) * sc, pw = T * (FM * f2.xyz) * sc; float dt = pu.x * pw.y - pw.x * pu.y;
-@@ -579,6 +741,7 @@
+@@ -579,6 +763,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
          ${stableDetail ? `if (u_detailTexture.y > u_detailTexture.x) v_detailTexture =
            detailWeight(u_detailTexture,detailTexturePixels(pu.xy,pw.xy,u_materialGridScale));` : ''}
          v_fm = vec4(pw.y, -pw.x, -pu.y, pu.x) / dt; v_ft = texelFetch(u_fine, fq, 0); v_fk = fogk; } } }
@@ -799,7 +821,7 @@
    ${materialStyles ? `
    int styleCode = int(v_pixelStyle.y);
    if (!plain || color != colorF || v_lit > 0.0 ||
-@@ -587,11 +750,79 @@
+@@ -587,11 +772,124 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
    v_pixelFog = fogk;` : ''}
    ${facingColors ? `facingVertex(color == colorF ? record : -1, FM, u_view,
      alpha >= 1.0 && v_depth >= 0.0, fogk);` : ''}
@@ -819,6 +841,46 @@
 +    }
 +    else if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
 +    else {
++      // Tintas por material, antes de las luces locales. Las masas se
++      // anclan al mundo y las puntas heredan la altura dentro de su copa.
++      if (u_sty0.x > 1.5 && cls < 1.5 && kind == 0) {
++        bool hoja = ph <= -73.0 && ph >= -74.0;
++        bool verde = color0.g > color0.r*1.08 && color0.g > color0.b*0.88 && color0.g > 0.055;
++        bool pino = color0.r < 0.15 && verde && color0.g < 0.26;
++        if (wat) {
++          color = mix(vec3(0.045,0.17,0.29), vec3(0.21,0.64,0.69), smoothstep(0.08,0.74,l));
++        } else if (ph <= -77.0 && ph >= -78.0) {
++          float h = -77.0-ph;
++          float borde = smoothstep(0.035,0.16,length(t3.yw));
++          float v = 0.2*h + borde*0.25 + 0.21*smoothstep(0.055,0.2,l);
++          color = mix(vec3(0.044,0.12,0.158),vec3(0.20,0.57,0.40),v);
++          color += vec3(0.19,0.12,0.01)*smoothstep(0.44,0.6,v);
++        } else if (hoja || (verde && l < 0.68)) {
++          float h = hoja ? (-ph-73.0) : clamp(rg,0.0,1.0);
++          float masa = sin(pos.x*1.6 + pos.z*0.7) + sin(pos.z*2.7-pos.x*0.45);
++          float v = clamp(0.14 + 0.58*l + 0.095*h + 0.061*masa, 0.0, 1.0);
++          if (pino && cls > 0.5) {
++            // Escamas agrupadas en pisos de ramas, también en los pinos antiguos.
++            float piso = pos.y * 2.45 + 0.11*masa;
++            v = 0.12 + 0.74*l + 0.065*masa + 0.105*smoothstep(0.0,0.86,fract(piso)) + h*0.09;
++          }
++          float banda = floor(v*6.0+0.5)/6.0;
++          v = mix(v,banda,0.56);
++          vec3 bosque = mix(vec3(0.042,0.105,0.15), vec3(0.19,0.46,0.335), smoothstep(0.0,0.48,v));
++          color = mix(bosque,vec3(0.73,0.81,0.37),smoothstep(0.39,0.92,v));
++          if (cls < 0.5 && rg > 0.0) {
++            // Las briznas se leen como manchas a distancia, sin perder las flores.
++            float lejos = smoothstep(3.0,13.0,length(pos-u_styEye.xyz));
++            vec3 prado = mix(vec3(0.13,0.31,0.25),vec3(0.51,0.64,0.29),smoothstep(-1.6,1.9,masa));
++            color = mix(color,prado,lejos*0.68);
++          }
++        } else if (ph == -75.0) {
++          color = mix(color,mix(vec3(0.12,0.13,0.24),vec3(0.97,0.83,0.69),l),0.38);
++        } else if (ph == -76.0) {
++          color = mix(vec3(0.29,0.12,0.1),vec3(1.0,0.77,0.32),smoothstep(0.08,0.78,l));
++        }
++        l = dot(color,vec3(0.299,0.587,0.114));
++      }
 +      color = max(mix(vec3(l), color, wat ? 1.0 : cls < 0.5 ? u_sty0.y : cls > 1.5 && cls < 2.5 ? u_sty0.w : u_sty0.z), 0.0);   // saturación por clase (el agua conserva su azul)
 +      color *= wat ? 1.0 : cls < 0.5 ? 1.0 - u_sty2.x : 1.0 + u_sty2.y;   // separación por brillo
 +      if (cls > 1.5 && cls < 2.5) color *= u_sty1.w;   // realce del personaje
@@ -836,6 +898,11 @@
 +          if (wet > 0.0) { float f2 = clamp(1.0 - dd / (L.w * 2.6), 0.0, 1.0); vec3 Rf = reflect(-d / dd, vec3(0.0, 1.0, 0.0));
 +            spec += u_styLc[k].rgb * u_styLc[k].w * pow(max(dot(Rf, V), 0.0), 90.0) * f2 * 1.6; } }
 +        color = alb * u_styAmb.rgb + alb * min(lit, vec3(1.4)) + min(spec, vec3(1.2)) * wet * u_styFx.x;
++        // Rebote de los faroles sobre materiales oscuros y reflejo rasante del agua.
++        if (u_sty0.x > 1.5) {
++          color += min(lit, vec3(1.0)) * (0.084 - 0.047 * clamp(l,0.0,1.0));
++          if (wat) color += vec3(0.08,0.16,0.18) * u_styAmb.rgb * pow(1.0-abs(V.y),3.0);
++        }
 +        if (u_styFx.z > 0.0 && wat) { float t = u_styEye.w, q = sin(pos.x * 9.0 + t * 1.7) + sin(pos.z * 8.3 - t * 1.3) + sin((pos.x + pos.z) * 6.1 + t * 2.1);
 +          color += (u_styAmb.rgb + lit) * vec3(0.55, 0.85, 1.0) * pow(1.0 - abs(sin(q * 1.3)), 6.0) * u_styFx.z; }
 +      }
@@ -881,18 +948,35 @@
  }`;
    const SPLAT_FS = `#version 300 es
  precision highp float; precision highp int;
-@@ -618,8 +849,8 @@
+@@ -618,8 +916,8 @@ uniform mat4 u_view;
  uniform vec4 u_fogp;
  uniform float u_near;
  uniform bool u_geometryDepth;` : ''}
 -in float v_gl; in float v_as; in float v_ast;
 -${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard;
 +in float v_gl; in float v_as; in float v_ast; in float v_islaHero;
-+${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard, u_islaTrama;
++${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard, u_islaTrama; uniform vec4 u_sty0;
  flat in vec4 v_fm; flat in vec4 v_ft; flat in float v_fk; flat in float v_lit; flat in float v_ix; uniform vec3 u_fpal[${scenePaletteSize}]; uniform vec3 u_fog;
  ${materialStyles || pbr || gaussianFilter ? 'uniform float u_materialGridScale;' : ''}
  ${materialStyles ? `flat in vec4 v_pixelStyle; flat in float v_pixelFog;
-@@ -831,6 +1062,11 @@
+@@ -684,6 +982,16 @@ void main(){
+   ${surfaceOrder ? 'gl_FragDepth = gl_FragCoord.z;' : ''}
+   ${spriteReconstruction ? 'if(!spriteGeometry(v_spriteLod,gl_FragCoord.xy*u_spriteLodGrid))discard;' : ''}
+ ${ascii ? ascii.fsMain : ''}  float power = -0.5 * (v_conic.x * v_d.x * v_d.x + v_conic.z * v_d.y * v_d.y) - v_conic.y * v_d.x * v_d.y;
++  // Lumbre: huella de pincel para splats opacos. Completamos el cuadrado
++  // de la cónica para obtener dos distancias en su propia escala. La
++  // norma de octógono evita giros bruscos de eje en splats casi esféricos.
++  if (u_sty0.x > 1.5 && v_color.a >= 0.99 && v_conic.x > 0.00001) {
++    float x = dot(v_conic.xy,v_d);
++    float xx = x*x/v_conic.x;
++    float yy = max(0.0,-2.0*power-xx);
++    float oct = max(max(xx,yy),0.54*(xx+yy)+1.08*sqrt(xx*yy));
++    power = mix(power,-0.5*oct,0.78);
++  }
+   ${gaussianFilter ? `
+   bool areaSample = u_gaussianFilter.y == 4.0 && v_gaussianX.w > 0.0;
+   if (v_gaussianX.x>0.0 && u_gaussianFilter.y!=4.0) {
+@@ -831,6 +1139,11 @@ ${ascii ? ascii.fsMain : ''}  float power = -0.5 * (v_conic.x * v_d.x * v_d.x +
    }` : ''}
    ${footprints ? 'if(shaped) a=min(.99,g);' : ''}
    ${stableDetail ? 'a *= v_detailGeometry;' : ''}
@@ -904,7 +988,7 @@
    if (a < ${gaussianFilter ? '(v_gaussianGain>=0.0 && (mod(u_gaussianFilter.y,2.0)>0.5 || u_gaussianFilter.y==4.0) ? 0.0000152587890625 : 0.004)' : '0.004'}) discard;
    ${coverageFilter ? `if(u_filterMatte){
      o=vec4(vec3(filterSoftness(int(v_ix))*a),a);od=vec4(0);oa=vec4(0);
-@@ -928,7 +1164,7 @@
+@@ -928,7 +1241,7 @@ ${gaussianMaterials ? gaussianMaterialCoverage : ''}
      od.r = clamp((axial - u_surfaceRange.x) / (u_surfaceRange.y - u_surfaceRange.x), 0.0, 1.0) * a2;
      return;
    }` : ''}
@@ -913,7 +997,7 @@
  }`;
    return { vertex: SPLAT_VS, fragment: SPLAT_FS };
  }
-@@ -1104,6 +1340,44 @@
+@@ -1104,6 +1417,53 @@ bool constrainPalette(ivec2 p, vec3 inputColor, out vec3 color) {
  }`;
  }
  
@@ -951,14 +1035,23 @@
 +    float wq; vec3 nq = islaNrmEn(p + d * 2, wq); float s = wq * smoothstep(0.2, 0.7, dot(nq, n0)); n += nq * s; w += s; }
 +  n = normalize(n); w = w0;
 +  float d = dot(n, u_islaSol.xyz) * 0.5 + 0.5, b = floor(d * u_islaSol2.y + 0.5) / u_islaSol2.y;
++  // Lumbre: penumbra índigo, luz rasante de miel y luz de luna azul.
++  if (u_islaSol2.z > 0.5) {
++    float dia = 1.0 - u_islaSol2.w;
++    float sol = 0.45*smoothstep(0.43,0.5,d) + 0.55*smoothstep(0.69,0.76,d);
++    vec3 directo = mix(vec3(0.91,1.07,1.32),vec3(1.33,1.18,0.96),dia);
++    vec3 sombra = vec3(0.67,0.78,0.99);
++    vec3 cielo = vec3(0.05,0.072,0.115) * max(0.0,n.y);
++    return mix(c, c*mix(sombra,directo,sol)+cielo, clamp(w*u_islaSol2.x,0.0,1.0));
++  }
 +  return c * mix(1.0, mix(1.0 - u_islaSol2.x * 0.45, 1.0 + u_islaSol2.x * 0.25, b), w);
 +}
-+` + glsl.replace(luz, 'vec3 native = islaLuzPx(pixelNative(p), p);').replace(borde, 'if (u_islaSolo < 0.5 && coverage > 0.0 && (coverage < 1.0 ||').replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
++` + glsl.replace(luz, 'vec3 native = islaLuzPx(pixelNative(p), p);').replace(borde, 'if (u_islaSolo < 0.5 && coverage > 0.0 && (coverage < 1.0 ||').replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaSol2.z > 0.5 ? 0.34 : 1.0) * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
 +}
  export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
    paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
    environment = false, emitterFog=false, relighting = false, packedTone = false, cutaway, facingColors = false,
-@@ -1575,7 +1849,7 @@
+@@ -1575,7 +1935,7 @@ vec3 refractContributions(ivec2 p, vec3 color) {
    vec3 shifted=rear?texelFetch(u_glassBack,source,0).rgb:texelFetch(u_scene,source,0).rgb;
    return clamp(color + (shifted-texelFetch(u_glassBack,p,0).rgb)*through,0.0,1.0);
  }` : ''}
@@ -967,7 +1060,7 @@
  ${marks ? markResolve : ''}
  ${paletteConstraints ? constraintGlsl(masked,marks) : ''}
  ${protectGaps ? detailFlagsGLSL : ''}
-@@ -1651,7 +1925,7 @@
+@@ -1651,7 +2011,7 @@ ${water || environment || relighting ? '      vec4 sl = texelFetch(u_sprLayer, p
    ${contributions ? '' : 'else {'}
  ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, c, constrained)) { g_constrained = true; return constrained; }' : ''}
      if (u_toneOn > 0.5) return toneAt(c, artPixel);
@@ -976,7 +1069,7 @@
      float th = (BAYER[(grid.x & 3) + ((grid.y & 3) << 2)] + 0.5) / 16.0 - 0.5;
      c = clamp(c + th * u_dither, 0.0, 1.0);
    ${contributions ? '' : '}'}
-@@ -1675,12 +1949,174 @@
+@@ -1675,12 +2035,217 @@ ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, pixelNativ
    return plainAt(p);
  }
  float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }
@@ -1119,19 +1212,62 @@
 +      far += clamp((du - dc - pe * (db < 0.995 ? max(dc - db, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((db - dc - pe * (du < 0.995 ? max(dc - du, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
 +      far = smoothstep(0.2, 0.6, far);
 +      float rx = dl + dr - 2.0 * dc, ry = du + db - 2.0 * dc, convex = (1.0 - far) * smoothstep(0.35, 0.9, max(rx, ry) / g) * step(0.0, (du - db) + (dl - dr));
-+      c = mix(c, c * vec3(1.31,1.26,1.19) + vec3(0.052,0.038,0.025), convex * u_t3a.z);
-+      c = mix(c, c * vec3(0.36,0.41,0.54), far * u_t3a.y); } }
++      if (u_t3a.x > 2.5) {
++        // Uniones y pliegues de contacto a partir de las mismas cuatro
++        // profundidades. Se descartan huecos grandes y superficies planas.
++        vec2 pliegue = -vec2(rx,ry)/g;
++        float junta = max(pliegue.x,pliegue.y);
++        float oclusion = smoothstep(0.10,0.72,junta)*(1.0-smoothstep(1.5,4.0,junta));
++        c *= 1.0 - vec3(0.22,0.18,0.11)*oclusion;
++        c = mix(c,c*vec3(1.24,1.18,1.12)+vec3(0.08,0.06,0.04),convex*u_t3a.z);
++        vec3 tinta = vec3(0.033,0.031,0.088)+c*vec3(0.24,0.27,0.41);
++        c = mix(c,tinta,far*u_t3a.y);
++      } else {
++        c = mix(c, c * 1.3 + 0.035, convex * u_t3a.z);
++        c = mix(c, c * 0.42, far * u_t3a.y);
++      } } }
 +  // brillo suave: lo muy luminoso de alrededor se derrama un poco (fuego, cristales, luces)
 +  if (u_styB.x > 0.0) { vec3 g = vec3(0.0);
-+    const ivec2 halo[8] = ivec2[8](ivec2(2,0),ivec2(-2,0),ivec2(0,2),ivec2(0,-2),ivec2(3,3),ivec2(-3,3),ivec2(3,-3),ivec2(-3,-3)); for (int k = 0; k < 8; k++) { vec3 s = islaRaw(p + halo[k]);
-+      g += s * smoothstep(0.69, 0.96, dot(s, vec3(0.299, 0.587, 0.114))) * (k < 4 ? 1.0 : 0.6); }
-+    c += g * (0.125 * u_styB.x); }
++    if (u_t3a.x > 2.5) {
++      const ivec2 halo[8] = ivec2[8](ivec2(2,0),ivec2(-2,0),ivec2(0,2),ivec2(0,-2),
++        ivec2(3,3),ivec2(-3,3),ivec2(3,-3),ivec2(-3,-3));
++      for (int k = 0; k < 8; k++) {
++        vec3 s = islaRaw(p+halo[k]);
++        g += s*smoothstep(0.69,0.96,dot(s,vec3(0.299,0.587,0.114)))*(k<4 ? 1.0 : 0.6);
++      }
++      c += g*(0.125*u_styB.x);
++    } else {
++    for (int k = 0; k < 12; k++) { float a = float(k) * 0.5236, r = k < 6 ? 2.0 : 4.0; vec3 s = islaRaw(p + ivec2(round(vec2(cos(a), sin(a)) * r)));
++      g += s * smoothstep(0.62, 0.95, dot(s, vec3(0.299, 0.587, 0.114))) * (k < 6 ? 1.0 : 0.6); }
++    c += g / 12.0 * u_styB.x; } }
 +  // haces de luz: un cono suave bajo cada farolillo (más con niebla o lluvia)
 +  if (u_styRc.w > 0.0) { vec2 fp = vec2(p) + 0.5;
 +    for (int k = 0; k < 8; k++) { vec4 R = u_styR[k]; if (R.w <= 0.0) continue; vec2 d = fp - R.xy; float down = -d.y;
 +      if (down <= 0.0 || down > R.z) continue; float w = abs(d.x) / (2.0 + down * 0.55);
 +      float f = (1.0 - smoothstep(0.55, 1.0, w)) * (1.0 - down / R.z) * smoothstep(0.0, 6.0, down);
 +      c += u_styRc.rgb * f * R.w * u_styRc.w * (0.8 + 0.2 * sin(fp.x * 0.9 + fp.y * 0.13)); } }
++  if (u_t3a.x > 2.5) {
++    // Atmósfera por distancia al plano de enfoque, independiente del mapa.
++    float dc = depthAt(p), noche = u_t3c.y;
++    float y = (float(p.y)+0.5)/float(textureSize(u_depth,0).y);
++    float h = smoothstep(-0.49,0.29,(y-0.5)*0.75-u_t3c.w*0.47);
++    vec3 cenit = mix(vec3(0.19,0.46,0.76),vec3(0.055,0.065,0.18),noche);
++    vec3 horizonte = mix(vec3(0.84,0.81,0.78),vec3(0.205,0.18,0.36),noche);
++    vec3 aire = mix(horizonte,cenit,h);
++    if (dc >= 0.99999) {
++      c = mix(c,aire,0.56);
++    } else {
++      float lejos = smoothstep(3.0, max(17.0, u_t3c.z*0.88),islaZ(dc)-u_t3c.z);
++      float valor = dot(c,vec3(0.299,0.587,0.114));
++      vec3 sombra = vec3(0.021,0.032,0.078)*(1.0-smoothstep(0.04,0.52,valor));
++      c = c*vec3(1.015,1.01,0.99)+sombra;
++      c -= 0.38*max(c-vec3(0.84),0.0);
++      c = mix(c,aire,lejos*0.24);
++      // Atenuar los extremos saturados sin apagar los tonos medios.
++      float pico = max(max(c.x,c.y),c.z);
++      c = mix(c,vec3(valor),0.075*smoothstep(0.65,0.99,pico));
++    }
++  }
 +  c = islaBruma(c, p);
 +  c = (c - 0.5) * u_sty1.y + 0.5;
 +  c *= u_sty1.x;

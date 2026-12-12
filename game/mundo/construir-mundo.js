@@ -59,6 +59,7 @@ async function buildWorld() {
   //@include construir/20-reservas-de-tecnicas.part.js
   await cargaPaso(CARGA_PASOS.length);
   return {
+    copasPino,
     GLR,
     charFl,
     fx0,

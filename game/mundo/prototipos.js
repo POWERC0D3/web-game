@@ -24,7 +24,10 @@ function proto(nombre, cat, hacer, opc = {}) {
 function protoDatos(nombre) {
   const p = PROTOS[nombre];
   if (!p) throw new Error(`No hay ningún prototipo «${nombre}».`);
-  if (!p.datos) protoConstruir(p);
+  if (!p.datos) {
+    protoConstruir(p);
+    lumbreMaterial(p);
+  }
   return p;
 }
 // azar propio de cada prototipo (sale igual siempre y no toca el azar con el que se construye la isla)
@@ -134,35 +137,40 @@ function protoChoque(p) {
 // pinos oscuros: la misma receta que los de la isla (construir/06-pinos.part.js), con 5 tamaños
 const PINO_ESC = [0.8, 0.9, 1, 1.1, 1.25];
 PINO_ESC.forEach((sc, v) =>
-  proto(`pino_${v + 1}`, 'árbol', ({ S, azar }) => {
-    const pine = { r: [9, 10, 11, 12] },
-      bark = { r: [16, 20, 17, 21] },
-      h = (2.0 + azar() * 1.1) * sc,
-      lean = [(azar() - 0.5) * 0.25, (azar() - 0.5) * 0.25];
-    S.tube(
-      [
-        [0, -0.05, 0],
-        [lean[0], h * 0.85, lean[1]]
-      ],
-      0.11 * sc + 0.03,
-      0.03,
-      bark,
-      { res: 0.045 }
-    );
-    const tiers = 4 + (azar() < 0.5 ? 1 : 0);
-    for (let k = 0; k < tiers; k++) {
-      const f = k / tiers,
-        y = h * (0.18 + f * 0.7),
-        r = (0.62 - f * 0.44) * sc * (0.9 + azar() * 0.25);
-      S.lathe(
-        [lean[0] * f + (azar() - 0.5) * 0.08, y, lean[1] * f + (azar() - 0.5) * 0.08],
-        h * 0.34 * (1 - f * 0.25),
-        [r, 0.02],
-        pine,
-        { res: 0.09, bump: [0.07, 5] }
+  proto(
+    `pino_${v + 1}`,
+    'árbol',
+    ({ S, azar }) => {
+      const pine = { r: [9, 10, 11, 12] },
+        bark = { r: [16, 20, 17, 21] },
+        h = (2.0 + azar() * 1.1) * sc,
+        lean = [(azar() - 0.5) * 0.25, (azar() - 0.5) * 0.25];
+      S.tube(
+        [
+          [0, -0.05, 0],
+          [lean[0], h * 0.85, lean[1]]
+        ],
+        0.11 * sc + 0.03,
+        0.03,
+        bark,
+        { res: 0.045 }
       );
-    }
-  })
+      const tiers = 4 + (azar() < 0.5 ? 1 : 0);
+      for (let k = 0; k < tiers; k++) {
+        const f = k / tiers,
+          y = h * (0.18 + f * 0.7),
+          r = (0.62 - f * 0.44) * sc * (0.9 + azar() * 0.25);
+        S.lathe(
+          [lean[0] * f + (azar() - 0.5) * 0.08, y, lean[1] * f + (azar() - 0.5) * 0.08],
+          h * 0.34 * (1 - f * 0.25),
+          [r, 0.02],
+          pine,
+          { res: 0.09, bump: [0.07, 5] }
+        );
+      }
+    },
+    { material: 'conífera' }
+  )
 );
 // rocas facetadas: la misma receta que las de la isla (construir/09-rocas.part.js). [radio, ¿con musgo?]
 const ROCA_TIPOS = [

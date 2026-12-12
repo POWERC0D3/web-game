@@ -367,16 +367,21 @@ proto('huer_astrolabio', 'decoración', ({ S, B, P, azar }) => {
   }
 });
 // el aro que gira (aparte, para moverlo desde el paso del mapa)
-proto('huer_aro', 'decoración', ({ S }) => {
-  const ax = [
-    [1, 0, 0],
-    [0, Math.cos(0.42), -Math.sin(0.42)],
-    [0, Math.sin(0.42), Math.cos(0.42)]
-  ];
-  S.torus([0, 0, 0], 1.42, 0.05, HUE_LATON, { res: 0.03, ax });
-  S.ball([1.42, 0, 0], 0.14, { r: [PA.laton3, PA.laton4] }, { res: 0.02 });
-  S.ball([-1.42, 0, 0], 0.09, { r: [PA.verdin3, PA.salvia6] }, { res: 0.02 });
-});
+proto(
+  'huer_aro',
+  'decoración',
+  ({ S }) => {
+    const ax = [
+      [1, 0, 0],
+      [0, Math.cos(0.42), -Math.sin(0.42)],
+      [0, Math.sin(0.42), Math.cos(0.42)]
+    ];
+    S.torus([0, 0, 0], 1.42, 0.05, HUE_LATON, { res: 0.03, ax });
+    S.ball([1.42, 0, 0], 0.14, { r: [PA.laton3, PA.laton4] }, { res: 0.02 });
+    S.ball([-1.42, 0, 0], 0.09, { r: [PA.verdin3, PA.salvia6] }, { res: 0.02 });
+  },
+  { material: 'latón' }
+);
 // la escalera de madera, apoyada (sube hacia -z): dos largueros y travesaños, con una cuerda atada arriba
 proto('huer_escalera', 'decoración', ({ S }) => {
   const A = [0, 0, 0],

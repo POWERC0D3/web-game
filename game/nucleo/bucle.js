@@ -278,8 +278,8 @@ function frame(now) {
     sortHold: Math.abs(giroOrden) > 1e-4 ? 1 : GFX.sort,
     sortTurn: giroOrden * (globalThis.__inkAdelanto ?? -1.5), // (medido: 1,5 fotogramas, con este signo)
     sortKey: 'distancia', // (el orden de los splats, por distancia a la cámara y con tramos fijos: no se recolocan al girar)
-    nativeOnly: estiloNuevo(), // (estilo nuevo: sin la pasada 2×2; visual/estilo.js)
-    trama: estiloNuevo() && ESTILO.nuevo.trama, // (estilo nuevo: lo transparente, con tramado en vez de mezcla)
+    nativeOnly: lumbreActiva() || estiloNuevo(),
+    trama: !lumbreActiva() && estiloNuevo() && ESTILO.nuevo.trama,
     edgeSamples: true, // (la pasada 2×2 solo cerca de las siluetas contra el cielo, que es donde se usa)
     softSkip: 2, // (lo blando y transparente de más de 2 px, como nubes y niebla, no va en la pasada de 2×2)
     prepass: true, // (el motor calcula cada splat una vez por fotograma y las dos pasadas lo leen: engine/src/webgl/pipeline.mjs)
@@ -307,7 +307,7 @@ function frame(now) {
     style: estiloFrame(t),
     dens: calorFrame()
   };
-  renderer.render(G.world, fr);
+  lumbreDibujar(renderer, G.world, fr);
   perfGpuEnd(gq);
   depGpuEnd(dq);
   depDibujo(changed.length);

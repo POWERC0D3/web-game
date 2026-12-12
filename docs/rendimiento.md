@@ -573,3 +573,29 @@ Huerto, junto a un peral, estilo de siempre. Dos medidas (`herramientas-claude/e
   px/fotograma a 0,34°/fotograma y 17.600 → 9.100 a 1,15°/fotograma (clave fija + reordenar cada fotograma al girar +
   ordenar con la cámara adelantada 1,5 fotogramas). Probado y descartado: histéresis por splat (sin mejora clara).
 - Coste: ordenar pasa de ~13,5 a ~14,8 ms en los hilos (la raíz cuadrada de la distancia), fuera del hilo principal.
+
+## Lumbre en WebGL (12 de diciembre de 2026)
+
+Muestra de desarrollo con Chrome oculto, ventana de 1280 × 800. Se alternó Original y Lumbre
+en la misma sesión, con el primer personaje y la cámara fija en cada toma. Se pidió cielo despejado.
+Los tiempos de GPU son los de `perfSummary(90)`, en ms por fotograma. No se congelaron viento,
+animaciones ni transiciones meteorológicas. Las diferencias pequeñas pueden ser ruido.
+
+| Escena | Hora | Distancia | Original | Lumbre |
+| --- | ---: | ---: | ---: | ---: |
+| Isla | 12 | 13 | 4,23 | 4,08 |
+| Isla | 23 | 13 | 4,20 | 4,07 |
+| Isla, detalle de la capa | 15 | 2,4 | 3,66 | 3,99 |
+| Huerto | 12 | 18 | 6,57 | 5,86 |
+| Templo | 12 | 70 | 4,69 | 4,27 |
+| Amapolas | 16 | 17 | 3,14 | 3,01 |
+
+La vista cercana resultó más cara con Lumbre. El ahorro de la pasada nativa depende de la escena.
+La primera toma de la isla también registró un aumento de CPU de 3,85 a 4,82 ms.
+
+En el grimorio, se midió aparte el tiempo de ejecutar en JavaScript 20 dibujos del conjunto de
+tarjetas, con incrementos de 0,08 radianes y una segunda vuelta sobre esos mismos ángulos. Con
+las 29 habilidades, la segunda vuelta costó 7,90 ms por conjunto en Original y 0,17 ms en Lumbre.
+Con los ocho retratos, la primera serie en Lumbre costó 6,90 ms frente a 3,24 ms en Original.
+La segunda costó 0,04 frente a 3,14 ms. La prueba excluye la vista grande y la composición final
+del navegador. La caché se llena conforme se piden vistas.

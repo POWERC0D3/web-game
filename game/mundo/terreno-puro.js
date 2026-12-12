@@ -80,7 +80,15 @@ function splatsCopiar(S, n, D, q0, A, pos, vis, capa) {
     D[q + 10] = b20 * a20 + b21 * a21 + b22 * a22;
     D[q + 11] = S[o + 11] + capa; // (la capa, en los bits 16–19: ver visual/capas.js)
     D[q + 12] = S[o + 12]; // (la marca del prototipo: agua…)
-    D[q + 13] = D[q + 14] = D[q + 15] = 0;
+    if (S[o + 12] <= -77 && S[o + 12] >= -78) {
+      // Dirección de la rama en espacio local. Transformar como vector, sin traslación.
+      const dx = S[o + 13],
+        dy = S[o + 14],
+        dz = S[o + 15];
+      D[q + 13] = a00 * dx + a01 * dy + a02 * dz;
+      D[q + 14] = a10 * dx + a11 * dy + a12 * dz;
+      D[q + 15] = a20 * dx + a21 * dy + a22 * dz;
+    } else D[q + 13] = D[q + 14] = D[q + 15] = 0;
   }
 }
 // cuántos splats saldrán como mucho de una celda (para reservar la salida)

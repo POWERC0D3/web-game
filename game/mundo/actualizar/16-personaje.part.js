@@ -32,7 +32,7 @@ const AN = CH.anim,
   mv01 = clamp(sp / 2, 0, 1),
   rs = (n, A, o, p) => rig.set(n + CH.sfx, A, o, p);
 // Al parar, la respiración levanta apenas el torso y arrastra el borde de la capa.
-const aliento = hero.ground ? (1 - mv01) * Math.sin(t * 2.45) : 0;
+const aliento = lumbreActiva() && hero.ground ? (1 - mv01) * Math.sin(t * 2.45) : 0;
 const bob =
   (hero.ground
     ? Math.abs(Math.sin(hero.phase)) * AN.bob * mv01 +
@@ -239,14 +239,18 @@ for (const [nm, x, sg] of [
 }
 const c1 = [0, 0.385, -0.125],
   c2 = [0, 0.235, -0.14];
-const CS = [POSE.capeS, 0, 0, 0, 1, 0, 0, 0, 1],
+const vueloLumbre = lumbreActiva() && !CH.sfx;
+const CS = [POSE.capeS * (vueloLumbre ? 1.15 : 1), 0, 0, 0, 1, 0, 0, 0, 1],
   R1m = mul(YB, mul(rotM([1, 0, 0], CP.p1), mul(rotM([0, 0, 1], CP.r1), CS))),
   w1 = mv(YB, c1);
 const P1 = [HP[0] + w1[0], HP[1] + w1[1], HP[2] + w1[2]];
 rs('cape1', R1m, c1, P1);
 const d12 = mv(R1m, [c2[0] - c1[0], c2[1] - c1[1], c2[2] - c1[2]]);
-rs('cape2', mul(R1m, mul(rotM([1, 0, 0], CP.p2), rotM([0, 0, 1], CP.r2))), c2, [
+const R2m = mul(R1m, mul(rotM([1, 0, 0], CP.p2), rotM([0, 0, 1], CP.r2)));
+const P2 = [
   P1[0] + d12[0],
   P1[1] + d12[1],
   P1[2] + d12[2]
-]);
+];
+rs('cape2', R2m, c2, P2);
+lumbreBordado(vueloLumbre, R2m, P2, t, mv01);

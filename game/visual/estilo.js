@@ -59,6 +59,16 @@ function estiloMarcarFondo() {
     if (fondo) {
       D[o + 12] = B[o + 12] = -71;
       n++;
+    } else if (i < G.grassStart && y > GY + 0.2 && y < GY + 4 && lumbrePinoColor(D[o + 7])) {
+      for (const copa of G.copasPino) {
+        const altura = (y - GY) / copa.h,
+          dx = x - copa.x - copa.lean[0] * altura,
+          dz = z - copa.z - copa.lean[1] * altura;
+        if (altura < 0.14 || altura > 1.12 || dx * dx + dz * dz > (copa.sc * (0.89 - 0.44 * altura)) ** 2) continue;
+        lumbreRama(D, o, dx, dz, altura, copa.tiers);
+        for (let k = 12; k < 16; k++) B[o + k] = D[o + k];
+        break;
+      }
     }
   }
   // agua (río, estanque, charcos): -72, para sus reflejos y cáusticas
@@ -150,6 +160,7 @@ function estiloFrame(t) {
   t3Hierba(!!(ESTILO.t3 && ESTILO.t3.on && ESTILO.t3.hierba > 0.5));
   const br = brumaFrame(t); // (la bruma del borde va aunque lo demás esté apagado: ver visual/bruma.js)
   if (
+    !lumbreActiva() &&
     estiloPaletaOriginal() &&
     !L.on &&
     !ESTILO.capas &&
@@ -166,7 +177,7 @@ function estiloFrame(t) {
   estiloTramosHeroe();
   const nw = clamp(G.nightWas ?? 0, 0, 1),
     m = G.tintM || [255, 255, 255];
-  if (L.on) estiloLuces(t, nw);
+  if (L.on) estiloLuces(t, lumbreActiva() ? 0.025 + 0.86 * nw : nw);
   const cp = Math.cos(RC.pitch),
     eye = [
       RC.tx + Math.sin(RC.yaw) * cp * RC.dist,
@@ -441,6 +452,7 @@ function estiloNuevoSol() {
 function t3Frame(st, t) {
   const E = ESTILO.t3,
     nw = clamp(G.nightWas ?? 0, 0, 1);
+  if (lumbreActiva()) return lumbreFrame(st, nw);
   if (!E.on && !estiloNuevo()) return st;
   if (estiloNuevo()) {
     st.sol = estiloNuevoSol();

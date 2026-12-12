@@ -460,6 +460,28 @@ void main(){
   // vaivén con ráfagas en la dirección del viento y se aparta a su paso. rg = cuánto se mueve (más arriba, más). Mismas
   // cuentas que tenía la CPU; a más de ~15 u del personaje se queda quieta (fuera de la pantalla). También la hierba de las
   // celdas de terreno: marca de fondo (-71), tipo 0 y rg > 0; ex = altura de su pie menos 0,15 (en la isla, 0)
+  // Lumbre: cambiar los tres ejes de la gaussiana con S·cov·S.
+  // La escala conserva el centro; solo el viento desplaza las puntas.
+  if (u_sty0.x > 1.5 && kind == 0) {
+    bool hoja = ph <= -73.0 && ph >= -74.0;
+    bool hierba = rg > 0.0 && (ph == -71.0 || (float(a_index) >= u_grass.z && float(a_index) < u_grass.w));
+    if (ph <= -77.0 && ph >= -78.0) {
+      // Segunda silueta horneada al modelar, compartida por todas las copias.
+      float punta = -77.0-ph;
+      pos += t3.yzw;
+      pos.xz += vec2(0.047,0.021)*punta*punta*sin(islaPaso(u_time)*1.1 + pos.z*0.52)*u_grass.x*u_grass.y;
+    }
+    if (hoja && u_grass.x > 0.0) {
+      // La raíz queda quieta. La amplitud crece hacia la punta.
+      float h = -73.0-ph;
+      float onda = sin(islaPaso(u_time)*1.32 + dot(pos.xz,vec2(0.56,0.32)));
+      pos.xz += vec2(0.039,0.016)*h*h*onda*u_grass.x*u_grass.y;
+    }
+    if (hoja || hierba) {
+      vec3 k = hoja ? vec3(1.19, 0.89, 1.19) : vec3(1.08, 1.16, 1.08);
+      cov[0] *= k * k.x; cov[1] *= k * k.y; cov[2] *= k * k.z;
+    }
+  }
   if (u_grass.x > 0.0 && rg > 0.0 && (float(a_index) >= u_grass.z && float(a_index) < u_grass.w || ph == -71.0 && kind == 0)) {
     vec2 gb = pos.xz, gd = gb - u_actor.xy; float gq = length(gd), gt = islaPaso(u_time);
     float gon = u_grass.x * (1.0 - smoothstep(15.0, 16.0, gq)), gust = 0.5 + 0.5 * sin(gt * 0.37) * sin(gt * 0.13 + 1.0);
@@ -765,6 +787,46 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
     }
     else if (u_sty3.w > 0.5) color = mix(vec3(l), cls < 0.5 ? vec3(0.2, 0.35, 0.9) : cls < 1.5 ? vec3(0.6) : cls < 2.5 ? vec3(0.95, 0.15, 0.15) : vec3(1.0, 0.9, 0.2), 0.7);   // ver las capas
     else {
+      // Tintas por material, antes de las luces locales. Las masas se
+      // anclan al mundo y las puntas heredan la altura dentro de su copa.
+      if (u_sty0.x > 1.5 && cls < 1.5 && kind == 0) {
+        bool hoja = ph <= -73.0 && ph >= -74.0;
+        bool verde = color0.g > color0.r*1.08 && color0.g > color0.b*0.88 && color0.g > 0.055;
+        bool pino = color0.r < 0.15 && verde && color0.g < 0.26;
+        if (wat) {
+          color = mix(vec3(0.045,0.17,0.29), vec3(0.21,0.64,0.69), smoothstep(0.08,0.74,l));
+        } else if (ph <= -77.0 && ph >= -78.0) {
+          float h = -77.0-ph;
+          float borde = smoothstep(0.035,0.16,length(t3.yw));
+          float v = 0.2*h + borde*0.25 + 0.21*smoothstep(0.055,0.2,l);
+          color = mix(vec3(0.044,0.12,0.158),vec3(0.20,0.57,0.40),v);
+          color += vec3(0.19,0.12,0.01)*smoothstep(0.44,0.6,v);
+        } else if (hoja || (verde && l < 0.68)) {
+          float h = hoja ? (-ph-73.0) : clamp(rg,0.0,1.0);
+          float masa = sin(pos.x*1.6 + pos.z*0.7) + sin(pos.z*2.7-pos.x*0.45);
+          float v = clamp(0.14 + 0.58*l + 0.095*h + 0.061*masa, 0.0, 1.0);
+          if (pino && cls > 0.5) {
+            // Escamas agrupadas en pisos de ramas, también en los pinos antiguos.
+            float piso = pos.y * 2.45 + 0.11*masa;
+            v = 0.12 + 0.74*l + 0.065*masa + 0.105*smoothstep(0.0,0.86,fract(piso)) + h*0.09;
+          }
+          float banda = floor(v*6.0+0.5)/6.0;
+          v = mix(v,banda,0.56);
+          vec3 bosque = mix(vec3(0.042,0.105,0.15), vec3(0.19,0.46,0.335), smoothstep(0.0,0.48,v));
+          color = mix(bosque,vec3(0.73,0.81,0.37),smoothstep(0.39,0.92,v));
+          if (cls < 0.5 && rg > 0.0) {
+            // Las briznas se leen como manchas a distancia, sin perder las flores.
+            float lejos = smoothstep(3.0,13.0,length(pos-u_styEye.xyz));
+            vec3 prado = mix(vec3(0.13,0.31,0.25),vec3(0.51,0.64,0.29),smoothstep(-1.6,1.9,masa));
+            color = mix(color,prado,lejos*0.68);
+          }
+        } else if (ph == -75.0) {
+          color = mix(color,mix(vec3(0.12,0.13,0.24),vec3(0.97,0.83,0.69),l),0.38);
+        } else if (ph == -76.0) {
+          color = mix(vec3(0.29,0.12,0.1),vec3(1.0,0.77,0.32),smoothstep(0.08,0.78,l));
+        }
+        l = dot(color,vec3(0.299,0.587,0.114));
+      }
       color = max(mix(vec3(l), color, wat ? 1.0 : cls < 0.5 ? u_sty0.y : cls > 1.5 && cls < 2.5 ? u_sty0.w : u_sty0.z), 0.0);   // saturación por clase (el agua conserva su azul)
       color *= wat ? 1.0 : cls < 0.5 ? 1.0 - u_sty2.x : 1.0 + u_sty2.y;   // separación por brillo
       if (cls > 1.5 && cls < 2.5) color *= u_sty1.w;   // realce del personaje
@@ -782,6 +844,11 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
           if (wet > 0.0) { float f2 = clamp(1.0 - dd / (L.w * 2.6), 0.0, 1.0); vec3 Rf = reflect(-d / dd, vec3(0.0, 1.0, 0.0));
             spec += u_styLc[k].rgb * u_styLc[k].w * pow(max(dot(Rf, V), 0.0), 90.0) * f2 * 1.6; } }
         color = alb * u_styAmb.rgb + alb * min(lit, vec3(1.4)) + min(spec, vec3(1.2)) * wet * u_styFx.x;
+        // Rebote de los faroles sobre materiales oscuros y reflejo rasante del agua.
+        if (u_sty0.x > 1.5) {
+          color += min(lit, vec3(1.0)) * (0.084 - 0.047 * clamp(l,0.0,1.0));
+          if (wat) color += vec3(0.08,0.16,0.18) * u_styAmb.rgb * pow(1.0-abs(V.y),3.0);
+        }
         if (u_styFx.z > 0.0 && wat) { float t = u_styEye.w, q = sin(pos.x * 9.0 + t * 1.7) + sin(pos.z * 8.3 - t * 1.3) + sin((pos.x + pos.z) * 6.1 + t * 2.1);
           color += (u_styAmb.rgb + lit) * vec3(0.55, 0.85, 1.0) * pow(1.0 - abs(sin(q * 1.3)), 6.0) * u_styFx.z; }
       }
@@ -850,7 +917,7 @@ uniform vec4 u_fogp;
 uniform float u_near;
 uniform bool u_geometryDepth;` : ''}
 in float v_gl; in float v_as; in float v_ast; in float v_islaHero;
-${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard, u_islaTrama;
+${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard, u_islaTrama; uniform vec4 u_sty0;
 flat in vec4 v_fm; flat in vec4 v_ft; flat in float v_fk; flat in float v_lit; flat in float v_ix; uniform vec3 u_fpal[${scenePaletteSize}]; uniform vec3 u_fog;
 ${materialStyles || pbr || gaussianFilter ? 'uniform float u_materialGridScale;' : ''}
 ${materialStyles ? `flat in vec4 v_pixelStyle; flat in float v_pixelFog;
@@ -915,6 +982,16 @@ void main(){
   ${surfaceOrder ? 'gl_FragDepth = gl_FragCoord.z;' : ''}
   ${spriteReconstruction ? 'if(!spriteGeometry(v_spriteLod,gl_FragCoord.xy*u_spriteLodGrid))discard;' : ''}
 ${ascii ? ascii.fsMain : ''}  float power = -0.5 * (v_conic.x * v_d.x * v_d.x + v_conic.z * v_d.y * v_d.y) - v_conic.y * v_d.x * v_d.y;
+  // Lumbre: huella de pincel para splats opacos. Completamos el cuadrado
+  // de la cónica para obtener dos distancias en su propia escala. La
+  // norma de octógono evita giros bruscos de eje en splats casi esféricos.
+  if (u_sty0.x > 1.5 && v_color.a >= 0.99 && v_conic.x > 0.00001) {
+    float x = dot(v_conic.xy,v_d);
+    float xx = x*x/v_conic.x;
+    float yy = max(0.0,-2.0*power-xx);
+    float oct = max(max(xx,yy),0.54*(xx+yy)+1.08*sqrt(xx*yy));
+    power = mix(power,-0.5*oct,0.78);
+  }
   ${gaussianFilter ? `
   bool areaSample = u_gaussianFilter.y == 4.0 && v_gaussianX.w > 0.0;
   if (v_gaussianX.x>0.0 && u_gaussianFilter.y!=4.0) {
@@ -1374,9 +1451,18 @@ vec3 islaLuzPx(vec3 c, ivec2 p) {
     float wq; vec3 nq = islaNrmEn(p + d * 2, wq); float s = wq * smoothstep(0.2, 0.7, dot(nq, n0)); n += nq * s; w += s; }
   n = normalize(n); w = w0;
   float d = dot(n, u_islaSol.xyz) * 0.5 + 0.5, b = floor(d * u_islaSol2.y + 0.5) / u_islaSol2.y;
+  // Lumbre: penumbra índigo, luz rasante de miel y luz de luna azul.
+  if (u_islaSol2.z > 0.5) {
+    float dia = 1.0 - u_islaSol2.w;
+    float sol = 0.45*smoothstep(0.43,0.5,d) + 0.55*smoothstep(0.69,0.76,d);
+    vec3 directo = mix(vec3(0.91,1.07,1.32),vec3(1.33,1.18,0.96),dia);
+    vec3 sombra = vec3(0.67,0.78,0.99);
+    vec3 cielo = vec3(0.05,0.072,0.115) * max(0.0,n.y);
+    return mix(c, c*mix(sombra,directo,sol)+cielo, clamp(w*u_islaSol2.x,0.0,1.0));
+  }
   return c * mix(1.0, mix(1.0 - u_islaSol2.x * 0.45, 1.0 + u_islaSol2.x * 0.25, b), w);
 }
-` + glsl.replace(luz, 'vec3 native = islaLuzPx(pixelNative(p), p);').replace(borde, 'if (u_islaSolo < 0.5 && coverage > 0.0 && (coverage < 1.0 ||').replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
+` + glsl.replace(luz, 'vec3 native = islaLuzPx(pixelNative(p), p);').replace(borde, 'if (u_islaSolo < 0.5 && coverage > 0.0 && (coverage < 1.0 ||').replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaSol2.z > 0.5 ? 0.34 : 1.0) * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
 }
 export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
   paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
@@ -2088,19 +2174,62 @@ vec3 islaEstilo(vec3 c, ivec2 p) {
       far += clamp((du - dc - pe * (db < 0.995 ? max(dc - db, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((db - dc - pe * (du < 0.995 ? max(dc - du, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
       far = smoothstep(0.2, 0.6, far);
       float rx = dl + dr - 2.0 * dc, ry = du + db - 2.0 * dc, convex = (1.0 - far) * smoothstep(0.35, 0.9, max(rx, ry) / g) * step(0.0, (du - db) + (dl - dr));
-      c = mix(c, c * vec3(1.31,1.26,1.19) + vec3(0.052,0.038,0.025), convex * u_t3a.z);
-      c = mix(c, c * vec3(0.36,0.41,0.54), far * u_t3a.y); } }
+      if (u_t3a.x > 2.5) {
+        // Uniones y pliegues de contacto a partir de las mismas cuatro
+        // profundidades. Se descartan huecos grandes y superficies planas.
+        vec2 pliegue = -vec2(rx,ry)/g;
+        float junta = max(pliegue.x,pliegue.y);
+        float oclusion = smoothstep(0.10,0.72,junta)*(1.0-smoothstep(1.5,4.0,junta));
+        c *= 1.0 - vec3(0.22,0.18,0.11)*oclusion;
+        c = mix(c,c*vec3(1.24,1.18,1.12)+vec3(0.08,0.06,0.04),convex*u_t3a.z);
+        vec3 tinta = vec3(0.033,0.031,0.088)+c*vec3(0.24,0.27,0.41);
+        c = mix(c,tinta,far*u_t3a.y);
+      } else {
+        c = mix(c, c * 1.3 + 0.035, convex * u_t3a.z);
+        c = mix(c, c * 0.42, far * u_t3a.y);
+      } } }
   // brillo suave: lo muy luminoso de alrededor se derrama un poco (fuego, cristales, luces)
   if (u_styB.x > 0.0) { vec3 g = vec3(0.0);
-    const ivec2 halo[8] = ivec2[8](ivec2(2,0),ivec2(-2,0),ivec2(0,2),ivec2(0,-2),ivec2(3,3),ivec2(-3,3),ivec2(3,-3),ivec2(-3,-3)); for (int k = 0; k < 8; k++) { vec3 s = islaRaw(p + halo[k]);
-      g += s * smoothstep(0.69, 0.96, dot(s, vec3(0.299, 0.587, 0.114))) * (k < 4 ? 1.0 : 0.6); }
-    c += g * (0.125 * u_styB.x); }
+    if (u_t3a.x > 2.5) {
+      const ivec2 halo[8] = ivec2[8](ivec2(2,0),ivec2(-2,0),ivec2(0,2),ivec2(0,-2),
+        ivec2(3,3),ivec2(-3,3),ivec2(3,-3),ivec2(-3,-3));
+      for (int k = 0; k < 8; k++) {
+        vec3 s = islaRaw(p+halo[k]);
+        g += s*smoothstep(0.69,0.96,dot(s,vec3(0.299,0.587,0.114)))*(k<4 ? 1.0 : 0.6);
+      }
+      c += g*(0.125*u_styB.x);
+    } else {
+    for (int k = 0; k < 12; k++) { float a = float(k) * 0.5236, r = k < 6 ? 2.0 : 4.0; vec3 s = islaRaw(p + ivec2(round(vec2(cos(a), sin(a)) * r)));
+      g += s * smoothstep(0.62, 0.95, dot(s, vec3(0.299, 0.587, 0.114))) * (k < 6 ? 1.0 : 0.6); }
+    c += g / 12.0 * u_styB.x; } }
   // haces de luz: un cono suave bajo cada farolillo (más con niebla o lluvia)
   if (u_styRc.w > 0.0) { vec2 fp = vec2(p) + 0.5;
     for (int k = 0; k < 8; k++) { vec4 R = u_styR[k]; if (R.w <= 0.0) continue; vec2 d = fp - R.xy; float down = -d.y;
       if (down <= 0.0 || down > R.z) continue; float w = abs(d.x) / (2.0 + down * 0.55);
       float f = (1.0 - smoothstep(0.55, 1.0, w)) * (1.0 - down / R.z) * smoothstep(0.0, 6.0, down);
       c += u_styRc.rgb * f * R.w * u_styRc.w * (0.8 + 0.2 * sin(fp.x * 0.9 + fp.y * 0.13)); } }
+  if (u_t3a.x > 2.5) {
+    // Atmósfera por distancia al plano de enfoque, independiente del mapa.
+    float dc = depthAt(p), noche = u_t3c.y;
+    float y = (float(p.y)+0.5)/float(textureSize(u_depth,0).y);
+    float h = smoothstep(-0.49,0.29,(y-0.5)*0.75-u_t3c.w*0.47);
+    vec3 cenit = mix(vec3(0.19,0.46,0.76),vec3(0.055,0.065,0.18),noche);
+    vec3 horizonte = mix(vec3(0.84,0.81,0.78),vec3(0.205,0.18,0.36),noche);
+    vec3 aire = mix(horizonte,cenit,h);
+    if (dc >= 0.99999) {
+      c = mix(c,aire,0.56);
+    } else {
+      float lejos = smoothstep(3.0, max(17.0, u_t3c.z*0.88),islaZ(dc)-u_t3c.z);
+      float valor = dot(c,vec3(0.299,0.587,0.114));
+      vec3 sombra = vec3(0.021,0.032,0.078)*(1.0-smoothstep(0.04,0.52,valor));
+      c = c*vec3(1.015,1.01,0.99)+sombra;
+      c -= 0.38*max(c-vec3(0.84),0.0);
+      c = mix(c,aire,lejos*0.24);
+      // Atenuar los extremos saturados sin apagar los tonos medios.
+      float pico = max(max(c.x,c.y),c.z);
+      c = mix(c,vec3(valor),0.075*smoothstep(0.65,0.99,pico));
+    }
+  }
   c = islaBruma(c, p);
   c = (c - 0.5) * u_sty1.y + 0.5;
   c *= u_sty1.x;
