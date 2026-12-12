@@ -274,6 +274,15 @@
            }
            if (options.layeredGlass && !water) {
              const at = buffer.textures.length-2;
+@@ -713,7 +772,7 @@
+         u_historyOwner:!!options.historyOwner,
+         u_gaussianMaterialPass: !!options.u_gaussianMaterialPass, u_surfacePeel: false,
+         u_gaussianNormalCutoff: options.u_gaussianNormalCutoff ?? 0,
+-        u_contourStage: options.contourStage ?? 0,
++        u_contourStage: options.contourStage ?? 0, u_islaTrama: options.u_islaTrama ?? 0,
+         u_materialGridScale: options.u_materialGridScale ?? 1,
+         u_facingGridScale: options.u_materialGridScale ?? 1,
+         u_spriteLodGrid: options.spriteGrid ?? [1,1],
 @@ -743,6 +802,41 @@
            shader.set({ u_contourStage: 2, u_snap: options.u_snap });
          }
@@ -369,7 +378,7 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1688,11 +1792,18 @@
+@@ -1688,11 +1792,20 @@
            indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
          textureUnit(13,glassBoundary.textures[0]);
        }
@@ -377,8 +386,10 @@
 -        contourStage: shader.sharedContours && 2,
 +      // isla: bordes = la pasada 2×2 solo cerca de las siluetas (frame.edgeSamples; globalThis.__inkBordes para comparar)
 +      const edgeFirst = colored && !!shader.prepass && !shader.sharedContours && (globalThis.__inkBordes ?? frame.edgeSamples) === true && !(globalThis.__inkOpacos ?? frame.opaqueDepth);
++      // isla: tramado (frame.trama, estilo nuevo): el alfa de cada splat pasa a todo o nada con un patrón Bayer 4×4
++      const trama = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true && (globalThis.__inkTrama ?? frame.trama) === true;
 +      if (edgeFirst)
-+        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
++        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, u_islaTrama: +trama, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
 +      globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
 +      const nativeOnly = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true;   // isla: estilo nuevo, una sola pasada nativa
 +      drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], edgeNone: nativeOnly, prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
@@ -392,7 +403,7 @@
        if (ordering) {
          function sortedGeometry(center, index, snap, scale) {
            const rect = surfaceOrderRegion(ordering.region, center.width, center.height);
-@@ -1712,6 +1823,7 @@
+@@ -1712,6 +1825,7 @@
          geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
          if (colored) contours = sortedGeometry(contours, 1, 1, 1);
        }
@@ -400,7 +411,7 @@
        if (orderReport) frame.surfaceOrderReport?.(orderReport);
        if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
        if (captureNormals) {
-@@ -1859,6 +1971,7 @@
+@@ -1859,6 +1973,7 @@
        textureUnit(5, paintOnPatterns ? paintOverlay.textures[0] : contours.textures[0]);
        textureUnit(6, paintOnPatterns ? paintOverlay.textures[1] : contours.textures[1]);
        textureUnit(9, owner.textures[0]);
@@ -408,7 +419,7 @@
        const pixelOutline = look.outline === true ? {} : look.outline;
        const mat = materials?.gpu;
        const patternedUniforms = patterned ? {
-@@ -1908,6 +2021,7 @@
+@@ -1908,6 +2023,7 @@
          } else detailTable.bind();
          if (protectResolve) detailTable.bind(detailResolveUnit);
        }
@@ -416,7 +427,7 @@
        let resolve;
        const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
        const relitPattern = patterned && relighting;
-@@ -1935,6 +2049,7 @@
+@@ -1935,6 +2051,7 @@
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -424,7 +435,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2081,15 @@
+@@ -1966,8 +2083,15 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -441,7 +452,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2425,55 @@
+@@ -2303,6 +2427,55 @@
    }
  }
  
@@ -859,16 +870,30 @@
  }`;
    const SPLAT_FS = `#version 300 es
  precision highp float; precision highp int;
-@@ -618,7 +849,7 @@
+@@ -618,8 +849,8 @@
  uniform vec4 u_fogp;
  uniform float u_near;
  uniform bool u_geometryDepth;` : ''}
 -in float v_gl; in float v_as; in float v_ast;
+-${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard;
 +in float v_gl; in float v_as; in float v_ast; in float v_islaHero;
- ${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard;
++${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard, u_islaTrama;
  flat in vec4 v_fm; flat in vec4 v_ft; flat in float v_fk; flat in float v_lit; flat in float v_ix; uniform vec3 u_fpal[${scenePaletteSize}]; uniform vec3 u_fog;
  ${materialStyles || pbr || gaussianFilter ? 'uniform float u_materialGridScale;' : ''}
-@@ -928,7 +1159,7 @@
+ ${materialStyles ? `flat in vec4 v_pixelStyle; flat in float v_pixelFog;
+@@ -831,6 +1062,11 @@
+   }` : ''}
+   ${footprints ? 'if(shaped) a=min(.99,g);' : ''}
+   ${stableDetail ? 'a *= v_detailGeometry;' : ''}
++  if (u_islaTrama > 0.5 && !continuous && v_color.a >= 0.99) {   // isla: tramado ordenado (estilo nuevo): el borde de lo opaco, todo o nada (lo transparente, como nubes y agua, sigue mezclado)
++    ivec2 tq = ivec2(gl_FragCoord.xy) & 3;
++    float tm = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0)[tq.x + tq.y * 4];
++    a = a > (tm + 0.5) / 16.0 ? 1.0 : 0.0;
++  }
+   if (a < ${gaussianFilter ? '(v_gaussianGain>=0.0 && (mod(u_gaussianFilter.y,2.0)>0.5 || u_gaussianFilter.y==4.0) ? 0.0000152587890625 : 0.004)' : '0.004'}) discard;
+   ${coverageFilter ? `if(u_filterMatte){
+     o=vec4(vec3(filterSoftness(int(v_ix))*a),a);od=vec4(0);oa=vec4(0);
+@@ -928,7 +1164,7 @@
      od.r = clamp((axial - u_surfaceRange.x) / (u_surfaceRange.y - u_surfaceRange.x), 0.0, 1.0) * a2;
      return;
    }` : ''}
@@ -877,7 +902,7 @@
  }`;
    return { vertex: SPLAT_VS, fragment: SPLAT_FS };
  }
-@@ -1104,6 +1335,44 @@
+@@ -1104,6 +1340,44 @@
  }`;
  }
  
@@ -922,7 +947,7 @@
  export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
    paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
    environment = false, emitterFog=false, relighting = false, packedTone = false, cutaway, facingColors = false,
-@@ -1575,7 +1844,7 @@
+@@ -1575,7 +1849,7 @@
    vec3 shifted=rear?texelFetch(u_glassBack,source,0).rgb:texelFetch(u_scene,source,0).rgb;
    return clamp(color + (shifted-texelFetch(u_glassBack,p,0).rgb)*through,0.0,1.0);
  }` : ''}
@@ -931,7 +956,7 @@
  ${marks ? markResolve : ''}
  ${paletteConstraints ? constraintGlsl(masked,marks) : ''}
  ${protectGaps ? detailFlagsGLSL : ''}
-@@ -1651,7 +1920,7 @@
+@@ -1651,7 +1925,7 @@
    ${contributions ? '' : 'else {'}
  ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, c, constrained)) { g_constrained = true; return constrained; }' : ''}
      if (u_toneOn > 0.5) return toneAt(c, artPixel);
@@ -940,7 +965,7 @@
      float th = (BAYER[(grid.x & 3) + ((grid.y & 3) << 2)] + 0.5) / 16.0 - 0.5;
      c = clamp(c + th * u_dither, 0.0, 1.0);
    ${contributions ? '' : '}'}
-@@ -1675,12 +1944,174 @@
+@@ -1675,12 +1949,174 @@
    return plainAt(p);
  }
  float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }

@@ -420,7 +420,7 @@ function vinetaPaso() {
 /* ---- estilo nuevo (/style new|old), a prueba ----
    Una sola pasada de splats a la resolución de los píxeles (sin la de 2×2, que daba el borde oscuro contra el cielo):
    el contorno sale del filtro final (saltos de profundidad y cielo) y las aristas que miran a la luz se aclaran. */
-const NUEVO_BASE = { on: false, contorno: 0.55, brillos: 0.6, salto: 0.8, luz: 0.7, bandas: 3 }; // (salto: metros de profundidad para que haya contorno)
+const NUEVO_BASE = { on: false, contorno: 0.55, brillos: 0.6, salto: 0.8, luz: 0.7, bandas: 3, trama: false }; // (salto: metros de profundidad para que haya contorno; trama: alfa con tramado Bayer, todo o nada)
 ESTILO.nuevo = { ...NUEVO_BASE, ...(ESTILO.nuevo || {}) };
 try {
   const s = JSON.parse(guardadoLeer('estilo1') || 'null');

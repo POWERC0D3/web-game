@@ -243,6 +243,7 @@ function frame(now) {
     dof: ED.on ? null : G.dof, // (en el editor, sin desenfoque: los gizmos van muy cerca de la cámara)
     sortHold: GFX.sort,
     nativeOnly: estiloNuevo(), // (estilo nuevo: sin la pasada 2×2; visual/estilo.js)
+    trama: estiloNuevo() && ESTILO.nuevo.trama, // (estilo nuevo: lo transparente, con tramado en vez de mezcla)
     edgeSamples: true, // (la pasada 2×2 solo cerca de las siluetas contra el cielo, que es donde se usa)
     softSkip: 2, // (lo blando y transparente de más de 2 px, como nubes y niebla, no va en la pasada de 2×2)
     prepass: true, // (el motor calcula cada splat una vez por fotograma y las dos pasadas lo leen: engine/src/webgl/pipeline.mjs)

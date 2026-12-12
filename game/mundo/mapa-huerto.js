@@ -218,9 +218,9 @@ proto(
     S.ball(hueEnMano([-0.85, 0.75, 0.3]), [0.7, 0.85, 0.42], HUE_MARMOL, { ...o });
     S.ball(hueEnMano([0.9, 0.9, 0.2]), [0.55, 0.85, 0.36], HUE_MARMOL, { ...o });
     // dedos: índice a meñique, en abanico, tres falanges que se doblan hacia la palma
-    for (const [i, x] of [-1.08, -0.36, 0.36, 1.08].entries()) {
+    for (const [i, x] of [-1.15, -0.38, 0.38, 1.15].entries()) {
       const L = [1.0, 1.12, 1.06, 0.82][i],
-        sx = x * 0.22,
+        sx = x * 0.32,
         y0 = 2.55,
         p = [
           [x, y0, 0.05],
@@ -228,9 +228,11 @@ proto(
           [x + sx * 1.35 * L, y0 + 1.75 * L, 0.95],
           [x + sx * 1.5 * L, y0 + 2.0 * L, 1.62]
         ].map(hueEnMano);
-      S.tube(p, 0.34, 0.25, HUE_MARMOL, { ...o, res: 0.055 });
-      S.ball(p[1], 0.35, HUE_MARMOL, { ...o, res: 0.055 });
-      S.ball(p[2], 0.3, HUE_MARMOL, { ...o, res: 0.05 });
+      // (cada dedo, su propio grupo: se funde con sus nudillos pero no con el de al lado)
+      const d = { ...S.grp(0.08), res: 0.05, bump: o.bump };
+      S.tube(p, 0.31, 0.23, HUE_MARMOL, d);
+      S.ball(p[1], 0.33, HUE_MARMOL, d);
+      S.ball(p[2], 0.28, HUE_MARMOL, d);
       // la uña, por fuera de la punta
       S.ball(hueEnMano([x + sx * 1.48 * L, y0 + 2.08 * L, 1.45]), [0.19, 0.08, 0.16], HUE_MARMOL, { res: 0.03 });
     }

@@ -850,7 +850,7 @@ uniform vec4 u_fogp;
 uniform float u_near;
 uniform bool u_geometryDepth;` : ''}
 in float v_gl; in float v_as; in float v_ast; in float v_islaHero;
-${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard;
+${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard, u_islaTrama;
 flat in vec4 v_fm; flat in vec4 v_ft; flat in float v_fk; flat in float v_lit; flat in float v_ix; uniform vec3 u_fpal[${scenePaletteSize}]; uniform vec3 u_fog;
 ${materialStyles || pbr || gaussianFilter ? 'uniform float u_materialGridScale;' : ''}
 ${materialStyles ? `flat in vec4 v_pixelStyle; flat in float v_pixelFog;
@@ -1062,6 +1062,11 @@ ${ascii ? ascii.fsMain : ''}  float power = -0.5 * (v_conic.x * v_d.x * v_d.x + 
   }` : ''}
   ${footprints ? 'if(shaped) a=min(.99,g);' : ''}
   ${stableDetail ? 'a *= v_detailGeometry;' : ''}
+  if (u_islaTrama > 0.5 && !continuous && v_color.a >= 0.99) {   // isla: tramado ordenado (estilo nuevo): el borde de lo opaco, todo o nada (lo transparente, como nubes y agua, sigue mezclado)
+    ivec2 tq = ivec2(gl_FragCoord.xy) & 3;
+    float tm = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0)[tq.x + tq.y * 4];
+    a = a > (tm + 0.5) / 16.0 ? 1.0 : 0.0;
+  }
   if (a < ${gaussianFilter ? '(v_gaussianGain>=0.0 && (mod(u_gaussianFilter.y,2.0)>0.5 || u_gaussianFilter.y==4.0) ? 0.0000152587890625 : 0.004)' : '0.004'}) discard;
   ${coverageFilter ? `if(u_filterMatte){
     o=vec4(vec3(filterSoftness(int(v_ix))*a),a);od=vec4(0);oa=vec4(0);
