@@ -163,7 +163,31 @@
  import { waterBackgroundShader } from './water-optics.mjs';
  import { createEnvironment } from './environment.mjs';
  import { environmentBackgroundShader } from './environment-shaders.mjs';
-@@ -166,7 +167,7 @@
+@@ -133,6 +134,23 @@
+     const program = source => resources.program(sources.POST_VS, source);
+     let simple = simpleOnly ? program(simpleResolve(sources.POST_FS)) : undefined;
+     let simpleGaps;
++    // isla: máscara de bordes para la pasada 2×2 (solo se pinta cerca de donde lo sólido toca el cielo; ver drawGeometry)
++    let edgeProgram;
++    const EDGE_FS = `#version 300 es
++precision highp float; precision highp int;
++uniform highp sampler2D u_crisp;
++layout(location=0) out vec4 o0;
++layout(location=1) out vec4 o1;
++void main(){
++  ivec2 q = ivec2(gl_FragCoord.xy) >> 1, m = textureSize(u_crisp, 0) - 1;
++  float d = texelFetch(u_crisp, clamp(q, ivec2(0), m), 0).r;
++  bool s = d < 0.995, edge = false;
++  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
++    if ((texelFetch(u_crisp, clamp(q + ivec2(x, y), ivec2(0), m), 0).r < 0.995) != s) edge = true;
++  o0 = vec4(0.0);
++  o1 = edge ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(s ? d : 1.0, 0.0, 0.0, 1.0);
++  gl_FragDepth = edge ? 0.0 : 1.0;
++}`;
+     const clean = program(sources.CLEAN_FS);
+     // Rebirth hosts can opt into geometry specialization through the lower
+     // level pipeline. The canvas path specializes its own fullscreen resolve.
+@@ -166,7 +184,7 @@
      let drawNativeCels, probeNativeDepth;
      const materialControls=createMaterialControls(gl,resources,targets,maxSize,toolkit);
      const skyPrograms = new Map();
@@ -172,7 +196,7 @@
      const wetVariants = new Map(), filteredTargets = new Map();
      let halfColor;
      let graphOwnership, normalOwner, wetGeometry, wetContours, waterTexture, packedWater, maskOwner, glassBoundary, dryGlassGeometry, wetGlassGeometry;
-@@ -210,6 +211,8 @@
+@@ -210,6 +228,8 @@
      const rasterKeys = new WeakMap(), warnedPalettes = new WeakSet();
      let rasterKey = 0;
      const sort = createDepthSorter(), transparencyAPI = toolkit.KIT?.procedural?.splatOrder;
@@ -181,7 +205,7 @@
      const afterimagesAPI = toolkit.KIT?.afterimages;
      const previewPipelines = [];
      const surfacePipelines = [], brickPipelines=new Map();
-@@ -260,8 +263,40 @@
+@@ -260,8 +280,40 @@
        }
        const moving = world.moving ?? [], back = world.back ?? [];
        const canReuse = reuseOrder && !world.anim?.bones?.length;
@@ -222,7 +246,7 @@
        if (canReuse && !isNew && (frame.changedRows?.length === 0 || plan && !world.count && !frame.changedRows) &&
            !frame.resetTransparency && !seeking && sorted?.tolerance === tolerance && sameValues(sorted.clock,clock) &&
            (!tolerance || sorted.histories === histories) &&
-@@ -279,8 +314,13 @@
+@@ -279,8 +331,13 @@
          data: source.data, layout: frame.instances, view: camera.view, time: sceneTime, tolerance, depthAt: i => depths[i],
          transparentAt: i => transparencyAPI.isTransparent(data, i, data[i * 16 + 3], opticalSplats?.[i * 12 + 3], backRows)
        }) : undefined;
@@ -236,7 +260,7 @@
        pipeline.setOrder(submitted(order,!!plan), !!plan);
        sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
          clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;
-@@ -617,6 +657,7 @@
+@@ -617,6 +674,7 @@
            } else {
              gl.clearBufferfv(gl.COLOR, 0, options.background);
              gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 1]);
@@ -244,15 +268,15 @@
            }
            if (options.layeredGlass && !water) {
              const at = buffer.textures.length-2;
-@@ -743,6 +784,25 @@
+@@ -743,6 +801,41 @@
            shader.set({ u_contourStage: 2, u_snap: options.u_snap });
          }
          pipeline.drawProjectedContours();
 +      } else if (options.prepass && shader.prepass) {   // isla: pasada previa (pipeline.prepassWrite/prepassDraw)
-+        if (options.prepass === 1) {
++        if (options.prepassWrite ?? options.prepass === 1) {
 +          globalThis.__inkPasos?.paso('previa');
 +          pipeline.prepassWrite();
-+          globalThis.__inkPasos?.paso('muestras');
++          globalThis.__inkPasos?.paso(options.prepass === 1 ? 'muestras' : 'contorno');
 +          gl.bindFramebuffer(gl.FRAMEBUFFER, buffer.framebuffer);
 +          gl.viewport(0, 0, width, height);
 +          gl.enable(gl.BLEND);
@@ -266,11 +290,27 @@
 +          gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
 +          pipeline.prepassDraw(16, 2);
 +          gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
++        } else if (options.edgeMask) {
++          // isla: la pasada 2×2 solo sirve en los bordes contra el cielo (pixelResolve del acabado). Con la nativa ya hecha,
++          // se marca en la profundidad lo que está a ≤2 píxeles de un borde; fuera, la profundidad de la 2×2 se rellena con
++          // la nativa (lo que el acabado necesita para saber que no es borde) y los splats no se pintan ahí
++          edgeProgram ??= program(EDGE_FS);
++          buffer.ensureDepth();
++          gl.disable(gl.BLEND);
++          gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
++          gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1]);
++          textureUnit(17, options.edgeMask);
++          fullscreen(edgeProgram, buffer.framebuffer, width, height, { u_crisp: 17 });
++          gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
++          gl.depthMask(false); gl.depthFunc(gl.GREATER);
++          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
++          pipeline.prepassDraw(16, 0, globalThis.__inkBlando ?? options.softSkip ?? 0);
++          gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
 +        } else pipeline.prepassDraw(16, 0, options.prepass === 1 ? (globalThis.__inkBlando ?? options.softSkip ?? 0) : 0);
        } else pipeline.draw();
        if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
        gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
-@@ -1129,7 +1189,7 @@
+@@ -1129,7 +1222,7 @@
          else dryGlassGeometry ??= target(4);
        }
        let geometry = waterScene ? (layeredGlass ? wetGlassGeometry : wetGeometry) :
@@ -279,7 +319,7 @@
        const worldIdentity = viewPoses?.source(world) ?? world;
        const isNew = worldIdentity !== lastWorld || world.data !== lastData || world.count !== lastCount || group !== lastInstances;
        const materialStyles = !!(world.materialPixelStyles || group && instancePlan(group).hasMaterialPixelStyles);
-@@ -1607,6 +1667,10 @@
+@@ -1607,6 +1700,10 @@
            layers: ordering?.layers ?? 0, passes: ordering ? (ordering.layers + Number(ordering.overflow)) * (colored ? 2 : 1) : 0 };
        }
        const shader = pipeline.programFor({
@@ -290,7 +330,7 @@
          sharedContours: frame.sharedContourProjection === true && colored && !gaussianProfile?.pixelArea && !gaussianProfile?.automatic && !ordering && !hasFine && !waterScene &&
            !env && !surfaces && !preview && !proxy && !depthProxy && !spriteRows?.length && !emitterFrame?.display &&
            detailGeometry[1] <= detailGeometry[0],
-@@ -1624,6 +1688,7 @@
+@@ -1624,6 +1721,7 @@
        shader.pbr = !!pbr;
        gl.useProgram(shader.p);
        const growth = world.grow ?? {};
@@ -298,7 +338,7 @@
        shader.set({
          ...(pbr&&{...pbrUniforms,u_pbrRowCount:world.count,u_pbrView:camera.view,u_pbrReach:camera.radius}),
          u_data: 0, u_bones: 4, u_fine: 7, u_filterRows:filterUnit,
-@@ -1633,8 +1698,13 @@
+@@ -1633,8 +1731,13 @@
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
@@ -314,7 +354,7 @@
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
            u_waterAndRainTime:[motion.water,rainClocks[1]] }),
-@@ -1662,7 +1732,7 @@
+@@ -1662,7 +1765,7 @@
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
        const captureSplatCoverage = world.gaussianHarmonics && frame[gaussianCoverageFrame];
@@ -323,23 +363,29 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1688,11 +1758,13 @@
+@@ -1688,11 +1791,17 @@
            indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
          textureUnit(13,glassBoundary.textures[0]);
        }
-+      globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
-       drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
+-      drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
 -        contourStage: shader.sharedContours && 2,
++      // isla: bordes = la pasada 2×2 solo cerca de las siluetas (frame.edgeSamples; globalThis.__inkBordes para comparar)
++      const edgeFirst = colored && !!shader.prepass && !shader.sharedContours && (globalThis.__inkBordes ?? frame.edgeSamples) === true && !(globalThis.__inkOpacos ?? frame.opaqueDepth);
++      if (edgeFirst)
++        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
++      globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
++      drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
 +        contourStage: shader.sharedContours && 2, prepass: 1, opaqueDepth: frame.opaqueDepth, softSkip: frame.softSkip,
          u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
-+      if (colored) globalThis.__inkPasos?.paso('contorno');
-       if (colored)
+-      if (colored)
 -        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
++      if (colored && !edgeFirst) globalThis.__inkPasos?.paso('contorno');
++      if (colored && !edgeFirst)
 +        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, prepass: 2, opaqueDepth: frame.opaqueDepth, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
        if (ordering) {
          function sortedGeometry(center, index, snap, scale) {
            const rect = surfaceOrderRegion(ordering.region, center.width, center.height);
-@@ -1712,6 +1784,7 @@
+@@ -1712,6 +1821,7 @@
          geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
          if (colored) contours = sortedGeometry(contours, 1, 1, 1);
        }
@@ -347,7 +393,7 @@
        if (orderReport) frame.surfaceOrderReport?.(orderReport);
        if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
        if (captureNormals) {
-@@ -1908,6 +1981,7 @@
+@@ -1908,6 +2018,7 @@
          } else detailTable.bind();
          if (protectResolve) detailTable.bind(detailResolveUnit);
        }
@@ -355,7 +401,7 @@
        let resolve;
        const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
        const relitPattern = patterned && relighting;
-@@ -1935,6 +2009,7 @@
+@@ -1935,6 +2046,7 @@
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -363,7 +409,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2041,15 @@
+@@ -1966,8 +2078,15 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -380,7 +426,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2385,55 @@
+@@ -2303,6 +2422,55 @@
    }
  }
  

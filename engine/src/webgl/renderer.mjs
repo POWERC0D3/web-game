@@ -134,6 +134,23 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
     const program = source => resources.program(sources.POST_VS, source);
     let simple = simpleOnly ? program(simpleResolve(sources.POST_FS)) : undefined;
     let simpleGaps;
+    // isla: máscara de bordes para la pasada 2×2 (solo se pinta cerca de donde lo sólido toca el cielo; ver drawGeometry)
+    let edgeProgram;
+    const EDGE_FS = `#version 300 es
+precision highp float; precision highp int;
+uniform highp sampler2D u_crisp;
+layout(location=0) out vec4 o0;
+layout(location=1) out vec4 o1;
+void main(){
+  ivec2 q = ivec2(gl_FragCoord.xy) >> 1, m = textureSize(u_crisp, 0) - 1;
+  float d = texelFetch(u_crisp, clamp(q, ivec2(0), m), 0).r;
+  bool s = d < 0.995, edge = false;
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
+    if ((texelFetch(u_crisp, clamp(q + ivec2(x, y), ivec2(0), m), 0).r < 0.995) != s) edge = true;
+  o0 = vec4(0.0);
+  o1 = edge ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(s ? d : 1.0, 0.0, 0.0, 1.0);
+  gl_FragDepth = edge ? 0.0 : 1.0;
+}`;
     const clean = program(sources.CLEAN_FS);
     // Rebirth hosts can opt into geometry specialization through the lower
     // level pipeline. The canvas path specializes its own fullscreen resolve.
@@ -785,10 +802,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         }
         pipeline.drawProjectedContours();
       } else if (options.prepass && shader.prepass) {   // isla: pasada previa (pipeline.prepassWrite/prepassDraw)
-        if (options.prepass === 1) {
+        if (options.prepassWrite ?? options.prepass === 1) {
           globalThis.__inkPasos?.paso('previa');
           pipeline.prepassWrite();
-          globalThis.__inkPasos?.paso('muestras');
+          globalThis.__inkPasos?.paso(options.prepass === 1 ? 'muestras' : 'contorno');
           gl.bindFramebuffer(gl.FRAMEBUFFER, buffer.framebuffer);
           gl.viewport(0, 0, width, height);
           gl.enable(gl.BLEND);
@@ -802,6 +819,22 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
           gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
           pipeline.prepassDraw(16, 2);
           gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
+        } else if (options.edgeMask) {
+          // isla: la pasada 2×2 solo sirve en los bordes contra el cielo (pixelResolve del acabado). Con la nativa ya hecha,
+          // se marca en la profundidad lo que está a ≤2 píxeles de un borde; fuera, la profundidad de la 2×2 se rellena con
+          // la nativa (lo que el acabado necesita para saber que no es borde) y los splats no se pintan ahí
+          edgeProgram ??= program(EDGE_FS);
+          buffer.ensureDepth();
+          gl.disable(gl.BLEND);
+          gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
+          gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1]);
+          textureUnit(17, options.edgeMask);
+          fullscreen(edgeProgram, buffer.framebuffer, width, height, { u_crisp: 17 });
+          gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+          gl.depthMask(false); gl.depthFunc(gl.GREATER);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          pipeline.prepassDraw(16, 0, globalThis.__inkBlando ?? options.softSkip ?? 0);
+          gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
         } else pipeline.prepassDraw(16, 0, options.prepass === 1 ? (globalThis.__inkBlando ?? options.softSkip ?? 0) : 0);
       } else pipeline.draw();
       if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
@@ -1758,12 +1791,16 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
           indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
         textureUnit(13,glassBoundary.textures[0]);
       }
+      // isla: bordes = la pasada 2×2 solo cerca de las siluetas (frame.edgeSamples; globalThis.__inkBordes para comparar)
+      const edgeFirst = colored && !!shader.prepass && !shader.sharedContours && (globalThis.__inkBordes ?? frame.edgeSamples) === true && !(globalThis.__inkOpacos ?? frame.opaqueDepth);
+      if (edgeFirst)
+        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
       globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
-      drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
+      drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
         contourStage: shader.sharedContours && 2, prepass: 1, opaqueDepth: frame.opaqueDepth, softSkip: frame.softSkip,
         u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
-      if (colored) globalThis.__inkPasos?.paso('contorno');
-      if (colored)
+      if (colored && !edgeFirst) globalThis.__inkPasos?.paso('contorno');
+      if (colored && !edgeFirst)
         drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, prepass: 2, opaqueDepth: frame.opaqueDepth, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
       if (ordering) {
         function sortedGeometry(center, index, snap, scale) {

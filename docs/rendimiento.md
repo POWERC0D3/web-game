@@ -528,3 +528,10 @@ Bruma del 85 al 100 % del radio (antes, del 45 al 90 %). Ms de GPU:
 | Amapolas (suelo) | 1,9 | 3,2 | 2,8 |
 | Templo (lejos) | 4,8 | 6,3 | 5,9 |
 | Castillo | 3,3 | 3,7 | 3,6 |
+
+### La pasada 2×2 solo en los bordes (A4)
+
+El acabado solo lee la pasada 2×2 en los píxeles del borde de las siluetas contra el cielo (`pixelResolve`). Ahora se
+dibuja antes la nativa, una máscara marca lo que está a ≤2 píxeles de un borde y la 2×2 solo pinta ahí. Mismo arnés, ms de
+GPU (sin → con): isla 4,1 → 3,5; amapolas 2,9 → 2,3; templo 5,7 → 5,0; castillo 4,5 → 4,2; principal 2,1 → 1,7. La
+pasada 2×2 baja a la mitad. Aspecto: 15–20 píxeles distintos por imagen (0,005 %, puntitos de luz sueltos).
