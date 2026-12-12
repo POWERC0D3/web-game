@@ -470,3 +470,19 @@ estilo con contorno (`colored`), mediodía y cielo despejado. En ms por fotogram
   cuesta casi lo mismo: lo caro es el shader de vértices (unas 600 líneas, 4 veces por splat en cada pasada), no
   pintar los píxeles.
 - El acabado (paleta, niebla, agua) cuesta menos de 1 ms.
+
+### Con la pasada previa (cada splat, una vez por fotograma)
+
+Mismo arnés y escenas, en ms por fotograma de GPU. El aspecto no cambia: 0 píxeles distintos en 8 tomas
+(`herramientas-claude/e5-comparar.mjs`).
+
+| Escena | Antes | Con la pasada previa | Previa | Pasada 2×2 | Contorno |
+|---|---|---|---|---|---|
+| Isla | 7,3 | 5,8 (−21 %) | 0,98 | 2,10 | 1,76 |
+| Amapolas (suelo) | 9,8 | 7,2 (−27 %) | 0,78 | 3,88 | 1,72 |
+| Templo (lejos) | 13,0 | 11,5 (−12 %) | 1,51 | 4,56 | 3,94 |
+
+- Calcular un splat cuesta poco (la pasada previa entera, 1–1,5 ms). Lo que queda en las pasadas de dibujo es sobre todo
+  pintar: en el templo, las nubes, la niebla y las cascadas, grandes y transparentes, cubren la pantalla varias veces.
+- Banco aparte (`e6-geometria.mjs`, 833 k cuadrados pequeños): en esta tarjeta dibujar por copias cuesta lo mismo que
+  por puntos, así que el shader de vértices no se paga 4 veces por splat, como se creía, sino una por pasada.

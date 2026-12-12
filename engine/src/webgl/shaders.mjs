@@ -35,6 +35,67 @@ uniform highp sampler2D u_relight;
 vec4 relightAt(int row) { return texelFetch(u_relight, ivec2(row & 511, row >> 9), 0); }
 `;
 
+// isla: pasada previa (prepassSources). Cada splat se calcula una vez por fotograma (posición, forma, color, luces, estilo)
+// y se guarda en 6 capas de una textura RGBA32F (un texel por splat, en el orden de dibujo). Después, las dos pasadas de
+// dibujo (2×2 y contorno) solo leen eso y hacen lo que depende de la pasada (proyección a su rejilla, tamaño en pantalla).
+// Sale del mismo shader de vértices, cortado por las marcas /*GEO0{*/, /*GEO1{*/, /*FINE{*/, /*FIN{*/ y /*POS{*/:
+// la parte de antes y el color, en la pasada previa; GEO0, GEO1 y POS, en las de dibujo. Solo para el shader básico.
+export const prepassWidth = 2048, prepassLayers = 6;
+const cut = (src, name) => {
+  const a = src.indexOf('/*' + name + '{*/'), b = src.indexOf('/*}' + name + '*/');
+  if (a < 0 || b < a) throw new Error('prepass: no marker ' + name);
+  return { before: src.slice(0, a), body: src.slice(a + name.length + 5, b), after: src.slice(b + name.length + 5) };
+};
+export function prepassSources(vertex) {
+  const drop = (src, name, put = '') => { const c = cut(src, name); return c.before + put + c.after; };
+  const geo0 = cut(vertex, 'GEO0').body, geo1 = cut(vertex, 'GEO1').body, pos = cut(vertex, 'POS').body;
+  const mainAt = vertex.indexOf('void main(){');
+  const header = vertex.slice(0, mainAt);
+  let write = drop(vertex, 'GEO0');
+  write = drop(write, 'GEO1');
+  write = drop(write, 'FINE');
+  write = drop(write, 'FIN', `
+  o_p0 = vec4(pos, 1.0 + (continuous ? 2.0 : 0.0) + (kind == 1 ? 4.0 : 0.0));
+  o_p1 = vec4(cov[0][0], cov[0][1], cov[0][2], cov[1][1]);
+  o_p2 = vec4(cov[1][2], cov[2][2], alpha, float(kraw));
+  o_p3 = vec4(color, v_depth);
+  o_p4 = vec4(v_lit, v_gl, float(v_paint), v_ix);
+  o_p5 = vec4(float(v_coverage), v_as, v_ast, v_islaHero);`);
+  write = drop(write, 'POS', `  gl_Position = vec4((vec2(gl_VertexID & ${prepassWidth - 1}, gl_VertexID >> ${Math.log2(prepassWidth)}) + 0.5) / vec2(${prepassWidth}.0, u_prepassRows) * 2.0 - 1.0, 0.0, 1.0);`);
+  write = write.replace('void main(){', 'uniform float u_prepassRows;\nflat out vec4 o_p0, o_p1, o_p2, o_p3, o_p4, o_p5;\nvoid main(){\n  gl_PointSize = 1.0;');
+  const writeFragment = `#version 300 es
+precision highp float;
+flat in vec4 o_p0, o_p1, o_p2, o_p3, o_p4, o_p5;
+layout(location=0) out vec4 w0; layout(location=1) out vec4 w1; layout(location=2) out vec4 w2;
+layout(location=3) out vec4 w3; layout(location=4) out vec4 w4; layout(location=5) out vec4 w5;
+void main(){ w0 = o_p0; w1 = o_p1; w2 = o_p2; w3 = o_p3; w4 = o_p4; w5 = o_p5; }`;
+  const read = header + `uniform highp sampler2DArray u_prepass;
+void main(){
+  ivec2 q = ivec2(gl_InstanceID & ${prepassWidth - 1}, gl_InstanceID >> ${Math.log2(prepassWidth)});
+  vec4 p0 = texelFetch(u_prepass, ivec3(q, 0), 0);
+  if (p0.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 p1 = texelFetch(u_prepass, ivec3(q, 1), 0), p2 = texelFetch(u_prepass, ivec3(q, 2), 0), p3 = texelFetch(u_prepass, ivec3(q, 3), 0),
+    p4 = texelFetch(u_prepass, ivec3(q, 4), 0), p5 = texelFetch(u_prepass, ivec3(q, 5), 0);
+  int bits = int(p0.w);
+  vec3 pos = p0.xyz;
+  bool continuous = (bits & 2) != 0, snap = (bits & 4) != 0 && u_snap > 0.5;
+  mat3 cov = mat3(p1.x, p1.y, p1.z,  p1.y, p1.w, p2.x,  p1.z, p2.x, p2.y);
+  float alpha = p2.z; int kraw = int(p2.w);
+  vec3 color = p3.xyz; v_depth = p3.w;
+  v_lit = p4.x; v_gl = p4.y; v_paint = int(p4.z); v_ix = p4.w;
+  v_coverage = int(p5.x); v_as = p5.y; v_ast = p5.z; v_islaHero = p5.w;
+  v_fm = vec4(0.0); v_ft = vec4(0.0); v_fk = -1.0;
+  vec4 cam = u_view * vec4(pos, 1.0);
+  vec4 clip = u_proj * cam;
+  v_ownerDepth = u_idx > 1.5 ? clip.z / clip.w * 0.5 + 0.5 : 0.0;
+${geo0}
+${geo1}
+  v_color = vec4(min(color, 1.0), alpha * dofK);
+${pos}
+}`;
+  return { write, writeFragment, read };
+}
+
 export function splatShaderSources(ascii, sampleCoverage, {
   water = false, airPockets = false, layered = false, atlas = false, portal = false, instances = false,
   contributions = false, masked = false, textured = false, layeredGlass = false, coverageRules, materialStyles = false,
@@ -480,6 +541,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
   v_gaussianGain = filtered ? 1.0 : -1.0;
   v_gaussianX = v_gaussianY = v_gaussianZ = vec4(0.0);
   ` : ''}
+/*GEO0{*/
   float iz = -1.0 / cam.z;
   vec2 lim = 1.3 * 0.5 * u_viewport / u_focal;
   float tx = ${gaussianFilter ? 'filtered ? cam.x : ' : ''}clamp(cam.x * iz, -lim.x, lim.x) / iz;
@@ -491,6 +553,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
   ${engraving ? engravingVertex : ''}
   ${marks ? markVertex : ''}
   mat3 c2 = T * cov * transpose(T);
+/*}GEO0*/
   ${sharedContours ? `
   if (u_contourStage == 1) {
     vec2 center = clip.xy / clip.w;
@@ -505,6 +568,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
     return;
   }` : ''}
+/*GEO1{*/
   float variance = continuous ? ${variance} * u_materialGridScale * u_materialGridScale : u_dilate;
   ${gaussianFilter ? `
   if (filtered) {
@@ -631,7 +695,9 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
   vec2 extN = ext * 2.0 / u_viewport;
   if (any(greaterThan(abs(ndc) - extN, vec2(1.0)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   v_d = a_corner * ext;
+/*}GEO1*/
   ${hitColor}
+/*FINE{*/
   if (${instances ? 'a_instance == 0 && ' : ''}u_fineOn > 0.5 && plain && color == colorF) {   // (a dab that has been recoloured since it was baked, by anything, is drawn plain)
     ivec2 fq = ivec2((a_index & 511) * 3, row); vec4 f1 = texelFetch(u_fine, fq + ivec2(1, 0), 0), f2 = texelFetch(u_fine, fq + ivec2(2, 0), 0);
     if (f2.w > 0.5 && f1.w == t1.w) { vec3 pu = T * (FM * f1.xyz) * sc, pw = T * (FM * f2.xyz) * sc; float dt = pu.x * pw.y - pw.x * pu.y;
@@ -639,6 +705,7 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
         ${stableDetail ? `if (u_detailTexture.y > u_detailTexture.x) v_detailTexture =
           detailWeight(u_detailTexture,detailTexturePixels(pu.xy,pw.xy,u_materialGridScale));` : ''}
         v_fm = vec4(pw.y, -pw.x, -pu.y, pu.x) / dt; v_ft = texelFetch(u_fine, fq, 0); v_fk = fogk; } } }
+/*}FINE*/
   ${materialStyles ? `
   int styleCode = int(v_pixelStyle.y);
   if (!plain || color != colorF || v_lit > 0.0 ||
@@ -713,11 +780,13 @@ ${environment ? '  v_envAxial = -cam.z;' : ''}
         float sd = length((pos.xz - u_actor.xy) * vec2(1.0, 1.15)), sy = pos.y - u_islaHG.x;
         if (sd < u_islaHS.y && sy > -0.3 && sy < 0.18) color *= 1.0 - u_islaHS.x * smoothstep(u_islaHS.y, u_islaHS.y * 0.25, sd); }
     } }
-  v_color = vec4(min(color, 1.0), alpha * dofK);
   v_gl = (flags & 16) != 0 ? 1.0 : 0.0;   // glass
+/*FIN{*/
+  v_color = vec4(min(color, 1.0), alpha * dofK);
+/*}FIN*/
   ${textMask}
 
-${ascii ? ascii.vsMain : ''}  gl_Position = vec4(ndc + a_corner * extN, u_geometryDepth ? clip.z/clip.w : 0.0, 1.0);
+${ascii ? ascii.vsMain : ''}/*POS{*/  gl_Position = vec4(ndc + a_corner * extN, u_geometryDepth ? clip.z/clip.w : 0.0, 1.0);/*}POS*/
 }`;
   const SPLAT_FS = `#version 300 es
 precision highp float; precision highp int;

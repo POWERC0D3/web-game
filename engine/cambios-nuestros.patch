@@ -244,7 +244,25 @@
            }
            if (options.layeredGlass && !water) {
              const at = buffer.textures.length-2;
-@@ -1129,7 +1170,7 @@
+@@ -743,6 +784,17 @@
+           shader.set({ u_contourStage: 2, u_snap: options.u_snap });
+         }
+         pipeline.drawProjectedContours();
++      } else if (options.prepass && shader.prepass) {   // isla: pasada previa (pipeline.prepassWrite/prepassDraw)
++        if (options.prepass === 1) {
++          globalThis.__inkPasos?.paso('previa');
++          pipeline.prepassWrite();
++          globalThis.__inkPasos?.paso('muestras');
++          gl.bindFramebuffer(gl.FRAMEBUFFER, buffer.framebuffer);
++          gl.viewport(0, 0, width, height);
++          gl.enable(gl.BLEND);
++          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
++        }
++        pipeline.prepassDraw(16);
+       } else pipeline.draw();
+       if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
+       gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
+@@ -1129,7 +1181,7 @@
          else dryGlassGeometry ??= target(4);
        }
        let geometry = waterScene ? (layeredGlass ? wetGlassGeometry : wetGeometry) :
@@ -253,7 +271,18 @@
        const worldIdentity = viewPoses?.source(world) ?? world;
        const isNew = worldIdentity !== lastWorld || world.data !== lastData || world.count !== lastCount || group !== lastInstances;
        const materialStyles = !!(world.materialPixelStyles || group && instancePlan(group).hasMaterialPixelStyles);
-@@ -1624,6 +1665,7 @@
+@@ -1607,6 +1659,10 @@
+           layers: ordering?.layers ?? 0, passes: ordering ? (ordering.layers + Number(ordering.overflow)) * (colored ? 2 : 1) : 0 };
+       }
+       const shader = pipeline.programFor({
++        // isla: la pasada previa, con las mismas condiciones que sharedContours (frame.prepass; globalThis.__inkPrevia manda, para comparar)
++        prepass: (globalThis.__inkPrevia ?? frame.prepass) === true && colored && !gaussianProfile?.pixelArea && !gaussianProfile?.automatic && !ordering && !hasFine && !waterScene &&
++          !env && !surfaces && !preview && !proxy && !depthProxy && !spriteRows?.length && !emitterFrame?.display &&
++          detailGeometry[1] <= detailGeometry[0],
+         sharedContours: frame.sharedContourProjection === true && colored && !gaussianProfile?.pixelArea && !gaussianProfile?.automatic && !ordering && !hasFine && !waterScene &&
+           !env && !surfaces && !preview && !proxy && !depthProxy && !spriteRows?.length && !emitterFrame?.display &&
+           detailGeometry[1] <= detailGeometry[0],
+@@ -1624,6 +1680,7 @@
        shader.pbr = !!pbr;
        gl.useProgram(shader.p);
        const growth = world.grow ?? {};
@@ -261,7 +290,7 @@
        shader.set({
          ...(pbr&&{...pbrUniforms,u_pbrRowCount:world.count,u_pbrView:camera.view,u_pbrReach:camera.radius}),
          u_data: 0, u_bones: 4, u_fine: 7, u_filterRows:filterUnit,
-@@ -1633,8 +1675,13 @@
+@@ -1633,8 +1690,13 @@
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
@@ -277,7 +306,7 @@
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
            u_waterAndRainTime:[motion.water,rainClocks[1]] }),
-@@ -1662,7 +1709,7 @@
+@@ -1662,7 +1724,7 @@
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
        const captureSplatCoverage = world.gaussianHarmonics && frame[gaussianCoverageFrame];
@@ -286,19 +315,23 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1688,9 +1735,11 @@
+@@ -1688,11 +1750,13 @@
            indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
          textureUnit(13,glassBoundary.textures[0]);
        }
 +      globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
        drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
-         contourStage: shader.sharedContours && 2,
+-        contourStage: shader.sharedContours && 2,
++        contourStage: shader.sharedContours && 2, prepass: 1,
          u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
 +      if (colored) globalThis.__inkPasos?.paso('contorno');
        if (colored)
-         drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
+-        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
++        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, prepass: 2, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
        if (ordering) {
-@@ -1712,6 +1761,7 @@
+         function sortedGeometry(center, index, snap, scale) {
+           const rect = surfaceOrderRegion(ordering.region, center.width, center.height);
+@@ -1712,6 +1776,7 @@
          geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
          if (colored) contours = sortedGeometry(contours, 1, 1, 1);
        }
@@ -306,7 +339,7 @@
        if (orderReport) frame.surfaceOrderReport?.(orderReport);
        if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
        if (captureNormals) {
-@@ -1908,6 +1958,7 @@
+@@ -1908,6 +1973,7 @@
          } else detailTable.bind();
          if (protectResolve) detailTable.bind(detailResolveUnit);
        }
@@ -314,7 +347,7 @@
        let resolve;
        const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
        const relitPattern = patterned && relighting;
-@@ -1935,6 +1986,7 @@
+@@ -1935,6 +2001,7 @@
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -322,7 +355,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2018,15 @@
+@@ -1966,8 +2033,15 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -339,7 +372,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2362,55 @@
+@@ -2303,6 +2377,55 @@
    }
  }
  
@@ -397,7 +430,75 @@
      throw new TypeError('Ink Studio needs a canvas or OffscreenCanvas');
 --- a/src/webgl/shaders.mjs
 +++ b/src/webgl/shaders.mjs
-@@ -69,6 +69,10 @@
+@@ -35,6 +35,67 @@
+ vec4 relightAt(int row) { return texelFetch(u_relight, ivec2(row & 511, row >> 9), 0); }
+ `;
+ 
++// isla: pasada previa (prepassSources). Cada splat se calcula una vez por fotograma (posición, forma, color, luces, estilo)
++// y se guarda en 6 capas de una textura RGBA32F (un texel por splat, en el orden de dibujo). Después, las dos pasadas de
++// dibujo (2×2 y contorno) solo leen eso y hacen lo que depende de la pasada (proyección a su rejilla, tamaño en pantalla).
++// Sale del mismo shader de vértices, cortado por las marcas /*GEO0{*/, /*GEO1{*/, /*FINE{*/, /*FIN{*/ y /*POS{*/:
++// la parte de antes y el color, en la pasada previa; GEO0, GEO1 y POS, en las de dibujo. Solo para el shader básico.
++export const prepassWidth = 2048, prepassLayers = 6;
++const cut = (src, name) => {
++  const a = src.indexOf('/*' + name + '{*/'), b = src.indexOf('/*}' + name + '*/');
++  if (a < 0 || b < a) throw new Error('prepass: no marker ' + name);
++  return { before: src.slice(0, a), body: src.slice(a + name.length + 5, b), after: src.slice(b + name.length + 5) };
++};
++export function prepassSources(vertex) {
++  const drop = (src, name, put = '') => { const c = cut(src, name); return c.before + put + c.after; };
++  const geo0 = cut(vertex, 'GEO0').body, geo1 = cut(vertex, 'GEO1').body, pos = cut(vertex, 'POS').body;
++  const mainAt = vertex.indexOf('void main(){');
++  const header = vertex.slice(0, mainAt);
++  let write = drop(vertex, 'GEO0');
++  write = drop(write, 'GEO1');
++  write = drop(write, 'FINE');
++  write = drop(write, 'FIN', `
++  o_p0 = vec4(pos, 1.0 + (continuous ? 2.0 : 0.0) + (kind == 1 ? 4.0 : 0.0));
++  o_p1 = vec4(cov[0][0], cov[0][1], cov[0][2], cov[1][1]);
++  o_p2 = vec4(cov[1][2], cov[2][2], alpha, float(kraw));
++  o_p3 = vec4(color, v_depth);
++  o_p4 = vec4(v_lit, v_gl, float(v_paint), v_ix);
++  o_p5 = vec4(float(v_coverage), v_as, v_ast, v_islaHero);`);
++  write = drop(write, 'POS', `  gl_Position = vec4((vec2(gl_VertexID & ${prepassWidth - 1}, gl_VertexID >> ${Math.log2(prepassWidth)}) + 0.5) / vec2(${prepassWidth}.0, u_prepassRows) * 2.0 - 1.0, 0.0, 1.0);`);
++  write = write.replace('void main(){', 'uniform float u_prepassRows;\nflat out vec4 o_p0, o_p1, o_p2, o_p3, o_p4, o_p5;\nvoid main(){\n  gl_PointSize = 1.0;');
++  const writeFragment = `#version 300 es
++precision highp float;
++flat in vec4 o_p0, o_p1, o_p2, o_p3, o_p4, o_p5;
++layout(location=0) out vec4 w0; layout(location=1) out vec4 w1; layout(location=2) out vec4 w2;
++layout(location=3) out vec4 w3; layout(location=4) out vec4 w4; layout(location=5) out vec4 w5;
++void main(){ w0 = o_p0; w1 = o_p1; w2 = o_p2; w3 = o_p3; w4 = o_p4; w5 = o_p5; }`;
++  const read = header + `uniform highp sampler2DArray u_prepass;
++void main(){
++  ivec2 q = ivec2(gl_InstanceID & ${prepassWidth - 1}, gl_InstanceID >> ${Math.log2(prepassWidth)});
++  vec4 p0 = texelFetch(u_prepass, ivec3(q, 0), 0);
++  if (p0.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
++  vec4 p1 = texelFetch(u_prepass, ivec3(q, 1), 0), p2 = texelFetch(u_prepass, ivec3(q, 2), 0), p3 = texelFetch(u_prepass, ivec3(q, 3), 0),
++    p4 = texelFetch(u_prepass, ivec3(q, 4), 0), p5 = texelFetch(u_prepass, ivec3(q, 5), 0);
++  int bits = int(p0.w);
++  vec3 pos = p0.xyz;
++  bool continuous = (bits & 2) != 0, snap = (bits & 4) != 0 && u_snap > 0.5;
++  mat3 cov = mat3(p1.x, p1.y, p1.z,  p1.y, p1.w, p2.x,  p1.z, p2.x, p2.y);
++  float alpha = p2.z; int kraw = int(p2.w);
++  vec3 color = p3.xyz; v_depth = p3.w;
++  v_lit = p4.x; v_gl = p4.y; v_paint = int(p4.z); v_ix = p4.w;
++  v_coverage = int(p5.x); v_as = p5.y; v_ast = p5.z; v_islaHero = p5.w;
++  v_fm = vec4(0.0); v_ft = vec4(0.0); v_fk = -1.0;
++  vec4 cam = u_view * vec4(pos, 1.0);
++  vec4 clip = u_proj * cam;
++  v_ownerDepth = u_idx > 1.5 ? clip.z / clip.w * 0.5 + 0.5 : 0.0;
++${geo0}
++${geo1}
++  v_color = vec4(min(color, 1.0), alpha * dofK);
++${pos}
++}`;
++  return { write, writeFragment, read };
++}
++
+ export function splatShaderSources(ascii, sampleCoverage, {
+   water = false, airPockets = false, layered = false, atlas = false, portal = false, instances = false,
+   contributions = false, masked = false, textured = false, layeredGlass = false, coverageRules, materialStyles = false,
+@@ -69,6 +130,10 @@
  uniform bool u_geometryDepth;
  uniform vec2 u_viewport;
  uniform float u_focal, u_time, u_scale, u_snap, u_dilate, u_near, u_ortho, u_idx;
@@ -408,7 +509,7 @@
  uniform bool u_motionCadence, u_motionWind;
  uniform vec4 u_effectTimes, u_effectWind;
  uniform vec2 u_waterAndRainTime, u_rainWind; uniform float u_emissiveWind;
-@@ -85,7 +89,7 @@
+@@ -85,7 +150,7 @@
  flat out vec4 v_optical;
  flat out vec3 v_scatterTint, v_reflectTint;
  flat out float v_opticalFog;` : ''}
@@ -417,7 +518,7 @@
  uniform vec4 u_rev, u_rbox;   // the lit part of the world: centre x, z, sin and cos of the view's turn; then near, far, near half-width, far half-width
  uniform vec4 u_sh[16]; uniform int u_shn;
  uniform vec4 u_wc[4]; uniform vec4 u_wd[4];   // where a blow is about to land: painted on the ground itself (a disc that fills, or a lane), so grass cannot hide it
-@@ -112,7 +116,7 @@
+@@ -112,7 +177,7 @@
  ${portal ? 'flat out vec3 v_portalDepth;' : ''}
  ${!portal || layeredGlass || depthMeshProxy ? 'flat out float v_ownerDepth;' : ''}
  ${cutaway ? 'flat out vec4 v_sectionSample;' : ''}
@@ -426,7 +527,7 @@
  ${water && !portal ? 'flat out float v_waterAxial;' : ''}
  ${environment ? 'flat out float v_envAxial;' : ''}
  ${ascii ? ascii.vsDecl : ''}// Inked detail (an option, off unless asked for): a dab may carry a 4 by 4 picture of the surface under it. Its two half-axes are
-@@ -170,6 +174,7 @@
+@@ -170,6 +235,7 @@
      v_coverage = int(a_contourStyle.y);
      v_as = a_contourStyle.z;
      v_ast = a_contourStyle.w;
@@ -434,7 +535,7 @@
      v_ownerDepth = 0.0;
      v_fm = v_ft = vec4(0.0);
      v_fk = -1.0;
-@@ -219,6 +224,41 @@
+@@ -219,6 +285,41 @@
    v_footprintStyle=vec2(footprintId,footprintSettings.x);
    ` : ''}
    vec3 pos = t0.xyz; float alpha = t0.w;
@@ -476,7 +577,7 @@
    if (alpha <= 0.0 || (!u_preserveSceneY && pos.y < -30.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (what is put away is put far below: it is not drawn from there)
    mat3 cov = mat3(t1.x, t1.y, t1.z,  t1.y, t2.x, t2.y,  t1.z, t2.y, t2.z);
    ${instances ? `if (a_instance != 0) {
-@@ -264,8 +304,12 @@
+@@ -264,8 +365,12 @@
      v_pbrPigment.rgb=vec3(albedo>>16,(albedo>>8)&255,albedo&255)/255.0;
    }
    ` : ''}
@@ -490,7 +591,7 @@
    ${sampleCoverage ? 'if (!sampleCoverageVisible(kraw, u_sampleWithdrawal)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }' : ''}
    float ph = t3.x, sp = t3.y, rg = t3.z, ex = t3.w, sc = u_scale;
    bool snap = false, stat = a_index < u_dyn.x || a_index >= u_dyn.y, pv = (flags & 8) != 0, green = (flags & 2) == 0 && color.g - max(color.r, color.b) > 0.06, veg = green || (flags & 6) == 0 && color.b - color.g > 0.15 && color.r - color.g > 0.08, fire = false;   // what grows: green things, and the purple grass
-@@ -283,7 +327,7 @@
+@@ -283,7 +388,7 @@
      else if (veg && eco.b > hb * 0.8 + 0.1 && up < 1.2) { float lm = dot(color, vec3(0.3, 0.59, 0.11)); veg = false; green = false; color = lm < 0.45 ? vec3(0.54, 0.52, 0.58) : lm < 0.62 ? vec3(0.56, 0.77, 0.96) : vec3(0.96, 0.95, 0.92); }   // rime on the grass
    }
    bool fabric = (kraw & 6144) == 4096;
@@ -499,7 +600,7 @@
    float bendTime = fabric && u_motionCadence ? u_effectTimes.y : foliageTime;
    float fallTime = u_motionCadence ? ((kraw & 8192) != 0 ? u_waterAndRainTime.y : u_effectTimes.z) : u_time;
    float flickerTime = u_motionCadence ? u_effectTimes.w : u_time;
-@@ -315,6 +359,17 @@
+@@ -315,6 +420,17 @@
    else if (kind == 15) { float pr = fract(foliageTime * sp / rg + ph); pos.y -= pr * rg; pos.x += sin(pr * 11.0 + ph * 40.0) * ex; pos.z += cos(pr * 7.0 + ph * 23.0) * ex * 0.6;   // flutter down: a leaf or a flake, swinging as it falls
                           alpha *= smoothstep(0.0, 0.05, pr) * (1.0 - smoothstep(0.92, 1.0, pr)); }
    else if (kind == 14) { float hg = max(0.0, pos.y - ex); pos.x += rg * hg * sin(foliageTime * sp + ph); pos.z += rg * 0.6 * hg * sin(foliageTime * sp * 0.73 + ph * 1.7); }   // sways as a whole from its foot (a placed copy: ex is where its foot is)
@@ -517,7 +618,31 @@
    if ((flags & 2) != 0 && (kind == 1 || (kind == 7 && ex != -7.0))) alpha *= 1.0 - u_emissiveWind;
    if ((flags & 32) != 0) { float gt = (u_time - u_born.x) * u_born.y; if (u_born.w > 0.0) gt = mod(gt, u_born.w); float gs = clamp((gt - ex) / u_born.z, 0.0, 1.0);   // born: not there till its time, then it grows to its size
                             if (gs <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } sc *= gs * (2.0 - gs); }
-@@ -467,6 +522,11 @@
+@@ -425,6 +541,7 @@
+   v_gaussianGain = filtered ? 1.0 : -1.0;
+   v_gaussianX = v_gaussianY = v_gaussianZ = vec4(0.0);
+   ` : ''}
++/*GEO0{*/
+   float iz = -1.0 / cam.z;
+   vec2 lim = 1.3 * 0.5 * u_viewport / u_focal;
+   float tx = ${gaussianFilter ? 'filtered ? cam.x : ' : ''}clamp(cam.x * iz, -lim.x, lim.x) / iz;
+@@ -436,6 +553,7 @@
+   ${engraving ? engravingVertex : ''}
+   ${marks ? markVertex : ''}
+   mat3 c2 = T * cov * transpose(T);
++/*}GEO0*/
+   ${sharedContours ? `
+   if (u_contourStage == 1) {
+     vec2 center = clip.xy / clip.w;
+@@ -450,6 +568,7 @@
+     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+     return;
+   }` : ''}
++/*GEO1{*/
+   float variance = continuous ? ${variance} * u_materialGridScale * u_materialGridScale : u_dilate;
+   ${gaussianFilter ? `
+   if (filtered) {
+@@ -467,6 +586,11 @@
      if (mod(u_gaussianFilter.y,2.0)>0.5 || u_gaussianFilter.y==4.0)
        v_gaussianGain=gaussianOpacity(vec3(c2[0][0],c2[0][1],c2[1][1]),variance);
    }` : ''}
@@ -529,7 +654,25 @@
    float A = c2[0][0] + variance, B = c2[0][1], C = c2[1][1] + variance;
    ${stableDetail ? `
    v_detailTexture = 1.0;
-@@ -587,7 +647,73 @@
+@@ -571,7 +695,9 @@
+   vec2 extN = ext * 2.0 / u_viewport;
+   if (any(greaterThan(abs(ndc) - extN, vec2(1.0)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+   v_d = a_corner * ext;
++/*}GEO1*/
+   ${hitColor}
++/*FINE{*/
+   if (${instances ? 'a_instance == 0 && ' : ''}u_fineOn > 0.5 && plain && color == colorF) {   // (a dab that has been recoloured since it was baked, by anything, is drawn plain)
+     ivec2 fq = ivec2((a_index & 511) * 3, row); vec4 f1 = texelFetch(u_fine, fq + ivec2(1, 0), 0), f2 = texelFetch(u_fine, fq + ivec2(2, 0), 0);
+     if (f2.w > 0.5 && f1.w == t1.w) { vec3 pu = T * (FM * f1.xyz) * sc, pw = T * (FM * f2.xyz) * sc; float dt = pu.x * pw.y - pw.x * pu.y;
+@@ -579,6 +705,7 @@
+         ${stableDetail ? `if (u_detailTexture.y > u_detailTexture.x) v_detailTexture =
+           detailWeight(u_detailTexture,detailTexturePixels(pu.xy,pw.xy,u_materialGridScale));` : ''}
+         v_fm = vec4(pw.y, -pw.x, -pu.y, pu.x) / dt; v_ft = texelFetch(u_fine, fq, 0); v_fk = fogk; } } }
++/*}FINE*/
+   ${materialStyles ? `
+   int styleCode = int(v_pixelStyle.y);
+   if (!plain || color != colorF || v_lit > 0.0 ||
+@@ -587,11 +714,79 @@
    v_pixelFog = fogk;` : ''}
    ${facingColors ? `facingVertex(color == colorF ? record : -1, FM, u_view,
      alpha >= 1.0 && v_depth >= 0.0, fogk);` : ''}
@@ -600,11 +743,18 @@
 +        float sd = length((pos.xz - u_actor.xy) * vec2(1.0, 1.15)), sy = pos.y - u_islaHG.x;
 +        if (sd < u_islaHS.y && sy > -0.3 && sy < 0.18) color *= 1.0 - u_islaHS.x * smoothstep(u_islaHS.y, u_islaHS.y * 0.25, sd); }
 +    } }
-+  v_color = vec4(min(color, 1.0), alpha * dofK);
    v_gl = (flags & 16) != 0 ? 1.0 : 0.0;   // glass
++/*FIN{*/
++  v_color = vec4(min(color, 1.0), alpha * dofK);
++/*}FIN*/
    ${textMask}
  
-@@ -618,7 +744,7 @@
+-${ascii ? ascii.vsMain : ''}  gl_Position = vec4(ndc + a_corner * extN, u_geometryDepth ? clip.z/clip.w : 0.0, 1.0);
++${ascii ? ascii.vsMain : ''}/*POS{*/  gl_Position = vec4(ndc + a_corner * extN, u_geometryDepth ? clip.z/clip.w : 0.0, 1.0);/*}POS*/
+ }`;
+   const SPLAT_FS = `#version 300 es
+ precision highp float; precision highp int;
+@@ -618,7 +813,7 @@
  uniform vec4 u_fogp;
  uniform float u_near;
  uniform bool u_geometryDepth;` : ''}
@@ -613,7 +763,7 @@
  ${ascii ? ascii.fsDecl : 'uniform float u_gly;\n'}uniform float u_crisp, u_hard;
  flat in vec4 v_fm; flat in vec4 v_ft; flat in float v_fk; flat in float v_lit; flat in float v_ix; uniform vec3 u_fpal[${scenePaletteSize}]; uniform vec3 u_fog;
  ${materialStyles || pbr || gaussianFilter ? 'uniform float u_materialGridScale;' : ''}
-@@ -928,7 +1054,7 @@
+@@ -928,7 +1123,7 @@
      od.r = clamp((axial - u_surfaceRange.x) / (u_surfaceRange.y - u_surfaceRange.x), 0.0, 1.0) * a2;
      return;
    }` : ''}
@@ -622,7 +772,7 @@
  }`;
    return { vertex: SPLAT_VS, fragment: SPLAT_FS };
  }
-@@ -1104,6 +1230,16 @@
+@@ -1104,6 +1299,16 @@
  }`;
  }
  
@@ -639,7 +789,7 @@
  export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
    paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,
    environment = false, emitterFog=false, relighting = false, packedTone = false, cutaway, facingColors = false,
-@@ -1575,7 +1711,7 @@
+@@ -1575,7 +1780,7 @@
    vec3 shifted=rear?texelFetch(u_glassBack,source,0).rgb:texelFetch(u_scene,source,0).rgb;
    return clamp(color + (shifted-texelFetch(u_glassBack,p,0).rgb)*through,0.0,1.0);
  }` : ''}
@@ -648,7 +798,7 @@
  ${marks ? markResolve : ''}
  ${paletteConstraints ? constraintGlsl(masked,marks) : ''}
  ${protectGaps ? detailFlagsGLSL : ''}
-@@ -1651,7 +1787,7 @@
+@@ -1651,7 +1856,7 @@
    ${contributions ? '' : 'else {'}
  ${paletteConstraints ? '    vec3 constrained; if (constrainPalette(p, c, constrained)) { g_constrained = true; return constrained; }' : ''}
      if (u_toneOn > 0.5) return toneAt(c, artPixel);
@@ -657,7 +807,7 @@
      float th = (BAYER[(grid.x & 3) + ((grid.y & 3) << 2)] + 0.5) / 16.0 - 0.5;
      c = clamp(c + th * u_dither, 0.0, 1.0);
    ${contributions ? '' : '}'}
-@@ -1675,12 +1811,170 @@
+@@ -1675,12 +1880,170 @@
    return plainAt(p);
  }
  float depthAt(ivec2 p) { return ${coloredResolve ? 'u_colored > 0.5' : 'false'} ? texelFetch(u_crispDepth, p, 0).r : texelFetch(u_depth, p, 0).r; }

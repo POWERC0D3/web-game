@@ -242,6 +242,7 @@ function frame(now) {
     sky: G.sky,
     dof: ED.on ? null : G.dof, // (en el editor, sin desenfoque: los gizmos van muy cerca de la cámara)
     sortHold: GFX.sort,
+    prepass: true, // (el motor calcula cada splat una vez por fotograma y las dos pasadas lo leen: engine/src/webgl/pipeline.mjs)
     parallelSort: ORDEN_PAR,
     isle: [
       ED.on ? ED.foco[0] : hero.x,

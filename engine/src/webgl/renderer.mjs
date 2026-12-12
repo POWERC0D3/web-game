@@ -784,6 +784,17 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
           shader.set({ u_contourStage: 2, u_snap: options.u_snap });
         }
         pipeline.drawProjectedContours();
+      } else if (options.prepass && shader.prepass) {   // isla: pasada previa (pipeline.prepassWrite/prepassDraw)
+        if (options.prepass === 1) {
+          globalThis.__inkPasos?.paso('previa');
+          pipeline.prepassWrite();
+          globalThis.__inkPasos?.paso('muestras');
+          gl.bindFramebuffer(gl.FRAMEBUFFER, buffer.framebuffer);
+          gl.viewport(0, 0, width, height);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        }
+        pipeline.prepassDraw(16);
       } else pipeline.draw();
       if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
       gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
@@ -1648,6 +1659,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
           layers: ordering?.layers ?? 0, passes: ordering ? (ordering.layers + Number(ordering.overflow)) * (colored ? 2 : 1) : 0 };
       }
       const shader = pipeline.programFor({
+        // isla: la pasada previa, con las mismas condiciones que sharedContours (frame.prepass; globalThis.__inkPrevia manda, para comparar)
+        prepass: (globalThis.__inkPrevia ?? frame.prepass) === true && colored && !gaussianProfile?.pixelArea && !gaussianProfile?.automatic && !ordering && !hasFine && !waterScene &&
+          !env && !surfaces && !preview && !proxy && !depthProxy && !spriteRows?.length && !emitterFrame?.display &&
+          detailGeometry[1] <= detailGeometry[0],
         sharedContours: frame.sharedContourProjection === true && colored && !gaussianProfile?.pixelArea && !gaussianProfile?.automatic && !ordering && !hasFine && !waterScene &&
           !env && !surfaces && !preview && !proxy && !depthProxy && !spriteRows?.length && !emitterFrame?.display &&
           detailGeometry[1] <= detailGeometry[0],
@@ -1737,11 +1752,11 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
       }
       globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
       drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
-        contourStage: shader.sharedContours && 2,
+        contourStage: shader.sharedContours && 2, prepass: 1,
         u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
       if (colored) globalThis.__inkPasos?.paso('contorno');
       if (colored)
-        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
+        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, prepass: 2, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
       if (ordering) {
         function sortedGeometry(center, index, snap, scale) {
           const rect = surfaceOrderRegion(ordering.region, center.width, center.height);

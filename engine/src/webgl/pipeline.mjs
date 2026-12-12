@@ -1,5 +1,5 @@
 import { createResources } from './resources.mjs';
-import { splatShaderSources } from './shaders.mjs';
+import { splatShaderSources, prepassSources, prepassWidth, prepassLayers } from './shaders.mjs';
 
 function plainVertex(source) {
   return source
@@ -14,7 +14,7 @@ export function createSplatPipeline(gl, { ascii, specialize = true, sampleCovera
     const { vertex, fragment } = splatShaderSources(ascii, sampleCoverage, { coverageRules, stableDetail, airflow });
     const full = resources.program(vertex, fragment);
     const variants = new Map();
-    let plain, plainUnavailable = false, subset, shared, projection;
+    let plain, plainUnavailable = false, subset, shared, projection, prepass;
     let disposed = false;
     let orderCapacity = 0, orderCount = 0, hasReferences = false;
     const vao = resources.allocate('VertexArray');
@@ -94,6 +94,32 @@ export function createSplatPipeline(gl, { ascii, specialize = true, sampleCovera
           }
           return variants.get(key);
         }
+        // isla: pasada previa (cada splat se calcula una vez por fotograma; ver prepassSources en shaders.mjs). El programa
+        // que se devuelve es el normal, pero recuerda los uniformes que se le ponen para pasárselos a los de la pasada previa
+        if (features?.prepass && !ascii) {
+          if (prepass === undefined) {
+            try {
+              const src = prepassSources(vertex);
+              const write = resources.program(src.write, src.writeFragment), read = resources.program(src.read, fragment);
+              const latest = Object.create(null);
+              const texture = resources.allocate('Texture'), framebuffer = resources.allocate('Framebuffer');
+              const writeVao = resources.allocate('VertexArray');
+              gl.bindVertexArray(writeVao);
+              gl.bindBuffer(gl.ARRAY_BUFFER, orderBuffer);
+              gl.enableVertexAttribArray(1);
+              gl.vertexAttribIPointer(1, 1, gl.INT, 0, 0);
+              gl.bindVertexArray(null);
+              gl.bindBuffer(gl.ARRAY_BUFFER, null);
+              prepass = { write, read, latest, texture, framebuffer, writeVao, rows: 0,
+                shader: { p: full.p, u: full.u, prepass: true, set(values) { full.set(values); Object.assign(latest, values); } } };
+            } catch (error) {
+              if (gl.isContextLost()) throw error;
+              console.warn('Ink Studio: no prepass', error);
+              prepass = null;
+            }
+          }
+          if (prepass) return prepass.shader;
+        }
         if (features?.sharedContours && !ascii) {
           if (shared === undefined) {
             try {
@@ -152,6 +178,53 @@ export function createSplatPipeline(gl, { ascii, specialize = true, sampleCovera
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
       },
       get count() { return orderCount; },
+      // isla: pasada previa. prepassWrite calcula todos los splats del orden actual y los deja en la textura; después,
+      // prepassDraw dibuja como draw() pero leyéndolos (unit: la unidad de textura libre para la textura de la pasada)
+      prepassWrite() {
+        check();
+        if (!prepass || !orderCount) return;
+        const rows = Math.ceil(orderCount / prepassWidth);
+        gl.activeTexture(gl.TEXTURE0);
+        const before = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY);
+        if (rows > prepass.rows) {
+          if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('Ink Studio: prepass needs EXT_color_buffer_float');
+          prepass.rows = Math.max(rows, Math.ceil(prepass.rows * 1.25));
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, prepass.texture);
+          gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA32F, prepassWidth, prepass.rows, prepassLayers, 0, gl.RGBA, gl.FLOAT, null);
+          gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, prepass.framebuffer);
+          const at = [];
+          for (let i = 0; i < prepassLayers; i++) {
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, prepass.texture, 0, i);
+            at.push(gl.COLOR_ATTACHMENT0 + i);
+          }
+          gl.drawBuffers(at);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Ink Studio: prepass target incomplete');
+          gl.bindTexture(gl.TEXTURE_2D_ARRAY, before);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, prepass.framebuffer);
+        gl.viewport(0, 0, prepassWidth, prepass.rows);
+        gl.disable(gl.BLEND);
+        gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);   // (lo que no se calcula, por estar fuera de la vista, queda a 0: no se dibuja)
+        gl.useProgram(prepass.write.p);
+        prepass.write.set(prepass.latest);
+        prepass.write.set({ u_prepassRows: prepass.rows });
+        gl.bindVertexArray(prepass.writeVao);
+        gl.drawArrays(gl.POINTS, 0, orderCount);
+      },
+      prepassDraw(unit) {
+        check();
+        if (!prepass || !orderCount) return;
+        gl.useProgram(prepass.read.p);
+        prepass.read.set(prepass.latest);
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, prepass.texture);
+        prepass.read.set({ u_prepass: unit });
+        gl.bindVertexArray(vao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, orderCount);
+        gl.useProgram(prepass.shader.p);
+      },
       projectContours() {
         check();
         if (hasReferences) throw new Error('Shared contour projection requires direct splat indices');
