@@ -77,13 +77,39 @@ function perfMark(name) {
   }
   PERF.t = performance.now();
 }
+// GPU por pasada del motor (perfPasos(true)): el motor corta la medida al empezar cada pasada
+// (globalThis.__inkPasos.paso en renderer.mjs); las medidas no se pueden anidar, así que entonces no hay la del total
+function perfPasos(on) {
+  globalThis.__inkPasos = on && perfTq ? { paso: perfPaso, cola: [], q: null, name: '', frame: 0 } : null;
+}
+function perfPaso(name) {
+  const P = globalThis.__inkPasos;
+  if (!P) return;
+  if (P.q) {
+    perfGl.endQuery(perfTq.TIME_ELAPSED_EXT);
+    P.cola.push([P.q, P.name, P.frame]);
+    P.q = null;
+  }
+  if (name && P.cola.length < 120) {
+    P.q = perfGl.createQuery();
+    P.name = name;
+    perfGl.beginQuery(perfTq.TIME_ELAPSED_EXT, P.q);
+  }
+}
 function perfGpuBegin() {
+  const P = globalThis.__inkPasos;
+  if (PERF.on && P) {
+    P.frame = PERF.frames.length;
+    perfPaso('previo');
+    return 'pasos';
+  }
   if (!PERF.on || !perfTq || PERF.gpu.length > 6) return null;
   const q = perfGl.createQuery();
   perfGl.beginQuery(perfTq.TIME_ELAPSED_EXT, q);
   return q;
 }
 function perfGpuEnd(q) {
+  if (q === 'pasos') return perfPaso(null);
   if (!q) return;
   perfGl.endQuery(perfTq.TIME_ELAPSED_EXT);
   PERF.gpu.push([q, PERF.frames.length]);
@@ -100,6 +126,7 @@ function perfEnd(dt) {
     sortMs: ip.sortMs,
     sorts: ip.sorts,
     gpu: null,
+    pasos: null,
     draws: PERF.draws,
     uploads: PERF.uploads,
     heap: performance.memory ? performance.memory.usedJSHeapSize : 0
@@ -108,6 +135,7 @@ function perfEnd(dt) {
   if (PERF.frames.length > PERF.max) {
     PERF.frames.shift();
     for (const g of PERF.gpu) g[1]--;
+    if (globalThis.__inkPasos) for (const g of globalThis.__inkPasos.cola) g[2]--;
   }
   // resultados de GPU que ya han llegado (sin esperar: si no está, se mira el fotograma siguiente)
   while (PERF.gpu.length) {
@@ -118,6 +146,21 @@ function perfEnd(dt) {
     if (!bad && i >= 0 && PERF.frames[i]) PERF.frames[i].gpu = ns / 1e6;
     perfGl.deleteQuery(q);
     PERF.gpu.shift();
+  }
+  const P = globalThis.__inkPasos;
+  while (P && P.cola.length) {
+    const [q, name, i] = P.cola[0];
+    if (!perfGl.getQueryParameter(q, perfGl.QUERY_RESULT_AVAILABLE)) break;
+    const bad = perfGl.getParameter(perfTq.GPU_DISJOINT_EXT),
+      ms = perfGl.getQueryParameter(q, perfGl.QUERY_RESULT) / 1e6,
+      fr = PERF.frames[i];
+    if (!bad && i >= 0 && fr) {
+      fr.pasos = fr.pasos || {};
+      fr.pasos[name] = (fr.pasos[name] || 0) + ms;
+      fr.gpu = (fr.gpu || 0) + ms;
+    }
+    perfGl.deleteQuery(q);
+    P.cola.shift();
   }
   ppFotograma();
   if (PERF.bench) benchStep();
@@ -131,7 +174,10 @@ function perfSummary(n = 120) {
     dts = F.map(f => f.dt).sort((a, b) => a - b),
     gp = F.map(f => f.gpu).filter(v => v !== null),
     parts = {};
-  const rows = {};
+  const rows = {},
+    pasos = {},
+    conPasos = F.filter(f => f.pasos);
+  for (const f of conPasos) for (const k in f.pasos) pasos[k] = (pasos[k] || 0) + f.pasos[k] / conPasos.length;
   for (const f of F) for (const k in f.parts) parts[k] = (parts[k] || 0) + f.parts[k] / F.length;
   for (const f of F) for (const k in f.rows) rows[k] = (rows[k] || 0) + f.rows[k] / F.length;
   const sortF = F.filter(f => f.sorts);
@@ -151,6 +197,7 @@ function perfSummary(n = 120) {
     sortEach: sortF.length ? avg(sortF.map(f => f.sortMs)) : 0,
     sortEvery: sortF.length ? F.length / sortF.length : 0,
     gpu: gp.length ? avg(gp) : null,
+    pasos,
     draws: avg(F.map(f => f.draws)),
     uploads: avg(F.map(f => f.uploads)),
     heapMB: heap.length ? heap[heap.length - 1] / 1048576 : null,

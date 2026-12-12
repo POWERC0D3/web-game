@@ -453,3 +453,20 @@ y la segunda.
   niebla, cascadas, la piel de la columna) sale en 1–70 ms.
 - Antes de aligerarlo, el templo era de 199 k splats y 22,7 s (tejado con unión suave y resoluciones finas), y las
   columnas flotantes con su panza llenaban el espacio (hasta 9 celdas sin sitio).
+
+## GPU por pasada del motor (12 de diciembre de 2026)
+
+`/perf passes` (o `perfPasos(true)`): el motor corta la medida de GPU al empezar cada pasada. Arnés
+`herramientas-claude/e1-perf.mjs` con `PASOS=1` y `SINVSYNC=1`. PC del usuario (RX 7800 XT), interno 752 × 470,
+estilo con contorno (`colored`), mediodía y cielo despejado. En ms por fotograma:
+
+| Escena | Splats en pantalla | Previo | Pasada 2×2 (`muestras`) | Contorno | Acabado | GPU total |
+|---|---|---|---|---|---|---|
+| Isla | 509 k | 0,25 | 3,45 | 2,75 | 0,33 | 6,8 |
+| Amapolas (suelo) | 492 k | 0,11 | 5,98 | 3,45 | 0,65 | 10,2 |
+| Templo (lejos) | 833 k | 0,32 | 6,98 | 5,50 | 0,98 | 13,8 |
+
+- Las dos pasadas de splats se llevan el 90 %. La del contorno tiene la cuarta parte de píxeles que la de 2×2 y
+  cuesta casi lo mismo: lo caro es el shader de vértices (unas 600 líneas, 4 veces por splat en cada pasada), no
+  pintar los píxeles.
+- El acabado (paleta, niebla, agua) cuesta menos de 1 ms.

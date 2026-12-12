@@ -286,7 +286,35 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1935,6 +1982,7 @@
+@@ -1688,9 +1735,11 @@
+           indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
+         textureUnit(13,glassBoundary.textures[0]);
+       }
++      globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
+       drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
+         contourStage: shader.sharedContours && 2,
+         u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
++      if (colored) globalThis.__inkPasos?.paso('contorno');
+       if (colored)
+         drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
+       if (ordering) {
+@@ -1712,6 +1761,7 @@
+         geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
+         if (colored) contours = sortedGeometry(contours, 1, 1, 1);
+       }
++      globalThis.__inkPasos?.paso('extras');
+       if (orderReport) frame.surfaceOrderReport?.(orderReport);
+       if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
+       if (captureNormals) {
+@@ -1908,6 +1958,7 @@
+         } else detailTable.bind();
+         if (protectResolve) detailTable.bind(detailResolveUnit);
+       }
++      globalThis.__inkPasos?.paso('acabado');
+       let resolve;
+       const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
+       const relitPattern = patterned && relighting;
+@@ -1935,6 +1986,7 @@
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -294,7 +322,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2014,15 @@
+@@ -1966,8 +2018,15 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -311,7 +339,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2358,55 @@
+@@ -2303,6 +2362,55 @@
    }
  }
  

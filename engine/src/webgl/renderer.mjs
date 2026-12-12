@@ -1735,9 +1735,11 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
           indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
         textureUnit(13,glassBoundary.textures[0]);
       }
+      globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
       drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
         contourStage: shader.sharedContours && 2,
         u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
+      if (colored) globalThis.__inkPasos?.paso('contorno');
       if (colored)
         drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, contourStage: shader.sharedContours && 3, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
       if (ordering) {
@@ -1759,6 +1761,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
         if (colored) contours = sortedGeometry(contours, 1, 1, 1);
       }
+      globalThis.__inkPasos?.paso('extras');
       if (orderReport) frame.surfaceOrderReport?.(orderReport);
       if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
       if (captureNormals) {
@@ -1955,6 +1958,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
         } else detailTable.bind();
         if (protectResolve) detailTable.bind(detailResolveUnit);
       }
+      globalThis.__inkPasos?.paso('acabado');
       let resolve;
       const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
       const relitPattern = patterned && relighting;

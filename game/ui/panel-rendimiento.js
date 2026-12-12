@@ -223,6 +223,13 @@ function perfResumen() {
     '',
     'CPU por partes (ms por fotograma):',
     ...partes.map(([k, v]) => `  ${ppNombre(k).padEnd(24)} ${ppF(v, 2)}`),
+    ...(Object.keys(s.pasos).length
+      ? [
+          '',
+          'GPU por pasada (ms por fotograma):',
+          ...Object.entries(s.pasos).map(([k, v]) => `  ${k.padEnd(24)} ${ppF(v, 2)}`)
+        ]
+      : []),
     '',
     `tirones del último minuto: ${T.length || 'ninguno'}`,
     ...T.map(x => `  hace ${Math.round((ahora - x.t) / 1000)} s · ${Math.round(x.ms)} ms → ${ppCausa(x)}`)

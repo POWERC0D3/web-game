@@ -318,17 +318,21 @@ cmd(
 );
 cmd(
   ['perf', 'performance'],
-  '/perf [copy]',
-  'muestra u oculta el panel de rendimiento; «copy» copia su resumen',
+  '/perf [copy|passes]',
+  'muestra u oculta el panel de rendimiento; «copy» copia su resumen; «passes», GPU de cada pasada del motor',
   ([a]) => {
     if (a && sinTilde(a).startsWith('cop')) {
       perfCopiar();
       return '';
     }
+    if (a && sinTilde(a).startsWith('pas')) {
+      perfPasos(!globalThis.__inkPasos);
+      return 'GPU por pasada ' + si(!!globalThis.__inkPasos) + ' (en el resumen de /perf copy).';
+    }
     document.getElementById('aProf').click();
     return 'Rendimiento ' + si(GFX.prof) + (GFX.prof ? ' (arriba a la izquierda).' : '.');
   },
-  () => ['copy']
+  () => ['copy', 'passes']
 );
 cmd(['bench'], '/bench', 'prueba de rendimiento automática (~1 min, no toques nada)', () => {
   if (PERF.bench) throw new Error('Ya hay una prueba en marcha.');
