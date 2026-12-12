@@ -213,14 +213,14 @@ export function createSplatPipeline(gl, { ascii, specialize = true, sampleCovera
         gl.bindVertexArray(prepass.writeVao);
         gl.drawArrays(gl.POINTS, 0, orderCount);
       },
-      prepassDraw(unit, zpass = 0) {
+      prepassDraw(unit, zpass = 0, softSkip = 0) {
         check();
         if (!prepass || !orderCount) return;
         gl.useProgram(prepass.read.p);
         prepass.read.set(prepass.latest);
         gl.activeTexture(gl.TEXTURE0 + unit);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, prepass.texture);
-        prepass.read.set({ u_prepass: unit, u_zpass: zpass, u_zn: orderCount });
+        prepass.read.set({ u_prepass: unit, u_zpass: zpass, u_zn: orderCount, u_softSkip: softSkip });
         gl.bindVertexArray(vao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, orderCount);
         gl.useProgram(prepass.shader.p);

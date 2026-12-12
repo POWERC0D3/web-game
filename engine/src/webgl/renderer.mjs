@@ -802,7 +802,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
           gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
           pipeline.prepassDraw(16, 2);
           gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
-        } else pipeline.prepassDraw(16);
+        } else pipeline.prepassDraw(16, 0, options.prepass === 1 ? (globalThis.__inkBlando ?? options.softSkip ?? 0) : 0);
       } else pipeline.draw();
       if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
       gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
@@ -1760,7 +1760,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
       }
       globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
       drawGeometry(shader, geometry, rw, rh, { u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
-        contourStage: shader.sharedContours && 2, prepass: 1, opaqueDepth: frame.opaqueDepth,
+        contourStage: shader.sharedContours && 2, prepass: 1, opaqueDepth: frame.opaqueDepth, softSkip: frame.softSkip,
         u_materialGridScale: samples, background, tangent, proxy, lookGrid:coverage&&[width,height],layeredGlass,surfaces,scaleSurfaces,spriteRows,spriteGrid:[width/rw,height/rh],surfaceFrame }, water, wet, env);
       if (colored) globalThis.__inkPasos?.paso('contorno');
       if (colored)

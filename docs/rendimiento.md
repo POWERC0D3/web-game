@@ -486,3 +486,19 @@ Mismo arnés y escenas, en ms por fotograma de GPU. El aspecto no cambia: 0 píx
   pintar: en el templo, las nubes, la niebla y las cascadas, grandes y transparentes, cubren la pantalla varias veces.
 - Banco aparte (`e6-geometria.mjs`, 833 k cuadrados pequeños): en esta tarjeta dibujar por copias cuesta lo mismo que
   por puntos, así que el shader de vértices no se paga 4 veces por splat, como se creía, sino una por pasada.
+
+### Menos relleno: lo blando fuera de la pasada 2×2, sin niebla y mapas de arte por celdas
+
+Mismo arnés, PC con otras cosas abiertas (las cifras sueltas bailan ±0,5 ms), ms de GPU por fotograma.
+
+| Escena | Con la pasada previa | Sin la niebla del templo | Mapas por celdas (radio 14) | + lo blando solo en el contorno |
+|---|---|---|---|---|
+| Isla | 4,5 | 4,6 | 5,4 | 4,9 |
+| Amapolas (suelo) | 6,7 | 7,0 | 1,8 | 1,5 |
+| Templo (lejos) | 9,4 | 6,0 | 2,8 | 2,3 |
+| Castillo (lejos) | — | 4,8 | 2,2 | 2,2–4,1 |
+
+- La niebla del templo (9 cúmulos grandes) costaba ~3,4 ms ella sola.
+- Los mapas de arte cargaban la isla entera (`radio: 999`); por celdas, como el resto, dibujan 3–4 veces menos.
+- Lo blando y transparente de más de 2 px (nubes, bruma) solo se pinta en la pasada del contorno: 0,002–0,36 % de
+  píxeles distintos, una línea de 1 px en el borde de las nubes.

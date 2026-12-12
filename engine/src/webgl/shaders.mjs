@@ -71,7 +71,7 @@ flat in vec4 o_p0, o_p1, o_p2, o_p3, o_p4, o_p5;
 layout(location=0) out vec4 w0; layout(location=1) out vec4 w1; layout(location=2) out vec4 w2;
 layout(location=3) out vec4 w3; layout(location=4) out vec4 w4; layout(location=5) out vec4 w5;
 void main(){ w0 = o_p0; w1 = o_p1; w2 = o_p2; w3 = o_p3; w4 = o_p4; w5 = o_p5; }`;
-  const read = header + `uniform highp sampler2DArray u_prepass; uniform int u_zpass, u_zn;
+  const read = header + `uniform highp sampler2DArray u_prepass; uniform int u_zpass, u_zn; uniform float u_softSkip;
 void main(){
   int ii = u_zpass == 1 ? u_zn - 1 - gl_InstanceID : gl_InstanceID;
   ivec2 q = ivec2(ii & ${prepassWidth - 1}, ii >> ${Math.log2(prepassWidth)});
@@ -96,6 +96,8 @@ ${geo1}
   v_color = vec4(min(color, 1.0), alpha * dofK);
   bool solidZ = v_color.a >= 1.0 && v_coverage != ${softMode} && v_gl < 0.5 && v_depth >= 0.0;
   if (u_zpass == 1 && !solidZ || u_zpass == 2 && solidZ) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // isla: lo blando y transparente que ocupa mucho (niebla, nubes) no va en la pasada de 2×2: no tiene borde fino que aportar
+  if (u_softSkip > 0.0 && v_color.a < 1.0 && min(ext.x, ext.y) > u_softSkip) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 ${pos}
   if (u_zpass > 0) gl_Position.z = clip.z / clip.w;
 }`;

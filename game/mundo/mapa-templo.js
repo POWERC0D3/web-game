@@ -797,20 +797,6 @@ proto(
   },
   { crudo: true, choque: false }
 );
-// jirones de niebla: nubes bajas y anchas, muy transparentes
-for (const [v, ancho] of [
-  [1, 24],
-  [2, 40]
-])
-  arteProtoCumulo(`temp_niebla_${v}`, {
-    bolas: arteBolasCumulo(ancho, 2, { torres: 1, base: 9 }),
-    rampa: [PA.niebla3, PA.niebla4, PA.niebla4, PA.niebla5, PA.niebla5, PA.espuma],
-    paso: 2.4,
-    den: 0.35,
-    alfa: 0.35,
-    abajo: 0.3,
-    sol: [-0.3, 0.8, 0.4]
-  });
 arteProtoEstrellas('temp_estrellas', [PA.cumulo1, PA.espuma, PA.niebla5, PA.florAmarillaLuz]);
 arteProtoPanza('temp_panza', {
   R: a => TEM_R(a) - 0.45,
@@ -1011,25 +997,6 @@ function temEntidades(M) {
         escala: e * 0.55
       });
   }
-  // niebla: un mar de jirones por debajo y alguno entre las columnas
-  for (const [k, [a, d, y, pr, e]] of [
-    [0, 0, -30, 2, 1.6],
-    [0.8, 40, -26, 2, 1.4],
-    [2.2, 45, -30, 2, 1.5],
-    [3.7, 42, -28, 2, 1.4],
-    [5.1, 44, -27, 2, 1.5],
-    [1.8, 60, -8, 1, 1.2],
-    [4.4, 62, -4, 1, 1.1],
-    [5.9, 34, -12, 1, 1],
-    [3.0, 32, -14, 1, 1]
-  ].entries())
-    L.push({
-      id: `temp-niebla-${k}`,
-      proto: `temp_niebla_${pr}`,
-      pos: [M.x + Math.cos(a) * d, M.y + y, M.z + Math.sin(a) * d],
-      giro: a,
-      escala: e
-    });
   for (let k = 0; k < 7; k++)
     L.push({ id: `temp-ave-${k}`, proto: 'temp_ave', pos: [M.x, M.y + 25, M.z], giro: 0, escala: 1.4 });
   return L;
@@ -1155,7 +1122,6 @@ mapaArte('templo', {
       [1.0, [110, 130, 210], [10, 16, 40], 0.84]
     ],
     estilo: { satFondo: 1, satObj: 1, satHero: 1, bri: 1.03, con: 1, warm: 0, pastel: 0.03 },
-    luz: { noche: 0.5, personaje: 0.8 },
-    radio: 999
+    luz: { noche: 0.5, personaje: 0.8 }
   }
 });

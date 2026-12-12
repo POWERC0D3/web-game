@@ -662,7 +662,6 @@ mapaArte('amapolas', {
       [1.0, [110, 130, 210], [10, 18, 46], 0.84]
     ],
     estilo: { satFondo: 1, satObj: 1, satHero: 1, bri: 1.04, con: 1, warm: 0.02, pastel: 0.02 },
-    luz: { noche: 0.5, personaje: 0.8 },
-    radio: 999
+    luz: { noche: 0.5, personaje: 0.8 }
   }
 });

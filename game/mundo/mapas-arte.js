@@ -7,7 +7,7 @@
    - su dirección de arte (arte), que se pone al entrar y se quita al salir (artePaso): la paleta con la que se dibuja
      (64 colores: nombres de PAL_ARTE o índices de PAL; se le suman los del personaje), su cielo por horas (como
      SKY_BASE de dia-y-clima.js), el estilo (saturación, brillo… de ESTILO.pal; y ESTILO.luz), el radio de lo que se ve
-     (999: la isla entera, sin bruma) y la bruma.
+     (opcional; sin él, el de los ajustes, por celdas como el resto de mapas) y la bruma.
    Un mapa: mapaArte(clave, { nombre, x, z, y, lado (múltiplo de 16), semilla, altura(u, v) → metros sobre y o null,
    material(u, v, h, ny) → número de material (TER_MAT), agua(u, v) → altura del agua sobre y o NaN (opcional),
    piezas(M, c, x0, z0) y cosas(M, c, x0, z0) (opcionales: como en una instancia, con instPiezas), entidades(M) →

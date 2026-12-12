@@ -923,7 +923,6 @@ mapaArte('castillo', {
       [1.0, [120, 135, 215], [14, 22, 60], 0.86]
     ],
     estilo: { satFondo: 1, satObj: 1, satHero: 1, bri: 1.05, con: 0.95, warm: 0, pastel: 0.04 },
-    luz: { noche: 0.55, personaje: 0.8 },
-    radio: 999
+    luz: { noche: 0.55, personaje: 0.8 }
   }
 });
