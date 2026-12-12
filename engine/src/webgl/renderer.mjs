@@ -34,6 +34,15 @@ import { createSplatPipeline } from './pipeline.mjs';
 import { pixelShaderSources, scenePaletteSize } from './shaders.mjs';
 import { createDepthSorter, makeCamera, cameraPose, withCameraPose, captureStreamingCamera } from './view.mjs';
 import { createParallelSorter, parallelSortWorkers } from './parallel-sort.mjs';
+// isla: la vista girada a radianes alrededor del eje vertical que pasa por T (el objetivo de la cámara). Con ella se ordena
+// cuando la cámara gira (frame.sortTurn): el orden llega uno o dos fotogramas tarde y así sirve para donde estará la cámara
+function islaGirarVista(V, T, a) {
+  const c = Math.cos(a), s = Math.sin(a), M = [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1];
+  M[12] = T[0] - (c * T[0] + s * T[2]); M[14] = T[2] - (-s * T[0] + c * T[2]);
+  const O = new Float32Array(16);
+  for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) { let sum = 0; for (let k = 0; k < 4; k++) sum += V[k * 4 + row] * M[col * 4 + k]; O[col * 4 + row] = sum; }
+  return O;
+}
 import { waterBackgroundShader } from './water-optics.mjs';
 import { createEnvironment } from './environment.mjs';
 import { environmentBackgroundShader } from './environment-shaders.mjs';
@@ -301,7 +310,7 @@ void main(){
           world.sortMs = parSort.stats.lastMs;
           if (!parSort.busy && (!parShown || ++parHeld >= (frame.sortHold || 1))) {
             parHeld = 0;
-            parSort.start(world, camera.view, world.cull, rasterRows !== undefined);
+            parSort.start(world, frame.sortTurn ? islaGirarVista(camera.view, frame.target, frame.sortTurn) : camera.view, world.cull, rasterRows !== undefined, +((globalThis.__inkClave ?? frame.sortKey) === 'distancia'));   // isla: clave fija por distancia
             const inkPerf = globalThis.__inkPerf;
             if (inkPerf) inkPerf.parallel = parSort.stats;
           }

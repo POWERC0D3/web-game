@@ -1,6 +1,6 @@
 // isla: un trozo de la ordenación de splats (ver parallel-sort.mjs y parallel-sort-coordinator.mjs). Guarda x, y, z y alfa de sus splats [start, end)
 // y, por fases: profundidad + recorte + mínimo/máximo → recuento por tramos → sitio de cada splat en el orden final.
-// Las cuentas son las mismas, en el mismo orden, que createDepthSorter en view.mjs, para que el resultado sea idéntico.
+// Las cuentas son las mismas, en el mismo orden, que createDepthSorter en view.mjs (salvo con la clave fija por distancia, fija = 1).
 // Por filas de 512 splats (las mismas que sube el juego) guarda la caja de sus splats vivos y cuántos hay: una fila sin
 // vivos, fuera de la cámara o (en el tramo que aparece a tu alrededor) más allá del radio se salta entera sin mirar sus
 // splats. Así ordenar cuesta según lo que hay cerca, no según el tamaño del búfer. Los saltos son conservadores: una
@@ -8,6 +8,12 @@
 const ROW = 512;
 let start = 0, len = 0, xyza = null, depth = null, cull = null, keys = null, owner = null, useAlpha = true;
 let rows = 0, box = null, live = null, skip = null, keptHere = 0;
+// isla: clave fija (fija = 1): el tramo sale de la distancia a la cámara, no del mínimo y el máximo de cada fotograma.
+// Con los bits del número (float32) se tiene un logaritmo en base 2 por tramos rectos: 16 octavas (de 0,125 m a 8 km),
+// 4.096 tramos por octava (2,4 mm a 10 m). Cada splat cae siempre en el mismo tramo para la misma distancia: al girar la
+// cámara no cambian los límites de los tramos ni, por tanto, el orden de dos splats casi a la misma distancia
+let fija = 0, distF = null, distI = null;
+const FIJA_0 = 0x3e000000; // los bits de 0,125
 const counts = new Uint32Array(65536);
 
 // los mensajes llegan por el canal del coordinador (parallel-sort-coordinator.mjs) y las respuestas vuelven por él
@@ -41,6 +47,8 @@ function handle(m) {
     depth = new Float32Array(len);
     cull = new Uint8Array(len);
     keys = new Uint16Array(len);
+    distF = new Float32Array(len);
+    distI = new Int32Array(distF.buffer);
     owner = new Uint8Array(len);
     rows = Math.ceil(len / ROW);
     box = new Float32Array(rows * 6);
@@ -61,6 +69,7 @@ function handle(m) {
       }
     }
     useAlpha = m.useAlpha;
+    fija = m.fija || 0;
     const [m2, m6, m10, m14, m0, m4, m8, m12, m1, m5, m9, m13] = m.view;
     const cl = m.cull;
     // qué filas se saltan enteras
@@ -114,6 +123,11 @@ function handle(m) {
         if (z < min) min = z;
         if (z > max) max = z;
       }
+      if (fija)
+        for (let i = r * ROW, o = i * 4; i < b; i++, o += 4) {
+          const x = xyza[o], y = xyza[o + 1], zz = xyza[o + 2], vx = m0 * x + m4 * y + m8 * zz + m12, vy = m1 * x + m5 * y + m9 * zz + m13, vz = depth[i];
+          distF[i] = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        }
     }
     if (cl) {
       const { tx, ty, mg, hx, hz, r2, ranges } = cl, isl = cl.islets || [], main = cl.main;
@@ -163,7 +177,10 @@ function handle(m) {
       if (skip[r]) continue;
       for (let i = r * ROW, b = Math.min(len, i + ROW); i < b; i++) {
         if (useAlpha && xyza[i * 4 + 3] <= 0 || cull[i]) continue;
-        counts[keys[i] = (depth[i] - min) * scale | 0]++;
+        if (fija) {
+          const k = (distI[i] - FIJA_0) >> 11; // (de lejos a cerca: los tramos van al revés)
+          counts[keys[i] = 65535 - (k < 0 ? 0 : k > 65535 ? 65535 : k)]++;
+        } else counts[keys[i] = (depth[i] - min) * scale | 0]++;
         kept++;
       }
     }

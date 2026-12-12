@@ -240,6 +240,8 @@ function frame(now) {
   perfMark('prep');
   const gq = perfGpuBegin(),
     dq = gq ? null : depGpuBegin();
+  const giroOrden = RC.yaw - (G.yawAntes ?? RC.yaw);
+  G.yawAntes = RC.yaw;
   const fr = {
     raw: ADM.nopix,
     width: AW,
@@ -252,7 +254,10 @@ function frame(now) {
     changedRows: changed,
     sky: G.sky,
     dof: ED.on ? null : G.dof, // (en el editor, sin desenfoque: los gizmos van muy cerca de la cámara)
-    sortHold: GFX.sort,
+    // mientras la cámara gira: reordenar en cada fotograma y con la cámara adelantada a donde estará cuando llegue el orden
+    sortHold: Math.abs(giroOrden) > 1e-4 ? 1 : GFX.sort,
+    sortTurn: giroOrden * (globalThis.__inkAdelanto ?? -1.5), // (medido: 1,5 fotogramas, con este signo)
+    sortKey: 'distancia', // (el orden de los splats, por distancia a la cámara y con tramos fijos: no se recolocan al girar)
     nativeOnly: estiloNuevo(), // (estilo nuevo: sin la pasada 2×2; visual/estilo.js)
     trama: estiloNuevo() && ESTILO.nuevo.trama, // (estilo nuevo: lo transparente, con tramado en vez de mezcla)
     edgeSamples: true, // (la pasada 2×2 solo cerca de las siluetas contra el cielo, que es donde se usa)

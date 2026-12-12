@@ -48,7 +48,7 @@ self.onmessage = ({ data: m }) => {
         let o = 0;
         for (const x of p.vals) { vals.set(x, o); o += x.length; }
       }
-      ports[w].postMessage({ type: 'depth', job, view: m.view, cull: m.cull, useAlpha: m.useAlpha, segs, vals },
+      ports[w].postMessage({ type: 'depth', job, view: m.view, cull: m.cull, useAlpha: m.useAlpha, fija: m.fija, segs, vals },
         segs ? [segs.buffer, vals.buffer] : []);
     }
   }

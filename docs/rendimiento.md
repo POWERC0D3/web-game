@@ -562,3 +562,14 @@ Tamaño de los splats (lado mayor, cm; p50/p90). Isla, a ≤18 m del jugador: 1,
 suelo 5,5 (`lat` 1/10), hierba 2,1 (`brizna` 0,7). El terreno del huerto ocupa 1,12 M de splats: cerca del espacio
 reservado (con 1,14 M quedaba una celda sin cargar; por eso hay 9 perales y no 11). GPU (ruido: PC en uso): de frente
 8,9 ms (nuevo) y 7,9 (nuevo con tramado); desde arriba 10,7 (de siempre), 8,6 y 8,8.
+
+### El orden de los splats al girar la cámara (12 de diciembre de 2026)
+
+Huerto, junto a un peral, estilo de siempre. Dos medidas (`herramientas-claude/e18-giro.mjs` y `e19-desfase.mjs`):
+- **Recolocarse** (la cámara alterna entre dos ángulos a 0,1° y se comparan fotogramas con la misma cámara): con la
+  clave de antes (65.536 tramos entre el mínimo y el máximo de cada fotograma), 437 px/fotograma; con la clave fija por
+  distancia, 45. Con el estilo nuevo y tramado, 0 (lo opaco no depende del orden).
+- **Orden atrasado** al girar sin parar (fotograma en marcha frente al mismo ángulo con el orden asentado): 7.700 → 3.200
+  px/fotograma a 0,34°/fotograma y 17.600 → 9.100 a 1,15°/fotograma (clave fija + reordenar cada fotograma al girar +
+  ordenar con la cámara adelantada 1,5 fotogramas). Probado y descartado: histéresis por splat (sin mejora clara).
+- Coste: ordenar pasa de ~13,5 a ~14,8 ms en los hilos (la raíz cuadrada de la distancia), fuera del hilo principal.

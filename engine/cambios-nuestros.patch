@@ -155,15 +155,24 @@
    // make the solids added so far walkable (heightAt) without drawing any of them
 --- a/src/webgl/renderer.mjs
 +++ b/src/webgl/renderer.mjs
-@@ -33,6 +33,7 @@
+@@ -33,6 +33,16 @@
  import { createSplatPipeline } from './pipeline.mjs';
  import { pixelShaderSources, scenePaletteSize } from './shaders.mjs';
  import { createDepthSorter, makeCamera, cameraPose, withCameraPose, captureStreamingCamera } from './view.mjs';
 +import { createParallelSorter, parallelSortWorkers } from './parallel-sort.mjs';
++// isla: la vista girada a radianes alrededor del eje vertical que pasa por T (el objetivo de la cámara). Con ella se ordena
++// cuando la cámara gira (frame.sortTurn): el orden llega uno o dos fotogramas tarde y así sirve para donde estará la cámara
++function islaGirarVista(V, T, a) {
++  const c = Math.cos(a), s = Math.sin(a), M = [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1];
++  M[12] = T[0] - (c * T[0] + s * T[2]); M[14] = T[2] - (-s * T[0] + c * T[2]);
++  const O = new Float32Array(16);
++  for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) { let sum = 0; for (let k = 0; k < 4; k++) sum += V[k * 4 + row] * M[col * 4 + k]; O[col * 4 + row] = sum; }
++  return O;
++}
  import { waterBackgroundShader } from './water-optics.mjs';
  import { createEnvironment } from './environment.mjs';
  import { environmentBackgroundShader } from './environment-shaders.mjs';
-@@ -133,6 +134,23 @@
+@@ -133,6 +143,23 @@
      const program = source => resources.program(sources.POST_VS, source);
      let simple = simpleOnly ? program(simpleResolve(sources.POST_FS)) : undefined;
      let simpleGaps;
@@ -187,7 +196,7 @@
      const clean = program(sources.CLEAN_FS);
      // Rebirth hosts can opt into geometry specialization through the lower
      // level pipeline. The canvas path specializes its own fullscreen resolve.
-@@ -166,11 +184,11 @@
+@@ -166,11 +193,11 @@
      let drawNativeCels, probeNativeDepth;
      const materialControls=createMaterialControls(gl,resources,targets,maxSize,toolkit);
      const skyPrograms = new Map();
@@ -201,7 +210,7 @@
      const portalPrograms = new Map();
      const portalTargets = { destinations: [] }, reflectedPortalTargets = { destinations: [] };
      const portalApertures = [];
-@@ -210,6 +228,8 @@
+@@ -210,6 +237,8 @@
      const rasterKeys = new WeakMap(), warnedPalettes = new WeakSet();
      let rasterKey = 0;
      const sort = createDepthSorter(), transparencyAPI = toolkit.KIT?.procedural?.splatOrder;
@@ -210,7 +219,7 @@
      const afterimagesAPI = toolkit.KIT?.afterimages;
      const previewPipelines = [];
      const surfacePipelines = [], brickPipelines=new Map();
-@@ -260,8 +280,40 @@
+@@ -260,8 +289,40 @@
        }
        const moving = world.moving ?? [], back = world.back ?? [];
        const canReuse = reuseOrder && !world.anim?.bones?.length;
@@ -235,7 +244,7 @@
 +          world.sortMs = parSort.stats.lastMs;
 +          if (!parSort.busy && (!parShown || ++parHeld >= (frame.sortHold || 1))) {
 +            parHeld = 0;
-+            parSort.start(world, camera.view, world.cull, rasterRows !== undefined);
++            parSort.start(world, frame.sortTurn ? islaGirarVista(camera.view, frame.target, frame.sortTurn) : camera.view, world.cull, rasterRows !== undefined, +((globalThis.__inkClave ?? frame.sortKey) === 'distancia'));   // isla: clave fija por distancia
 +            const inkPerf = globalThis.__inkPerf;
 +            if (inkPerf) inkPerf.parallel = parSort.stats;
 +          }
@@ -251,7 +260,7 @@
        if (canReuse && !isNew && (frame.changedRows?.length === 0 || plan && !world.count && !frame.changedRows) &&
            !frame.resetTransparency && !seeking && sorted?.tolerance === tolerance && sameValues(sorted.clock,clock) &&
            (!tolerance || sorted.histories === histories) &&
-@@ -279,8 +331,13 @@
+@@ -279,8 +340,13 @@
          data: source.data, layout: frame.instances, view: camera.view, time: sceneTime, tolerance, depthAt: i => depths[i],
          transparentAt: i => transparencyAPI.isTransparent(data, i, data[i * 16 + 3], opticalSplats?.[i * 12 + 3], backRows)
        }) : undefined;
@@ -265,7 +274,7 @@
        pipeline.setOrder(submitted(order,!!plan), !!plan);
        sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
          clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;
-@@ -617,6 +674,8 @@
+@@ -617,6 +683,8 @@
            } else {
              gl.clearBufferfv(gl.COLOR, 0, options.background);
              gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 1]);
@@ -274,7 +283,7 @@
            }
            if (options.layeredGlass && !water) {
              const at = buffer.textures.length-2;
-@@ -713,7 +772,7 @@
+@@ -713,7 +781,7 @@
          u_historyOwner:!!options.historyOwner,
          u_gaussianMaterialPass: !!options.u_gaussianMaterialPass, u_surfacePeel: false,
          u_gaussianNormalCutoff: options.u_gaussianNormalCutoff ?? 0,
@@ -283,7 +292,7 @@
          u_materialGridScale: options.u_materialGridScale ?? 1,
          u_facingGridScale: options.u_materialGridScale ?? 1,
          u_spriteLodGrid: options.spriteGrid ?? [1,1],
-@@ -743,6 +802,41 @@
+@@ -743,6 +811,41 @@
            shader.set({ u_contourStage: 2, u_snap: options.u_snap });
          }
          pipeline.drawProjectedContours();
@@ -325,7 +334,7 @@
        } else pipeline.draw();
        if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
        gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
-@@ -1129,7 +1223,7 @@
+@@ -1129,7 +1232,7 @@
          else dryGlassGeometry ??= target(4);
        }
        let geometry = waterScene ? (layeredGlass ? wetGlassGeometry : wetGeometry) :
@@ -334,7 +343,7 @@
        const worldIdentity = viewPoses?.source(world) ?? world;
        const isNew = worldIdentity !== lastWorld || world.data !== lastData || world.count !== lastCount || group !== lastInstances;
        const materialStyles = !!(world.materialPixelStyles || group && instancePlan(group).hasMaterialPixelStyles);
-@@ -1607,6 +1701,10 @@
+@@ -1607,6 +1710,10 @@
            layers: ordering?.layers ?? 0, passes: ordering ? (ordering.layers + Number(ordering.overflow)) * (colored ? 2 : 1) : 0 };
        }
        const shader = pipeline.programFor({
@@ -345,7 +354,7 @@
          sharedContours: frame.sharedContourProjection === true && colored && !gaussianProfile?.pixelArea && !gaussianProfile?.automatic && !ordering && !hasFine && !waterScene &&
            !env && !surfaces && !preview && !proxy && !depthProxy && !spriteRows?.length && !emitterFrame?.display &&
            detailGeometry[1] <= detailGeometry[0],
-@@ -1624,6 +1722,7 @@
+@@ -1624,6 +1731,7 @@
        shader.pbr = !!pbr;
        gl.useProgram(shader.p);
        const growth = world.grow ?? {};
@@ -353,7 +362,7 @@
        shader.set({
          ...(pbr&&{...pbrUniforms,u_pbrRowCount:world.count,u_pbrView:camera.view,u_pbrReach:camera.radius}),
          u_data: 0, u_bones: 4, u_fine: 7, u_filterRows:filterUnit,
-@@ -1633,8 +1732,13 @@
+@@ -1633,8 +1741,13 @@
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
@@ -369,7 +378,7 @@
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
            u_waterAndRainTime:[motion.water,rainClocks[1]] }),
-@@ -1662,7 +1766,7 @@
+@@ -1662,7 +1775,7 @@
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
        const captureSplatCoverage = world.gaussianHarmonics && frame[gaussianCoverageFrame];
@@ -378,7 +387,7 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1688,11 +1792,22 @@
+@@ -1688,11 +1801,22 @@
            indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
          textureUnit(13,glassBoundary.textures[0]);
        }
@@ -405,7 +414,7 @@
        if (ordering) {
          function sortedGeometry(center, index, snap, scale) {
            const rect = surfaceOrderRegion(ordering.region, center.width, center.height);
-@@ -1712,6 +1827,7 @@
+@@ -1712,6 +1836,7 @@
          geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
          if (colored) contours = sortedGeometry(contours, 1, 1, 1);
        }
@@ -413,7 +422,7 @@
        if (orderReport) frame.surfaceOrderReport?.(orderReport);
        if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
        if (captureNormals) {
-@@ -1859,6 +1975,7 @@
+@@ -1859,6 +1984,7 @@
        textureUnit(5, paintOnPatterns ? paintOverlay.textures[0] : contours.textures[0]);
        textureUnit(6, paintOnPatterns ? paintOverlay.textures[1] : contours.textures[1]);
        textureUnit(9, owner.textures[0]);
@@ -421,7 +430,7 @@
        const pixelOutline = look.outline === true ? {} : look.outline;
        const mat = materials?.gpu;
        const patternedUniforms = patterned ? {
-@@ -1908,6 +2025,7 @@
+@@ -1908,6 +2034,7 @@
          } else detailTable.bind();
          if (protectResolve) detailTable.bind(detailResolveUnit);
        }
@@ -429,7 +438,7 @@
        let resolve;
        const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
        const relitPattern = patterned && relighting;
-@@ -1935,6 +2053,7 @@
+@@ -1935,6 +2062,7 @@
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -437,7 +446,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2085,15 @@
+@@ -1966,8 +2094,15 @@
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -454,7 +463,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -2303,6 +2429,55 @@
+@@ -2303,6 +2438,55 @@
    }
  }
  
@@ -1305,7 +1314,7 @@
 +        let o = 0;
 +        for (const x of p.vals) { vals.set(x, o); o += x.length; }
 +      }
-+      ports[w].postMessage({ type: 'depth', job, view: m.view, cull: m.cull, useAlpha: m.useAlpha, segs, vals },
++      ports[w].postMessage({ type: 'depth', job, view: m.view, cull: m.cull, useAlpha: m.useAlpha, fija: m.fija, segs, vals },
 +        segs ? [segs.buffer, vals.buffer] : []);
 +    }
 +  }
@@ -1351,10 +1360,10 @@
 +}
 --- /dev/null
 +++ b/src/webgl/parallel-sort-worker.mjs
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,207 @@
 +// isla: un trozo de la ordenación de splats (ver parallel-sort.mjs y parallel-sort-coordinator.mjs). Guarda x, y, z y alfa de sus splats [start, end)
 +// y, por fases: profundidad + recorte + mínimo/máximo → recuento por tramos → sitio de cada splat en el orden final.
-+// Las cuentas son las mismas, en el mismo orden, que createDepthSorter en view.mjs, para que el resultado sea idéntico.
++// Las cuentas son las mismas, en el mismo orden, que createDepthSorter en view.mjs (salvo con la clave fija por distancia, fija = 1).
 +// Por filas de 512 splats (las mismas que sube el juego) guarda la caja de sus splats vivos y cuántos hay: una fila sin
 +// vivos, fuera de la cámara o (en el tramo que aparece a tu alrededor) más allá del radio se salta entera sin mirar sus
 +// splats. Así ordenar cuesta según lo que hay cerca, no según el tamaño del búfer. Los saltos son conservadores: una
@@ -1362,6 +1371,12 @@
 +const ROW = 512;
 +let start = 0, len = 0, xyza = null, depth = null, cull = null, keys = null, owner = null, useAlpha = true;
 +let rows = 0, box = null, live = null, skip = null, keptHere = 0;
++// isla: clave fija (fija = 1): el tramo sale de la distancia a la cámara, no del mínimo y el máximo de cada fotograma.
++// Con los bits del número (float32) se tiene un logaritmo en base 2 por tramos rectos: 16 octavas (de 0,125 m a 8 km),
++// 4.096 tramos por octava (2,4 mm a 10 m). Cada splat cae siempre en el mismo tramo para la misma distancia: al girar la
++// cámara no cambian los límites de los tramos ni, por tanto, el orden de dos splats casi a la misma distancia
++let fija = 0, distF = null, distI = null;
++const FIJA_0 = 0x3e000000; // los bits de 0,125
 +const counts = new Uint32Array(65536);
 +
 +// los mensajes llegan por el canal del coordinador (parallel-sort-coordinator.mjs) y las respuestas vuelven por él
@@ -1395,6 +1410,8 @@
 +    depth = new Float32Array(len);
 +    cull = new Uint8Array(len);
 +    keys = new Uint16Array(len);
++    distF = new Float32Array(len);
++    distI = new Int32Array(distF.buffer);
 +    owner = new Uint8Array(len);
 +    rows = Math.ceil(len / ROW);
 +    box = new Float32Array(rows * 6);
@@ -1415,6 +1432,7 @@
 +      }
 +    }
 +    useAlpha = m.useAlpha;
++    fija = m.fija || 0;
 +    const [m2, m6, m10, m14, m0, m4, m8, m12, m1, m5, m9, m13] = m.view;
 +    const cl = m.cull;
 +    // qué filas se saltan enteras
@@ -1468,6 +1486,11 @@
 +        if (z < min) min = z;
 +        if (z > max) max = z;
 +      }
++      if (fija)
++        for (let i = r * ROW, o = i * 4; i < b; i++, o += 4) {
++          const x = xyza[o], y = xyza[o + 1], zz = xyza[o + 2], vx = m0 * x + m4 * y + m8 * zz + m12, vy = m1 * x + m5 * y + m9 * zz + m13, vz = depth[i];
++          distF[i] = Math.sqrt(vx * vx + vy * vy + vz * vz);
++        }
 +    }
 +    if (cl) {
 +      const { tx, ty, mg, hx, hz, r2, ranges } = cl, isl = cl.islets || [], main = cl.main;
@@ -1517,7 +1540,10 @@
 +      if (skip[r]) continue;
 +      for (let i = r * ROW, b = Math.min(len, i + ROW); i < b; i++) {
 +        if (useAlpha && xyza[i * 4 + 3] <= 0 || cull[i]) continue;
-+        counts[keys[i] = (depth[i] - min) * scale | 0]++;
++        if (fija) {
++          const k = (distI[i] - FIJA_0) >> 11; // (de lejos a cerca: los tramos van al revés)
++          counts[keys[i] = 65535 - (k < 0 ? 0 : k > 65535 ? 65535 : k)]++;
++        } else counts[keys[i] = (depth[i] - min) * scale | 0]++;
 +        kept++;
 +      }
 +    }
@@ -1544,7 +1570,7 @@
 +}
 --- /dev/null
 +++ b/src/webgl/parallel-sort.mjs
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,118 @@
 +// isla: la ordenación de splats repartida entre varios workers (uno por núcleo libre), fuera del hilo principal.
 +// Mismo resultado que createDepthSorter (view.mjs) para un mundo sin instancias, splats que se muevan solos ni huesos:
 +//   1. cada worker calcula la profundidad y el recorte de su trozo, y su mínimo y máximo
@@ -1646,7 +1672,8 @@
 +    take() { const r = ready; ready = null; return r; },
 +    // olvidar lo que tienen los workers (y lo que esté en marcha): el siguiente start manda todo otra vez
 +    reset() { data = null; ready = null; job++; busy = false; },
-+    start(world, view, cull, useAlpha) {
++    // fija (isla): 1 = clave fija por distancia a la cámara (ver parallel-sort-worker.mjs); 0 = la de siempre
++    start(world, view, cull, useAlpha, fija = 0) {
 +      if (busy || failed) return false;
 +      if (world.data !== data || world.count !== total) init(world);
 +      busy = true;
@@ -1655,7 +1682,7 @@
 +      const v = [view[2], view[6], view[10], view[14], view[0], view[4], view[8], view[12], view[1], view[5], view[9], view[13]];
 +      const c = cull ? { tx: cull.tx, ty: cull.ty, mg: cull.mg, hx: cull.hx, hz: cull.hz, r2: cull.r2, ranges: cull.ranges, islets: cull.islets, main: cull.main } : null;
 +      const u = anyDirty ? updates() : null;
-+      coordinator.postMessage({ type: 'job', job, view: v, cull: c, useAlpha, segs: u?.segs, vals: u?.vals },
++      coordinator.postMessage({ type: 'job', job, view: v, cull: c, useAlpha, fija, segs: u?.segs, vals: u?.vals },
 +        u ? [u.segs.buffer, u.vals.buffer] : []);
 +      return true;
 +    },

@@ -99,7 +99,8 @@ export function createParallelSorter(count = parallelSortWorkers()) {
     take() { const r = ready; ready = null; return r; },
     // olvidar lo que tienen los workers (y lo que esté en marcha): el siguiente start manda todo otra vez
     reset() { data = null; ready = null; job++; busy = false; },
-    start(world, view, cull, useAlpha) {
+    // fija (isla): 1 = clave fija por distancia a la cámara (ver parallel-sort-worker.mjs); 0 = la de siempre
+    start(world, view, cull, useAlpha, fija = 0) {
       if (busy || failed) return false;
       if (world.data !== data || world.count !== total) init(world);
       busy = true;
@@ -108,7 +109,7 @@ export function createParallelSorter(count = parallelSortWorkers()) {
       const v = [view[2], view[6], view[10], view[14], view[0], view[4], view[8], view[12], view[1], view[5], view[9], view[13]];
       const c = cull ? { tx: cull.tx, ty: cull.ty, mg: cull.mg, hx: cull.hx, hz: cull.hz, r2: cull.r2, ranges: cull.ranges, islets: cull.islets, main: cull.main } : null;
       const u = anyDirty ? updates() : null;
-      coordinator.postMessage({ type: 'job', job, view: v, cull: c, useAlpha, segs: u?.segs, vals: u?.vals },
+      coordinator.postMessage({ type: 'job', job, view: v, cull: c, useAlpha, fija, segs: u?.segs, vals: u?.vals },
         u ? [u.segs.buffer, u.vals.buffer] : []);
       return true;
     },
