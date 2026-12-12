@@ -976,19 +976,20 @@ cmd(['respawn', 'spawn'], '/respawn', 'vuelve al punto de inicio', () => {
 });
 cmd(
   ['style'],
-  '/style [new|old] | /style set <outline|rim> <0–1> | /style set gap <metros>',
+  '/style [new|old] | /style set <outline|rim|light> <0–1> | gap <metros> | bands <2–6>',
   'estilo de dibujo: el nuevo (una sola pasada, contorno y brillos del filtro final) o el de siempre',
   ([a, b, c]) => {
     const N = ESTILO.nuevo;
     if (a === 'new' || a === 'old') N.on = a === 'new';
     else if (a === 'set') {
-      const k = { outline: 'contorno', rim: 'brillos', gap: 'salto' }[b],
+      const k = { outline: 'contorno', rim: 'brillos', gap: 'salto', light: 'luz', bands: 'bandas' }[b],
         v = +c;
-      if (!k || !(v >= 0 && v <= (k === 'salto' ? 5 : 1))) throw new Error('/style set outline|rim <0–1> | gap <0–5>');
+      if (!k || !(v >= 0 && v <= (k === 'salto' ? 5 : k === 'bandas' ? 6 : 1) && (k !== 'bandas' || v >= 2)))
+        throw new Error('/style set outline|rim|light <0–1> | gap <0–5> | bands <2–6>');
       N[k] = v;
     } else if (a) throw new Error('/style new | old | set …');
     estiloGuardar();
-    return `Estilo: ${N.on ? 'nuevo' : 'el de siempre'} · contorno ${N.contorno} · brillos ${N.brillos} · salto ${N.salto} m`;
+    return `Estilo: ${N.on ? 'nuevo' : 'el de siempre'} · contorno ${N.contorno} · brillos ${N.brillos} · salto ${N.salto} m · luz ${N.luz} · bandas ${N.bandas}`;
   },
   () => ['new', 'old', 'set']
 );

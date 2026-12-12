@@ -420,17 +420,31 @@ function vinetaPaso() {
 /* ---- estilo nuevo (/style new|old), a prueba ----
    Una sola pasada de splats a la resolución de los píxeles (sin la de 2×2, que daba el borde oscuro contra el cielo):
    el contorno sale del filtro final (saltos de profundidad y cielo) y las aristas que miran a la luz se aclaran. */
-const NUEVO_BASE = { on: false, contorno: 0.55, brillos: 0.6, salto: 0.8 }; // (salto: metros de profundidad para que haya contorno)
+const NUEVO_BASE = { on: false, contorno: 0.55, brillos: 0.6, salto: 0.8, luz: 0.7, bandas: 3 }; // (salto: metros de profundidad para que haya contorno)
 ESTILO.nuevo = { ...NUEVO_BASE, ...(ESTILO.nuevo || {}) };
 try {
   const s = JSON.parse(guardadoLeer('estilo1') || 'null');
   if (s && s.nuevo) Object.assign(ESTILO.nuevo, s.nuevo);
 } catch (e) {}
 const estiloNuevo = () => !!ESTILO.nuevo.on;
+// hacia dónde está el sol (de día) o la luna (de noche), con la hora: sale por +x a las 6, arriba a las 12, se pone por -x a las 18
+function estiloNuevoSol() {
+  const h = ((((WX.day - 0.3) * 24 + 12) % 24) + 24) % 24,
+    a = (((h + 18) % 12) / 12) * Math.PI,
+    y = Math.max(Math.sin(a), 0.3),
+    x = Math.cos(a) * 0.8,
+    z = 0.45,
+    l = Math.hypot(x, y, z);
+  return [x / l, y / l, z / l, 0];
+}
 function t3Frame(st, t) {
   const E = ESTILO.t3,
     nw = clamp(G.nightWas ?? 0, 0, 1);
   if (!E.on && !estiloNuevo()) return st;
+  if (estiloNuevo()) {
+    st.sol = estiloNuevoSol();
+    st.sol2 = [ESTILO.nuevo.luz * (1 - 0.5 * nw), ESTILO.nuevo.bandas, 0, 0];
+  }
   st.t3a = estiloNuevo()
     ? [2, ESTILO.nuevo.contorno, ESTILO.nuevo.brillos, ESTILO.nuevo.salto]
     : [1, E.contorno, E.brillos, 0];

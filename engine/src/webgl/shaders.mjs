@@ -71,8 +71,27 @@ flat in vec4 o_p0, o_p1, o_p2, o_p3, o_p4, o_p5;
 layout(location=0) out vec4 w0; layout(location=1) out vec4 w1; layout(location=2) out vec4 w2;
 layout(location=3) out vec4 w3; layout(location=4) out vec4 w4; layout(location=5) out vec4 w5;
 void main(){ w0 = o_p0; w1 = o_p1; w2 = o_p2; w3 = o_p3; w4 = o_p4; w5 = o_p5; }`;
-  const read = header + `uniform highp sampler2DArray u_prepass; uniform int u_zpass, u_zn; uniform float u_softSkip;
+  // isla: normal de cada splat (estilo nuevo, u_islaNrmOn): el eje corto de su forma (el autovector del valor propio menor de
+  // la covarianza), vuelto hacia la cámara; w = lo plano que es (un splat casi redondo no tiene cara: 0)
+  const read = header + `uniform highp sampler2DArray u_prepass; uniform int u_zpass, u_zn; uniform float u_softSkip, u_islaNrmOn;
+flat out vec4 v_nrm;
+vec4 islaNormal(mat3 A, vec3 toEye) {
+  float p1 = A[0][1] * A[0][1] + A[0][2] * A[0][2] + A[1][2] * A[1][2], q = (A[0][0] + A[1][1] + A[2][2]) / 3.0;
+  float p2 = (A[0][0] - q) * (A[0][0] - q) + (A[1][1] - q) * (A[1][1] - q) + (A[2][2] - q) * (A[2][2] - q) + 2.0 * p1;
+  float p = sqrt(max(p2 / 6.0, 1e-24));
+  float r = clamp(determinant((A - q * mat3(1.0)) / p) * 0.5, -1.0, 1.0), phi = acos(r) / 3.0;
+  float l1 = q + 2.0 * p * cos(phi), l3 = q + 2.0 * p * cos(phi + 2.0943951), l2 = 3.0 * q - l1 - l3;
+  mat3 M = A - l3 * mat3(1.0);
+  vec3 c0 = cross(M[0], M[1]), c1 = cross(M[0], M[2]), c2 = cross(M[1], M[2]);
+  float d0 = dot(c0, c0), d1 = dot(c1, c1), d2 = dot(c2, c2);
+  vec3 n = d0 >= d1 && d0 >= d2 ? c0 : d1 >= d2 ? c1 : c2;
+  if (max(d0, max(d1, d2)) < 1e-30) return vec4(0.0, 1.0, 0.0, 0.0);
+  n = normalize(n);
+  if (dot(n, toEye) < 0.0) n = -n;
+  return vec4(n, 1.0 - smoothstep(0.08, 0.45, sqrt(max(l3, 0.0) / max(l2, 1e-12))));
+}
 void main(){
+  v_nrm = vec4(0.0);
   int ii = u_zpass == 1 ? u_zn - 1 - gl_InstanceID : gl_InstanceID;
   ivec2 q = ivec2(ii & ${prepassWidth - 1}, ii >> ${Math.log2(prepassWidth)});
   vec4 p0 = texelFetch(u_prepass, ivec3(q, 0), 0);
@@ -91,6 +110,7 @@ void main(){
   vec4 cam = u_view * vec4(pos, 1.0);
   vec4 clip = u_proj * cam;
   v_ownerDepth = u_idx > 1.5 ? clip.z / clip.w * 0.5 + 0.5 : 0.0;
+  if (u_islaNrmOn > 0.5) v_nrm = islaNormal(cov, -(transpose(mat3(u_view)) * cam.xyz));
 ${geo0}
 ${geo1}
   v_color = vec4(min(color, 1.0), alpha * dofK);
@@ -103,8 +123,12 @@ ${pos}
 }`;
   const cutAt = '  if (a < 0.004) discard;\n', mainFs = fragment.indexOf('void main(){');
   if (fragment.split(cutAt).length !== 2 || mainFs < 0) throw new Error('prepass: fragment shader not as expected');
-  const readFragment = (fragment.slice(0, mainFs) + 'uniform int u_zpass;\n' + fragment.slice(mainFs))
+  const oaAt = '  oa = vec4(v_as * a, v_ast * 0.25 * a, v_islaHero * a, a);\n';
+  let readFragment = (fragment.slice(0, mainFs) + 'uniform int u_zpass;\nflat in vec4 v_nrm;\nlayout(location=3) out vec4 onrm;\n' + fragment.slice(mainFs))
     .replace(cutAt, cutAt + '  if (u_zpass == 1 && a < 0.5) discard;\n');
+  if (readFragment.includes(oaAt)) readFragment = readFragment.replace(oaAt, oaAt + `  { vec3 n = v_nrm.xyz / max(abs(v_nrm.x) + abs(v_nrm.y) + abs(v_nrm.z), 1e-6); vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+    onrm = vec4((e * 0.5 + 0.5) * a, v_nrm.w * a, a); }
+`);
   return { write, writeFragment, read, readFragment };
 }
 
@@ -1321,8 +1345,33 @@ function islaTramado(glsl) {
   // (u_islaSolo: sin la pasada 2×2, frame.nativeOnly; los bordes contra el cielo se quedan con el píxel nativo)
   const borde = 'if (coverage > 0.0 && (coverage < 1.0 ||';
   if (!glsl.includes(borde)) throw new Error('isla: no encuentro el borde de PixelLook');
+  // (islaLuzPx: estilo nuevo, la luz del sol por píxel con la normal de los splats, en bandas, antes de pasar a la paleta.
+  // u_islaSol = dirección hacia el sol; u_islaSol2 = (fuerza, bandas, -, -))
+  const luz = 'vec3 native = pixelNative(p);';
+  if (!glsl.includes(luz)) throw new Error('isla: no encuentro el píxel nativo de PixelLook');
   return `uniform vec2 u_ditherOff; uniform highp sampler2D u_islaMask; uniform float u_islaLimpio, u_islaSolo;
-` + glsl.replace(borde, 'if (u_islaSolo < 0.5 && coverage > 0.0 && (coverage < 1.0 ||').replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
+uniform highp sampler2D u_islaNrm; uniform vec4 u_islaSol, u_islaSol2;
+vec3 islaNrmEn(ivec2 q, out float w) {
+  vec4 e = texelFetch(u_islaNrm, clamp(q, ivec2(0), textureSize(u_islaNrm, 0) - 1), 0);
+  w = e.a < 0.5 ? 0.0 : e.b / e.a;
+  vec2 f = e.rg / max(e.a, 1e-3) * 2.0 - 1.0;
+  vec3 n = vec3(f, 1.0 - abs(f.x) - abs(f.y));
+  if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+  return normalize(n);
+}
+vec3 islaLuzPx(vec3 c, ivec2 p) {
+  if (u_islaSol2.x <= 0.0) return c;
+  float w0; vec3 n0 = islaNrmEn(p, w0);
+  if (w0 < 0.05) return c;
+  // (la normal se suaviza con las de alrededor que miran parecido: sin eso, cada splat del suelo sale con su propia banda)
+  vec3 n = n0 * w0; float w = w0;
+  for (int k = 0; k < 8; k++) { ivec2 d = ivec2(k < 3 ? k - 1 : k < 5 ? (k == 3 ? -1 : 1) : k - 6, k < 3 ? -1 : k < 5 ? 0 : 1);
+    float wq; vec3 nq = islaNrmEn(p + d * 2, wq); float s = wq * smoothstep(0.2, 0.7, dot(nq, n0)); n += nq * s; w += s; }
+  n = normalize(n); w = w0;
+  float d = dot(n, u_islaSol.xyz) * 0.5 + 0.5, b = floor(d * u_islaSol2.y + 0.5) / u_islaSol2.y;
+  return c * mix(1.0, mix(1.0 - u_islaSol2.x * 0.45, 1.0 + u_islaSol2.x * 0.25, b), w);
+}
+` + glsl.replace(luz, 'vec3 native = islaLuzPx(pixelNative(p), p);').replace(borde, 'if (u_islaSolo < 0.5 && coverage > 0.0 && (coverage < 1.0 ||').replace(viejo, 'ivec2 qd = p + ivec2(u_ditherOff); float noise = ((BAYER[(qd.x & 3) + ((qd.y & 3) << 2)] + 0.5) / 16.0 - 0.5) * u_dither * (u_islaLimpio > 0.5 && texelFetch(u_islaMask, p, 0).b > 0.75 ? 0.0 : 1.0);');
 }
 export function pixelShaderSources(PixelLook, { water = false, airPockets = false, layered = false, atlas = false,
   paletteConstraints = false, masked = false, contributions = false, layeredGlass = false, materialStyles = false,

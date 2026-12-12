@@ -540,3 +540,7 @@ pasada 2×2 baja a la mitad. Aspecto: 15–20 píxeles distintos por imagen (0,0
 
 Sin la pasada 2×2; el contorno y los brillos salen del filtro final. Ms de GPU (de siempre → nuevo): isla 3,4 → 2,7;
 amapolas 2,2 → 1,8; templo 5,0 → 3,8; castillo 3,9 → 3,2; principal 1,7 → 1,4.
+
+Con la normal de cada splat y la luz por píxel (B1b y B2b): isla 3,1; amapolas 2,0; templo 4,8; castillo 3,9; principal
+1,6 ms (el de siempre, en la misma tanda: 3,5; 2,4; 5,0; 4,4; 1,7). La luz cuesta 0,3–1 ms (un destino más y la normal
+suavizada con 8 vecinas).
