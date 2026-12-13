@@ -9,20 +9,50 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 #vineta{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(6,4,16,0) 38%,rgba(6,4,16,.45) 70%,rgba(4,2,10,.92) 108%)}
 #tint{position:fixed;inset:0;mix-blend-mode:multiply;pointer-events:none;z-index:2;background:#fff}
 #fog{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;mix-blend-mode:screen;background:radial-gradient(ellipse at 50% 60%,rgba(150,140,190,.15),rgba(170,160,210,.75))}
-#hud,#speed,#btns,#joy,#gfx,#start,#load,#ptag,#maptag,#stam,#clock,#phint{z-index:5}
+#hud,#speed,#btns,#joy,#gfx,#start,#load,#ptag,#maptag,#clock,#phint{z-index:5}
 #maptag{display:none;text-align:center}
 #toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:5;pointer-events:none;font-size:12px;color:#ffd98a;background:rgba(20,8,6,.8);border:1px solid #c98a3a;padding:4px 12px;opacity:0;transition:opacity .5s}
 #phint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);pointer-events:none;font-size:11px;color:#e8e0ff;background:rgba(20,8,6,.72);border:1px solid rgba(201,138,58,.6);padding:4px 10px;display:none}
 #ptag,#maptag{position:fixed;transform:translate(-50%,-100%);pointer-events:none;font:12px/1.25 ui-monospace,Menlo,monospace;color:#ffd98a;background:rgba(20,8,6,.82);border:1px solid #c98a3a;padding:3px 7px;white-space:pre}
 #ptag:after,#maptag:after{content:'';position:absolute;left:50%;top:100%;width:1px;height:14px;background:#c98a3a}
-#stam{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:160px;height:6px;border:1px solid rgba(255,220,150,.5);background:rgba(10,8,20,.6)}
-#stamv{height:100%;width:100%;background:#ffd166}
-/* tu vida (jugador/vida.js), sobre la estamina; el borde rojo al recibir un golpe; los números de daño */
-#vida{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);width:160px;height:8px;border:1px solid rgba(255,150,140,.55);background:rgba(20,6,10,.65);z-index:5;pointer-events:none}
-#vidav{height:100%;width:100%;background:linear-gradient(90deg,#d8433a,#ff7a5c);transition:width .15s}
-#vida.baja #vidav{animation:vidaBaja .7s ease-in-out infinite alternate}
-@keyframes vidaBaja{to{filter:brightness(1.6)}}
-#vidan{position:absolute;right:-46px;top:-4px;font:500 11px "Pixelify Sans",monospace;color:#ffd9d2;text-shadow:0 1px 0 #1a0a10;white-space:nowrap}
+/* vida, maná, estamina y habilidades (ui/barras.js) */
+#hudBarras{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:5;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:5px}
+#hudBarras .hb{position:relative;width:240px;background:#140b1c;box-shadow:0 0 0 1px #05030a,0 0 0 2px rgba(255,240,225,.16)}
+#hudBarras .vida{height:9px}
+#hudBarras .mana{height:6px}
+#hudBarras i{position:absolute;left:0;top:0;bottom:0;width:100%}
+#hudBarras .vida .g{background:#ffe1d2}
+#hudBarras .vida .v{background:linear-gradient(#ff8a66,#d8433a 55%,#a32b2e)}
+#hudBarras .mana .g{background:#d6e4ff}
+#hudBarras .mana .v{background:linear-gradient(#8cc0ff,#4a78e8 55%,#2e50b5)}
+#hudBarras b{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:8px;font:600 11px var(--pf);color:#f4e6c8;text-shadow:0 1px 0 #05030a,1px 0 0 #05030a;white-space:nowrap}
+#hudBarras .mana b{color:#cfe0ff;font-size:10px}
+#hudBarras .vida.baja .v{animation:vidaBaja .5s ease-in-out infinite alternate}
+#hudBarras .mana.falta{animation:barraFalta .1s linear infinite alternate}
+@keyframes vidaBaja{to{filter:brightness(1.55)}}
+@keyframes barraFalta{to{box-shadow:0 0 0 1px #05030a,0 0 0 3px #8cc0ff}}
+#stArco{position:fixed;width:24px;height:24px;transform:translate(-50%,-50%);z-index:4;pointer-events:none;opacity:0;transition:opacity .35s}
+#stArco.on{opacity:1;transition:opacity .12s}
+#stArco svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+#stArco circle{fill:none;stroke-width:3.4}
+#stArco .f{stroke:rgba(8,5,14,.6)}
+#stArco .v{stroke:#ffd166;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+#stArco.agot .v{stroke:#ff5a4a}
+#stArco.falta{animation:arcoFalta .1s linear infinite alternate}
+@keyframes arcoFalta{to{transform:translate(-50%,-50%) scale(1.15)}}
+#habBar{position:fixed;right:16px;bottom:16px;z-index:5;pointer-events:none;display:flex;gap:6px}
+#habBar .hc{position:relative;width:40px;height:40px;background:#140b1c;box-shadow:0 0 0 1px #05030a,0 0 0 2px rgba(255,240,225,.16)}
+#habBar canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+#habBar .cd{position:absolute;inset:0;--p:0deg;background:conic-gradient(rgba(6,3,12,.78) var(--p),transparent 0)}
+#habBar .t{position:absolute;inset:0;display:grid;place-items:center;font:700 14px var(--pf);color:#fff;text-shadow:0 1px 0 #05030a,1px 0 0 #05030a,-1px 0 0 #05030a,0 -1px 0 #05030a}
+#habBar .k{position:absolute;left:2px;bottom:0;font:600 9px var(--pf);color:#f4e6c8;text-shadow:0 1px 0 #05030a,1px 0 0 #05030a}
+#habBar .sinmana canvas,#habBar .sinst canvas{filter:grayscale(1) brightness(.55)}
+#habBar .sinmana::after{content:'';position:absolute;inset:0;background:rgba(70,110,255,.25)}
+#habBar .activa{box-shadow:0 0 0 1px #05030a,0 0 0 2px #ffd98a}
+#habBar .lista{animation:habLista .3s ease-out}
+#habBar .vacia{opacity:.3}
+@keyframes habLista{from{box-shadow:0 0 0 1px #05030a,0 0 0 2px #fff,0 0 12px 3px rgba(255,255,255,.7)}}
+@media (pointer:coarse){#habBar{display:none}}
 #herida{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(ellipse at center,transparent 55%,rgba(200,20,30,.55) 100%)}
 #danos{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
 .dano{display:none;position:absolute;transform:translate(-50%,-100%);font:700 15px "Pixelify Sans",monospace;color:#fff3c4;text-shadow:0 2px 0 #1a0a10,0 0 4px rgba(0,0,0,.6)}
@@ -159,11 +189,11 @@ body.caido #v,body.caido #herov{filter:grayscale(.85) brightness(.65);transition
 #vbar span{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;font:500 13px "Pixelify Sans",monospace;color:#d8ecff;text-shadow:0 2px 0 #070b18,0 0 6px rgba(94,230,255,.5)}
 
 /* /ver hud off: sin interfaz, para capturas limpias (el chat se queda para poder volver a encenderla) */
-body.sinhud :is(#stam, #vida, #danos, #objetivo, #objMarca, #objMira, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl, #perfPanel) {
+body.sinhud :is(#hudBarras, #stArco, #habBar, #danos, #objetivo, #objMarca, #objMira, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl, #perfPanel) {
   display: none !important;
 }
 /* en el mapa (zoom lejano) tampoco: solo el mapa y sus etiquetas */
-body.enmapa :is(#stam, #vida, #danos, #objetivo, #objMarca, #objMira, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast) {
+body.enmapa :is(#hudBarras, #stArco, #habBar, #danos, #objetivo, #objMarca, #objMira, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast) {
   display: none !important;
 }
 /* panel de rendimiento (game/ui/panel-rendimiento.js) */
@@ -235,7 +265,7 @@ body.enmapa :is(#stam, #vida, #danos, #objetivo, #objMarca, #objMira, #stamv, #v
 #edHud .ed-capa span{flex:1;cursor:pointer}
 #edHud .ed-capa span:hover{color:#ffc94a}
 #edHud .ed-capa small{color:#8f86b0}
-body.editando :is(#stam, #vida, #danos, #objetivo, #objMarca, #objMira, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #maptag, #maplbl){display:none !important}
+body.editando :is(#hudBarras, #stArco, #habBar, #danos, #objetivo, #objMarca, #objMira, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #maptag, #maplbl){display:none !important}
 /* viajar entre zonas (ui/viaje.js): la pantalla de viaje y el menú del portal */
 #viaje{position:fixed;inset:0;z-index:30;display:none;opacity:0;pointer-events:auto;background:#06060d}
 #viaje canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}

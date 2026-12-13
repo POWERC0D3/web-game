@@ -42,8 +42,7 @@ function size() {
 }
 addEventListener('resize', size);
 size();
-const tagEl = document.getElementById('ptag'),
-  stamEl = document.getElementById('stamv');
+const tagEl = document.getElementById('ptag');
 function project(p) {
   const c = RC,
     cp = Math.cos(c.pitch),
@@ -458,10 +457,9 @@ function frame(now) {
     const p = project([hero.x, hero.y + 0.85, hero.z]);
     tagEl.style.left = p[0] * 100 + '%';
     tagEl.style.top = p[1] * 100 + '%';
-    tagEl.style.display = p[2] && keys.has('Tab') ? 'block' : 'none';
+    tagEl.style.display = 'none'; // (Tab ya no enseña tu nombre: elige objetivo)
     chatPaso(dt);
-    stamEl.style.width = ((ST.v / ST.max) * 100).toFixed(1) + '%';
-    stamEl.style.background = ST.v < ST.wall ? '#e05a5a' : '#ffd166';
+    hudPaso(); // (vida, maná, estamina y habilidades: ui/barras.js)
   }
   speedEl.style.display = GFX.prof ? 'block' : 'none';
   speedEl.textContent = (sp * 50).toFixed(0) + ' u/s';

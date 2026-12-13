@@ -82,6 +82,7 @@
 //@include combate/catalogo-habilidades.js
 //@include ui/iconos-voxel.js
 //@include ui/grimorio.js
+//@include ui/barras.js
 //@include ui/menus.js
 //@include ui/ajustes-graficos.js
 //@include ui/hitboxes.js
