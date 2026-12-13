@@ -197,7 +197,7 @@ const Snd = {
     this.on = true;
     this.startMusic();
   },
-  /* música de fondo: chiptune tranquilo de bosque estilo Game Boy, con melodía generada que va cambiando */
+  // Música instrumental de exploración y combate.
   startMusic() {
     const c = this.ctx;
     if (this.mus) return;
@@ -212,180 +212,105 @@ const Snd = {
     sd.gain.value = 0.35;
     mg.connect(sd);
     sd.connect(this.rev);
-    const pw = d => {
-      const n = 32,
-        re = new Float32Array(n),
-        im = new Float32Array(n);
-      for (let k = 1; k < n; k++) re[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * d);
-      return c.createPeriodicWave(re, im);
-    };
-    const W = { p12: pw(0.125), p25: pw(0.25) },
-      mtof = m => 440 * Math.pow(2, (m - 69) / 12);
-    const note = (wave, m, t, dur, vol) => {
+    // Seis corcheas por compás. El motivo re–la–mi pasa de la madera al arco al despertar la Mano.
+    const timbre = parciales => c.createPeriodicWave(new Float32Array(parciales.length), Float32Array.from(parciales));
+    const cuerda = timbre([0, 1, 0.42, 0.23, 0.16, 0.07, 0.04, 0.018]),
+      madera = timbre([0, 1, 0.13, 0.08, 0.04, 0.015]),
+      aire = timbre([0, 1, 0.18, 0.045, 0.02]);
+    const nota = (onda, n, t, dur, v, ataque = 0.012) => {
       const o = c.createOscillator(),
-        g = c.createGain();
-      if (wave.length) o.type = wave;
-      else o.setPeriodicWave(wave);
-      o.frequency.value = mtof(m);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(vol * 0.55, t + dur * 0.4);
+        g = c.createGain(),
+        f = 440 * 2 ** ((n - 69) / 12);
+      if (!onda) {
+        o.frequency.setValueAtTime(131, t);
+        o.frequency.exponentialRampToValueAtTime(49, t + 0.102);
+      } else {
+        o.setPeriodicWave(onda);
+        o.frequency.setValueAtTime(f * (onda === cuerda ? 0.992 : 1.002), t);
+        o.frequency.linearRampToValueAtTime(f, t + 0.075);
+      }
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(v, t + ataque);
+      if (onda === aire || onda === cuerda) g.gain.linearRampToValueAtTime(v * 0.71, t + dur * 0.66);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g);
       g.connect(mg);
       o.start(t);
-      o.stop(t + dur + 0.02);
+      o.stop(t + dur + 0.01);
     };
-    const tick = (t, v) => {
-      const s = c.createBufferSource();
-      s.buffer = this.noise;
-      const f = c.createBiquadFilter();
-      f.type = 'highpass';
-      f.frequency.value = 6000;
-      const g = c.createGain();
-      g.gain.setValueAtTime(v, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-      s.connect(f);
-      f.connect(g);
-      g.connect(mg);
-      s.start(t, Math.random());
-      s.stop(t + 0.06);
-    };
-    // canciones: cada una con su tempo, escala, progresiones, timbres y batería; van rotando (o eliges una en el menú de admin)
-    const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-    const chord = n => {
-      let r = SEMI[n[0]],
-        i = 1;
-      if (n[1] === 'b') {
-        r--;
-        i++;
-      } else if (n[1] === '#') {
-        r++;
-        i++;
-      }
-      r = 48 + (((r % 12) + 12) % 12);
-      if (r > 55) r -= 12;
-      return n.slice(i) === 'm' ? [r, r + 3, r + 7] : [r, r + 4, r + 7];
-    };
-    const RHY = [
-      [1, 0, 1, 1, 0, 1, 1, 0],
-      [1, 0, 0, 1, 1, 0, 1, 0],
-      [1, 1, 0, 1, 0, 0, 1, 0],
-      [1, 0, 1, 0, 1, 1, 0, 0],
-      [0, 0, 1, 1, 1, 0, 1, 0]
+    // Bajo, quinta y voz interior. La última vuelta deja respirar la melodía.
+    const prado = [
+      [38, 57, 66],
+      [35, 54, 62],
+      [31, 55, 59],
+      [33, 52, 62],
+      [38, 57, 64],
+      [30, 54, 61],
+      [31, 50, 59],
+      [33, 52, 61]
     ];
-    let motif = null,
-      prog = null,
-      bar = 0,
-      cur = -1,
-      S = null;
-    const kick = (t, v) => {
-      const o = c.createOscillator(),
-        g = c.createGain();
-      o.frequency.setValueAtTime(130, t);
-      o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-      g.gain.setValueAtTime(v, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-      o.connect(g);
-      g.connect(mg);
-      o.start(t);
-      o.stop(t + 0.2);
-    };
-    const snare = (t, v) => {
-      const s2 = c.createBufferSource();
-      s2.buffer = this.noise;
-      const f = c.createBiquadFilter();
-      f.type = 'bandpass';
-      f.frequency.value = 1900;
-      const g = c.createGain();
-      g.gain.setValueAtTime(v, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
-      s2.connect(f);
-      f.connect(g);
-      g.connect(mg);
-      s2.start(t, Math.random());
-      s2.stop(t + 0.15);
-    };
-    const wave = w => W[w] || w;
-    const newMotif = () => {
-      let d = 2 + ((Math.random() * 3) | 0);
-      const r = RHY[(Math.random() * RHY.length) | 0],
-        out = [];
-      for (let k = 0; k < 8; k++) {
-        if (r[k]) {
-          d = clamp(d + [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0], -1, 7);
-          out.push([k, d, r[k + 1] ? 1 : 2]);
-        }
-      }
-      return out;
-    };
-    const scheduleBar = t => {
-      if (MUS.pending !== null || cur < 0 || (MUS.auto && bar >= 32)) {
-        cur = MUS.pending !== null ? MUS.pending : cur < 0 ? MUS.idx : (cur + 1) % SONGS.length;
-        MUS.pending = null;
-        MUS.idx = cur;
-        S = SONGS[cur];
-        bar = 0;
-        lp.frequency.setTargetAtTime(S.cut, t, 0.3);
-        MUS.onChange && MUS.onChange(S.name);
-      }
-      const step8 = 60 / S.bpm / 2,
-        sec = Math.floor(bar / 4) % 4,
-        inSec = bar % 4,
-        n = S.scale.length;
-      const scaleNote = d => S.lead0 + S.scale[((d % n) + n) % n] + 12 * Math.floor(d / n);
-      if (bar % 16 === 0) {
-        prog = S.progs[(Math.random() * S.progs.length) | 0].map(chord);
-        motif = [newMotif(), newMotif()];
-      }
-      const ch = prog[inSec],
-        root = ch[0] - 24,
-        rest = bar % 16 === 15,
-        sw = k => (k % 2 ? step8 * S.swing : 0);
-      if (S.bass === 'eighths')
-        for (let k = 0; k < 8; k++) note(wave(S.bassW), root + (k % 4 === 2 ? 7 : 0), t + k * step8, step8 * 0.8, 0.32);
-      else if (S.bass === 'whole') note(wave(S.bassW), root, t, step8 * 7.5, 0.45);
-      else {
-        note(wave(S.bassW), root, t, step8 * 3.5, 0.5);
-        note(wave(S.bassW), root + 7, t + step8 * 4, step8 * 3, 0.38);
-      }
-      if (S.arp)
-        for (let k = 0; k < 8; k += S.arpStep)
-          note(
-            wave(S.arp),
-            ch[S.arpPat[(k / S.arpStep) % S.arpPat.length]] + S.arpOct,
-            t + k * step8 + sw(k),
-            step8 * S.arpStep * 0.9,
-            S.arpVol * (k % 2 ? 1 : 1.4)
-          );
-      if (!rest) {
-        const m = sec === 2 ? motif[1] : motif[0],
-          shift = sec === 3 ? 1 : 0;
-        for (const [k, d, len] of m) {
-          const v = inSec === 3 && k > 4 ? d - 1 : d + shift;
-          note(wave(S.lead), scaleNote(v), t + k * step8 + sw(k), step8 * len * 0.95 * S.legato, S.leadVol);
-          if (S.bell && Math.random() < 0.3) note('sine', scaleNote(v) + 12, t + k * step8, step8 * 2.5, 0.06);
-        }
-      }
-      if (S.drums)
-        for (let k = 0; k < 8; k++) {
-          const tk = t + k * step8 + sw(k);
-          if (S.drums.k[k]) kick(tk, 0.55);
-          if (S.drums.s[k]) snare(tk, 0.22);
-          if (S.drums.h[k]) tick(tk, S.drums.h[k] * 0.04);
-        }
-      bar++;
-      MUS.bar = bar;
-      return step8;
-    };
-    let t0 = c.currentTime + 0.3;
+    const duelo = [
+      [38, 57, 65],
+      [38, 55, 64],
+      [34, 53, 62],
+      [33, 52, 61],
+      [38, 57, 65],
+      [36, 55, 64],
+      [31, 50, 58],
+      [33, 52, 61]
+    ];
+    const canto = [[74, 69, 76], [74], [71, 69], [64], [66, 69, 76], [73], [71, 66], [64, 61]];
+    const llamada = [[62, 69, 76], [74, 72], [70, 65, 62], [64], [65, 69, 76], [79, 76], [74, 70], [69, 64, 61]];
+    let proximo = c.currentTime + 0.09,
+      paso = 0,
+      modo = '';
     this.musTimer = setInterval(() => {
-      if (!this.on || this.ctx.state !== 'running') return;
-      while (t0 < c.currentTime + 0.6) {
-        const st = scheduleBar(t0);
-        t0 += st * 8;
+      if (!this.on || c.state !== 'running') return;
+      const m = ZONA.actual === 'huerto' ? ARTE.mapas.huerto?.jefe : null;
+      const cerca = m && Math.hypot(m.pos[0] - hero.x, m.pos[2] - hero.z) < 26;
+      const ahora = cerca && m.est === 'derrumbe' ? 'final' : cerca && m.est !== 'quieto' ? 'duelo' : 'prado';
+      if (modo !== ahora || proximo < c.currentTime - 0.35) {
+        modo = ahora;
+        paso = 0;
+        proximo = c.currentTime + 0.05;
       }
-    }, 120);
+      const pelea = modo === 'duelo',
+        fase = pelea ? MOBC.manoFase(m) : 0;
+      const pulso = pelea ? 0.295 - 0.018 * fase : 0.415;
+      while (proximo < c.currentTime + 0.185) {
+        const t = Math.max(proximo, c.currentTime + 0.008),
+          b = Math.floor(paso / 6) % 8,
+          i = paso % 6;
+        if (modo === 'final') {
+          if (paso === 0) nota(cuerda, 38, t, 3.8, 0.46, 0.13);
+          if (paso >= 8 && paso <= 12) nota(madera, [50, 57, 64, 66, 74][paso - 8], t, 3, 0.36);
+          if (paso === 18) nota(aire, 76, t, 2.4, 0.22, 0.28);
+        } else {
+          const [raiz, quinta, voz] = (pelea ? duelo : prado)[b];
+          const melodia = (pelea ? llamada : canto)[b];
+          if (!i) nota(cuerda, raiz, t, pulso * 5.8, pelea ? 0.52 : 0.25, pelea ? 0.055 : 0.29);
+          if (i === 0 || i === 3 || (i === 4 && b % 2 === 0))
+            nota(madera, i === 0 ? raiz + 12 : i === 3 ? quinta : voz, t, 1.94, i === 4 ? 0.18 : 0.34);
+          const n = melodia[[0, 2, 4].indexOf(i)];
+          if (n && (pelea || Math.floor(paso / 48) % 2 === 0 || b % 2 === 0)) {
+            nota(
+              pelea ? cuerda : aire,
+              n,
+              t,
+              pulso * (melodia.length === 1 ? 4.6 : 2.1),
+              pelea ? 0.21 : 0.178,
+              pelea ? 0.05 : 0.133
+            );
+          }
+          if (pelea) {
+            if (i === 0 || i === 3 || (i === 5 && fase > 1)) nota(null, 0, t, 0.56, i === 0 ? 0.85 : 0.43, 0.008);
+            if (i === 2 || i === 5 || (fase === 3 && i === 1)) nota(madera, quinta - 12, t, 0.61, 0.41);
+          }
+        }
+        proximo += pulso;
+        paso++;
+      }
+    }, 75);
   },
   // categoría de los sonidos sueltos que se disparan ahora: 'ply' (jugador, por defecto), 'anim' o 'amb'
   cat: 'ply',

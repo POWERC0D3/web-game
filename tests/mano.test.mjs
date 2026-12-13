@@ -105,7 +105,7 @@ test('la gema exige cercanía, muerte y una victoria nueva', () => {
   let guardado = { n: 2 };
   const jefe = { muerto: false, turno: 'partida-3' },
     M = { jefe, premio: [0, 1, 0] },
-    hero = { x: 0, y: 0, z: 0 };
+    hero = { x: 0, y: 0, z: 0, ground: true };
   const { manoExtraer, manoZona } = cliente({
     ARTE: { mapas: { huerto: M } },
     hero,
@@ -122,6 +122,11 @@ test('la gema exige cercanía, muerte y una victoria nueva', () => {
   manoExtraer();
   assert.equal(guardado.n, 2);
   hero.x = 0;
+  assert.equal(manoZona(), null);
+  M.apoyo = { base: [0, 0, 0], h: new Float32Array(128 * 128) };
+  hero.ground = false;
+  assert.equal(manoZona(), null);
+  hero.ground = true;
   assert.equal(manoZona(), 'meridiano');
   manoExtraer();
   manoExtraer();

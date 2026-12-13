@@ -61,7 +61,7 @@ function hueAltura(u, v) {
   const M = { semilla: HUE_SEMILLA },
     canto = smooth01((R - r) / 2.4),
     dm = Math.hypot(u - HUE.mano.x, v - HUE.mano.z),
-    monte = 1.3 * Math.pow(smooth01(1 - dm / 9), 1.3),
+    monte = 0.84 * Math.pow(smooth01(1 - dm / 9), 1.3),
     ondas = 0.6 + 0.8 * arteRuido(M, u, v, 16, 1) + 0.25 * arteRuido(M, u, v, 5, 5);
   let h = ondas + monte;
   const ds = hueSenda(u, v);
@@ -213,8 +213,8 @@ proto(
         [0, 0.6, -0.45],
         [0, 2.1, -0.32]
       ],
-      1.12,
-      0.92,
+      1.26,
+      1.04,
       HUE_MARMOL,
       { ...o, res: 0.09 }
     );
@@ -226,7 +226,7 @@ proto(
       for (let j = 0; j < 5; j++) {
         const y = y0 + j * 0.42,
           aa = a + (azar() - 0.5) * 0.35,
-          r = 1.1 - (y + 2.2) * 0.045;
+          r = 1.23 - (y + 2.2) * 0.045;
         pts.push([Math.sin(aa) * r, y, Math.cos(aa) * r - 0.6 + (y + 2.2) * 0.065]);
       }
       S.tube(pts, 0.07, 0.03, HUE_MARMOL, { neg: true, res: 0.035 });
@@ -241,13 +241,13 @@ proto(
         const t = j / 8,
           a = a0 + t * vueltas * TAU,
           y = -0.4 + t * alto,
-          r = 1.2 - (y + 2.2) * 0.045;
+          r = 1.33 - (y + 2.2) * 0.045;
         pts.push([Math.sin(a) * r, y, Math.cos(a) * r - 0.6 + (y + 2.2) * 0.065]);
       }
       S.tube(pts, 0.17, 0.05, HUE_CORTEZA, { res: 0.05 });
     }
 
-    S.ball(HUE_MUNECA, [0.92, 0.52, 0.86], HUE_MARMOL, o);
+    S.ball(HUE_MUNECA, [1.09, 0.66, 0.86], HUE_MARMOL, o);
   },
   { choque: { cil: [0, -0.45, 1.15], alto: 2.55 } }
 );
@@ -264,7 +264,19 @@ proto(
     // Arco de nudillos y almohadilla del pulgar. Solapan los pivotes incluso en flexión completa.
     for (const x of [-1.12, -0.38, 0.38, 1.12]) S.ball(hueEnMano([x, 2.38, 0.04]), [0.405, 0.5, 0.455], HUE_MARMOL, o);
     S.ball(hueEnMano([-1.18, 0.74, 0.34]), [0.55, 0.76, 0.53], HUE_MARMOL, o);
-    S.ball(hueEnMano([0, 0.27, 0]), [1.07, 0.56, 0.63], HUE_MARMOL, o);
+    S.ball(hueEnMano([0, 0.27, 0]), [1.19, 0.78, 0.73], HUE_MARMOL, { ...o, ax: eje });
+    for (const lado of [-1, 1])
+      S.tube(
+        [
+          [lado * 0.65, -0.38, -0.02],
+          [lado * 0.82, 0.4, 0.06],
+          [lado * 0.97, 1.22, 0.13]
+        ].map(hueEnMano),
+        0.36,
+        0.45,
+        HUE_MARMOL,
+        o
+      );
     // Sello solar incrustado en la palma. El mismo motivo se repite en los aros.
     for (let i = 0; i < 12; i++) {
       const a = (i * TAU) / 12;
@@ -888,7 +900,7 @@ mapaArte('huerto', {
   paso: huePaso,
   cerrar: M => {
     manoRestaurar(M);
-    M.caida = M.extraido = M.premio = null;
+    M.apoyo = M.caida = M.extraido = M.premio = null;
     M.jefe = null;
   },
   aparicion: [0.5, 20],

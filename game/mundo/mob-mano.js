@@ -11,7 +11,7 @@ function manoPose(m, reloj) {
   const e = m?.est,
     t = m?.t || 0;
   const muere = e === 'derrumbe',
-    cae = muere ? manoRampa(t, 2.52, 3.54) : 0;
+    cae = muere ? manoRampa(t, 2.15, 3.35) : 0;
   const peso = (tipo, a, b, c) => (e === tipo ? manoRampa(t, 0, a) * (1 - manoRampa(t, b, c)) : 0);
   const pinza = peso('laser', 1, 2.64, 3.48),
     apunta = peso('salva', 0.77, 2.46, 3.4);
@@ -21,26 +21,46 @@ function manoPose(m, reloj) {
   const giroBase = 0.16 * Math.sin(0.51 * reloj);
   const k = !m || e === 'quieto' ? 0 : e === 'despertar' ? manoRampa(t, 0, 1.7) : 1;
   const giro = giroBase + k * Math.atan2(Math.sin((m?.giro || 0) - giroBase), Math.cos((m?.giro || 0) - giroBase));
-  // Poses a nueve cuadros por segundo al romperse el mecanismo, luego un último gesto sostenido.
-  const cuadro = muere ? Math.floor(Math.min(t, 1.55) * 9) : 0;
-  const retuerce = muere && t < 1.55 ? Math.sin(cuadro * 2.35) : 0;
+  // El puño intenta retener el núcleo, cede y se abre al tocar tierra.
+  const soltar = muere ? manoRampa(t, 1.52, 2.52) : 0;
+  const retuerce = muere ? Math.sin(t * 7.4) * Math.exp(-t * 1.35) + 0.58 * Math.sin(Math.PI * soltar) : 0;
+  const hunde = muere && t > 3.35 ? Math.sin((t - 3.35) * 15) * Math.exp(-8 * (t - 3.35)) : 0;
   const alza = e === 'palmazo' ? manoRampa(t, 0, 0.8) * (1 - manoRampa(t, 0.86, 1.22)) : 0;
   const impacto = e === 'palmazo' ? manoRampa(t, 0.86, 1.22) * (1 - manoRampa(t, 1.52, 2.7)) : 0;
   const rebote = e === 'palmazo' && t > 1.22 ? Math.sin((t - 1.22) * 16) * Math.exp(-(t - 1.22) * 5) : 0;
   const inclina =
     -0.18 * rebote +
     -0.094 * Math.sin(reloj * 0.76) * (1 - cae) +
-    0.14 * pinza +
+    pinza * (0.14 - 0.13 * manoRampa(t, 2.55, 2.66) * (1 - manoRampa(t, 2.66, 3.15))) +
     2.21 * apunta +
     2.31 * impacto -
     0.48 * alza +
     1.66 * agarra +
     0.46 * abierto +
     0.32 * retuerce -
-    0.97 * cae;
-  const balanceo = 0.052 * Math.sin(0.76 * reloj + 0.7) * (1 - cae) + 0.4 * retuerce + 0.08 * golpe;
-  const baja = 1.25 * impacto + 1.12 * agarra + 1.72 * cae;
-  return { e, t, giro, inclina, balanceo, baja, muere, cae, cuadro, pinza, apunta, agarra, abierto, impacto };
+    0.97 * cae +
+    0.06 * hunde;
+  const balanceo =
+    0.052 * Math.sin(0.76 * reloj + 0.7) * (1 - cae) +
+    0.31 * retuerce -
+    0.24 * abierto * Math.sin(t * 3.74) +
+    0.08 * golpe;
+  const baja = 1.25 * impacto + 1.12 * agarra + 1.91 * cae - 0.14 * hunde;
+  return {
+    e,
+    t,
+    giro: giro * (1 - soltar),
+    inclina,
+    balanceo,
+    baja,
+    muere,
+    cae,
+    pinza,
+    apunta,
+    agarra,
+    abierto,
+    impacto
+  };
 }
 function manoDedos(P, punto, posar, reloj) {
   let indice;
@@ -55,7 +75,7 @@ function manoDedos(P, punto, posar, reloj) {
       const retraso = (pulgar ? 0.055 : (3 - i) * 0.024) + j * 0.034;
       const gesto = P.muere ? P : manoPose({ est: P.e, t: Math.max(0, P.t - retraso) }, reloj);
       const cierre = P.muere
-        ? (P.t < 1.55 ? 0.5 + 0.48 * Math.cos(P.cuadro * 1.83 + i * 1.7) : i === 1 ? 0 : 1) * (1 - P.cae)
+        ? 0.67 * manoRampa(P.t, retraso, 0.78 + retraso) * (1 - manoRampa(P.t, 1.32 + retraso, 2.48 + retraso))
         : gesto.agarra * 0.9 + (i === 0 || pulgar ? 0 : gesto.apunta);
       let delta = pulgar
         ? [
@@ -78,7 +98,7 @@ function manoDedos(P, punto, posar, reloj) {
       mezclar(pulgar ? [-0.1, 0.62, 0.9] : [-x * 0.52, 0.24, 0.98], gesto.pinza);
       mezclar(
         pulgar ? [-0.93, 0.15, 0.07] : [0.04, 0.98, 0],
-        Math.max(gesto.apunta, gesto.abierto, gesto.impacto, P.cae, P.muere && P.t >= 1.55 && i === 1 ? 1 : 0)
+        Math.max(gesto.apunta, gesto.abierto, gesto.impacto, P.cae)
       );
       mezclar(
         pulgar
@@ -90,6 +110,7 @@ function manoDedos(P, punto, posar, reloj) {
             ][j],
         cierre
       );
+      if (P.cae) mezclar(pulgar ? [-0.82, 0.46, 0.03] : [x * 0.13, 1, j === 2 ? -0.12 : 0.035], P.cae);
       const flexion =
         (0.055 + 0.036 * j) *
         Math.sin(reloj * 1.52 + i * 0.66 - j * 0.29) *
@@ -115,6 +136,80 @@ function manoDedos(P, punto, posar, reloj) {
   }
   return indice;
 }
+// La trayectoria parte siempre del hueco de la palma y vuelve a él al terminar el gesto.
+function manoDueto(P, p, punto, base, indice, alto, premio, descenso) {
+  const { e, t } = P;
+  const local = (x, y, z) => [
+    base[0] + x * Math.cos(P.giro) + z * Math.sin(P.giro),
+    base[1] + y,
+    base[2] + z * Math.cos(P.giro) - x * Math.sin(P.giro)
+  ];
+  if (P.muere) {
+    const vuelo = manoLerp(p, alto, manoRampa(t, 1.28, 2.52));
+    const a = descenso * TAU;
+    const q = manoLerp(vuelo, premio, descenso);
+    q[0] += Math.sin(a) * 1.22;
+    q[2] += (1 - Math.cos(a)) * 0.53;
+    return q;
+  }
+  if (e === 'laser') {
+    const golpe = manoRampa(t, 2.55, 2.63) * (1 - manoRampa(t, 2.63, 3.04));
+    return manoLerp(p, punto(hueEnMano([0, 2.9, 2.74 - 0.48 * golpe])), P.pinza);
+  }
+  if (e === 'palmazo') {
+    // La palma impulsa el orbe; éste raspa la cresta de la onda antes de volver.
+    const lanzar = manoRampa(t, 0.72, 1.25),
+      rebote = manoRampa(t, 1.22, 2.68);
+    const q = local(
+      -1.5 * Math.sin(Math.PI * rebote),
+      6.6 - 5.22 * lanzar + 4.8 * Math.sin(Math.PI * rebote),
+      1 + 3.35 * lanzar + 2.6 * Math.sin(rebote * TAU)
+    );
+    return manoLerp(p, q, manoRampa(t, 0.12, 0.76) * (1 - manoRampa(t, 2, 2.85)));
+  }
+  if (e === 'salva') {
+    const a = ((t - 1.15) * TAU) / 0.58;
+    const q = local(1.7 * Math.cos(a), 4.6 + 0.77 * Math.sin(a), 2.2);
+    return manoLerp(p, manoLerp(q, indice, 0.36), P.apunta);
+  }
+  if (e === 'presa') {
+    const a = t * 3.2;
+    return manoLerp(p, local(2 * Math.cos(a), 3.35 + 0.64 * Math.cos(2 * a), 2.8 + 1.6 * Math.sin(a)), P.agarra);
+  }
+  if (e === 'eclipse') {
+    const a = t * 3.74;
+    return manoLerp(p, local(2.42 * Math.sin(a), 5.4 + 1.73 * Math.cos(a), 2.8), P.abierto);
+  }
+  return p;
+}
+// Muestrear una vez la piel ya transformada. Celdas de 12,5 cm con margen para el pie.
+function manoRelieve(base) {
+  const h = new Float32Array(128 * 128).fill(-Infinity),
+    D = G.D;
+  for (const id of ['mano', 'palma', ...Array.from({ length: 15 }, (_, i) => 'f-' + i)]) {
+    const e = ENTS.get('huer-' + id);
+    if (!e) continue;
+    for (let i = e.i * 16; i < (e.i + e.n) * 16; i += 16) {
+      const x = Math.floor((D[i] - base[0]) * 8) + 64,
+        z = Math.floor((D[i + 2] - base[2]) * 8) + 64;
+      if (x < 1 || z < 1 || x >= 127 || z >= 127) continue;
+      for (let j = -1; j <= 1; j++)
+        for (let k = -1; k <= 1; k++) {
+          const celda = x + j + (z + k) * 128;
+          h[celda] = Math.max(h[celda], D[i + 1] + 0.045 - 0.07 * (j * j + k * k));
+        }
+    }
+  }
+  return { base, h };
+}
+function manoPiso(apoyo, x, z) {
+  if (!apoyo) return null;
+  const i = Math.floor((x - apoyo.base[0]) * 8) + 64,
+    j = Math.floor((z - apoyo.base[2]) * 8) + 64;
+  if (i < 0 || j < 0 || i >= 128 || j >= 128) return null;
+  const y = apoyo.h[i + j * 128];
+  return Number.isFinite(y) ? y : null;
+}
 function hueAnimarMano(M, dt) {
   const brazo = ENTS.get('huer-mano');
   if (!brazo) return;
@@ -124,13 +219,14 @@ function hueAnimarMano(M, dt) {
     P = manoPose(m, reloj);
   // Suavizar sólo el gesto entre paquetes. La dirección del daño sigue siendo la de la simulación.
   if (m?.red) {
-    const anterior = m.giroVisual ?? P.giro;
+    const anterior = P.cae === 1 ? 0 : (m.giroVisual ?? P.giro);
     const dif = P.giro - anterior;
     P.giro = m.giroVisual = anterior + Math.atan2(Math.sin(dif), Math.cos(dif)) * (1 - Math.exp(-dt * 22));
   }
   const posar = (id, pos, giro, giroX = 0, giroZ = 0, eje = null, escala = 1) => {
     const e = ENTS.get('huer-' + id);
     if (!e) return;
+    if (M.apoyo && (id === 'palma' || id.startsWith('f-') || id.startsWith('vid-'))) return;
     if (escala <= 0.005 && e.ocultoMano) return;
     e.ocultoMano = escala <= 0.005;
     entEstampar({
@@ -160,19 +256,32 @@ function hueAnimarMano(M, dt) {
     balanceo += Math.atan2(Math.sin(a), Math.cos(a) * c);
     inclina = Math.asin(Math.cos(a) * s);
   }
+  // Orientar el dorso con la pendiente real del huerto.
+  if (P.cae) inclina += P.cae * Math.atan2((arteAltura(M, HUE.mano.x, HUE.mano.z - 5) ?? base[1]) - base[1], 5);
+  const empuje = 0.42 * (P.impacto + P.agarra) + 0.16 * P.pinza - 0.24 * P.cae;
+  const arrastre = [empuje * Math.sin(P.giro) + 0.18 * balanceo, 0, empuje * Math.cos(P.giro)];
   const R = entRot({ giro, giroX: inclina, giroZ: balanceo });
   const punto = ([x, y, z]) =>
     HUE_MUNECA.map(
       (v, i) =>
         base[i] +
+        arrastre[i] +
         v -
         (i === 1 ? baja : 0) +
         R[i * 3] * (x - HUE_MUNECA[0]) +
         R[i * 3 + 1] * (y - HUE_MUNECA[1]) +
         R[i * 3 + 2] * (z - HUE_MUNECA[2])
     );
-  if (baja || M.bajo) posar('mano', [base[0], base[1] - baja, base[2]], 0);
-  M.bajo = baja;
+  // La base enraíza en el suelo. El extremo acompaña la palma sin separar las dos superficies.
+  if (!M.apoyo) {
+    posar('mano', [base[0], base[1] - baja, base[2]], 0);
+    const D = G.D;
+    for (let i = brazo.i * 16; i < (brazo.i + brazo.n) * 16; i += 16) {
+      const u = manoRampa(D[i + 1] - base[1] + baja, 0.12, 2.3);
+      D[i] += arrastre[0] * u;
+      D[i + 2] += arrastre[2] * u;
+    }
+  }
   const choca = P.cae < 0.6;
   if (brazo.choca !== choca) {
     brazo.choca = choca;
@@ -180,6 +289,7 @@ function hueAnimarMano(M, dt) {
   }
   posar('palma', punto([0, 0, 0]), giro, inclina, balanceo);
   const indice = manoDedos(P, punto, posar, reloj);
+  if (P.muere && t >= 3.95 && !M.apoyo) M.apoyo = manoRelieve(base);
   const viento = GFX.wind ? 1 - P.cae : 0;
   HUE_VIDES.forEach(([x, y], i) =>
     posar(
@@ -197,18 +307,27 @@ function hueAnimarMano(M, dt) {
   }
   const p = punto(HUE_ASTRO);
   p[1] += 0.105 * Math.sin(reloj * 1.52);
-  const vuelo = P.muere ? manoRampa(t, 0, 0.55) : P.apunta + P.impacto + P.agarra;
   const bajaOrbe = P.muere ? manoRampa(t, 3.75, 7.65) : 0;
-  const suelo = arteAltura(M, HUE.mano.x, HUE.mano.z + 2.55) ?? base[1];
-  const alto = [base[0], base[1] + 7.78, base[2]];
-  const premio = [base[0], suelo + 1.04 + 0.07 * Math.sin(reloj * 2), base[2] + 2.55];
-  const centro = manoLerp(
-    manoLerp(p, punto(hueEnMano([0, 2.9, 2.74])), P.pinza),
-    manoLerp(alto, premio, bajaOrbe),
-    vuelo
-  );
+
+  const apoyo = M.apoyo;
+  const dedo = punto(hueEnMano([-0.34, 4.2, 0.04]));
+  const premio = [
+    dedo[0],
+    (manoPiso(apoyo, dedo[0], dedo[2]) ?? dedo[1] + 0.39) + 0.84 + 0.045 * Math.sin(reloj * 2),
+    dedo[2]
+  ];
+  const alto = [base[0], base[1] + 7.35, base[2] - 1.2];
+  let centro = manoDueto(P, p, punto, base, indice, alto, premio, bajaOrbe);
+  if (P.muere && t < 0.62 && m.orbe) {
+    m.ultimoOrbe ??= m.orbe.slice();
+    centro = manoLerp(m.ultimoOrbe, centro, manoRampa(t, 0, 0.62));
+  }
   const extraido = M.extraido === m && !!m;
-  const escala = (1 - 0.48 * bajaOrbe) * (extraido ? 1 - manoRampa(reloj, M.extraccion, M.extraccion + 0.82) : 1);
+  const sale = extraido ? manoRampa(reloj, M.extraccion, M.extraccion + 1.62) : 0;
+  const escala = 1 - 0.48 * bajaOrbe;
+  const vueloGema = manoRampa(sale, 0.32, 0.94);
+  const cristal = manoLerp(centro, [hero.x, hero.y + 0.78, hero.z], vueloGema);
+  cristal[1] += Math.sin(Math.PI * sale) * 1.32;
   M.relojAros = (M.relojAros || 0) + dt * (1 + P.pinza * 3 + P.abierto * 4 - 0.8 * bajaOrbe);
   const q = M.relojAros,
     fase = 0.3 + q * 0.29;
@@ -230,27 +349,33 @@ function hueAnimarMano(M, dt) {
   HUE_AROS.forEach(([, ang, vel], i) =>
     posar(
       'aro-' + i,
-      centro,
-      i * 1.31 + vel * q,
+      [centro[0], centro[1] + sale * (0.52 + i * 0.24), centro[2]],
+      i * 1.31 + vel * q + (i % 2 ? -1 : 1) * TAU * 2 * sale,
       (ang + 0.19 * Math.sin(0.43 * q + i)) * (1 - abrir) + abrir * (i - 1.5) * 0.24,
       0.31 * Math.sin(q * vel + i),
       null,
-      escala
+      escala * (1 - manoRampa(sale, 0.68 + i * 0.055, 1))
     )
   );
-  posar('gema', centro, reloj * 1.4, 0, 0, null, abrir * escala);
+  posar('gema', cristal, reloj * 1.4 + sale * TAU * 2, 0, 0, null, abrir * escala * (1 - manoRampa(sale, 0.89, 1)));
+  if (sale > 0 && sale < 1 && Math.random() < dt * 46)
+    fx(cristal.slice(), [rr(0.38), 0.55, rr(0.38)], 0.18, manoSol, 1);
+  if (sale > 0.92 && M.recibido !== m) {
+    M.recibido = m;
+    burst(cristal, 34, 1.1, manoSol, 1, 0.48, 1);
+  }
   M.premio = bajaOrbe >= 1 && !extraido ? centro : null;
   if (m) {
     m.orbe = centro;
     m.puntaIndice = indice;
     m.presa = punto(hueEnMano([0, 2.24, 1.14]));
     if (m.luz) {
-      m.luz.p = centro;
+      m.luz.p = cristal;
       m.luz.color = P.e === 'laser' ? [1, 0.035, 0.01] : [1, 0.64, 0.21];
-      m.luz.k = escala * (0.35 + P.pinza * 2.2 + P.abierto + abrir * 2 + (m.destello || 0) * 6);
+      m.luz.k = escala * (1 - sale) * (0.35 + P.pinza * 2.2 + P.abierto + abrir * 2 + (m.destello || 0) * 6);
     }
-    if (!extraido && bajaOrbe > 0 && Math.random() < dt * 28)
-      fx([centro[0] + rr(0.4), centro[1], centro[2] + rr(0.4)], [0, 0.6, 0], 0.74, manoSol, 1);
+    if (!extraido && bajaOrbe > 0 && Math.random() < dt * 9)
+      fx([centro[0] + rr(0.4), centro[1], centro[2] + rr(0.4)], [0, 0.6, 0], 0.19, manoSol, 1);
   }
 }
 
@@ -418,7 +543,7 @@ function manoCombate(M, m, dt) {
     }
     if (cruza(7.65)) {
       tono(660, 1320, 0.86);
-      toast('El orbe se ha abierto. Acércate a la gema.');
+      toast('Sube a los dedos para recoger la gema.');
     }
     return;
   }
@@ -533,6 +658,7 @@ function manoCombate(M, m, dt) {
     for (let j = 0; j < (fase === 3 ? 5 : 3); j++)
       if (cruza(1.15 + j * 0.29)) {
         tono(1280, 270, 0.22);
+        if (m.orbe) for (let k = 0; k < 16; k++) fx(manoLerp(m.orbe, tip, k / 16), [0, 0.13, 0], 0.16, manoSol, 1);
         burst(tip, 16, 2, manoSol, 1, 0.22);
         const a = m.giro + 0.31 * (j % 2 ? 1 : -1);
         m.misiles.push({ p: [...tip], v: [Math.sin(a), -0.19, Math.cos(a)], t: 0 });
@@ -609,7 +735,7 @@ mobTipo('mano', {
     m.luz = vivoLuz(m.pos, { r: 4.7, color: [1, 0.64, 0.21], k: 0 });
     const M = ARTE.mapas.huerto;
     M.jefe = m;
-    M.caida = M.extraido = M.premio = null;
+    M.recibido = M.apoyo = M.caida = M.extraido = M.premio = null;
   },
   paso(m, dt) {
     const M = ARTE.mapas.huerto;
@@ -621,7 +747,8 @@ mobTipo('mano', {
         m.turno = estado.turno;
         if (m.muerto && M.extraido !== m && guardadoJSON('meridiano', null)?.turno === m.turno) {
           M.extraido = m;
-          M.extraccion = M.t - 1;
+          M.extraccion = M.t - 2;
+          M.recibido = m;
         }
       }
       const prev = m.est;
@@ -693,7 +820,9 @@ function manoZona() {
   const M = ARTE.mapas.huerto,
     p = M.premio;
   if (ZONA.actual !== 'huerto' || !p || VIDA.muerto || !(M.jefe || M.caida)?.muerto) return null;
-  return Math.hypot(hero.x - p[0], hero.z - p[2], hero.y + 0.7 - p[1]) < 2.35 ? 'meridiano' : null;
+  const altura = manoPiso(M.apoyo, hero.x, hero.z);
+  if (altura === null || !hero.ground || Math.abs(hero.y - altura) > 0.23) return null;
+  return Math.hypot(hero.x - p[0], hero.z - p[2], hero.y + 0.7 - p[1]) < 1.19 ? 'meridiano' : null;
 }
 function manoExtraer() {
   if (!manoZona()) return;
@@ -712,7 +841,7 @@ function manoExtraer() {
   M.extraccion = M.t;
   burst(M.premio, 60, 2, manoSol, 1, 0.8, 2, 1);
   M.premio = null;
-  Snd.tone(660, 1320, 0.65, 0.09, 'triangle');
+  if (Snd.on) manoSonido(m, 'gema');
   toast('Gema del Meridiano × ' + n);
   llavesHud(true);
 }

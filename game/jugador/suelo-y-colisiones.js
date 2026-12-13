@@ -14,7 +14,10 @@ function biomeAt(x, z) {
 function groundAt(x, z, y) {
   const b = sueloSitio(x, z, y),
     e = ENTS.size ? entSuelo(x, z, y) : null;
-  return e === null ? b : b === null ? e : Math.max(b, e);
+  const suelo = e === null ? b : b === null ? e : Math.max(b, e);
+  if (ZONA.actual !== 'huerto') return suelo;
+  const mano = manoPiso(ARTE.mapas.huerto.apoyo, x, z);
+  return mano !== null && mano <= y + 0.36 ? Math.max(mano, suelo ?? -Infinity) : suelo;
 }
 function sueloSitio(x, z, y) {
   if (enPrueba(x, z)) return sueloPrueba(x, z, y);
@@ -47,6 +50,14 @@ function sueloSitio(x, z, y) {
 }
 function collide(nx, nz) {
   [nx, nz] = chocarSitio(nx, nz);
+  if (ZONA.actual === 'huerto' && ARTE.mapas.huerto.apoyo) {
+    const alto = (x, z) => (manoPiso(ARTE.mapas.huerto.apoyo, x, z) ?? -Infinity) > hero.y + 0.36;
+    if (alto(nx, nz) && !alto(hero.x, hero.z)) {
+      if (!alto(hero.x, nz)) nx = hero.x;
+      else if (!alto(nx, hero.z)) nz = hero.z;
+      else return [hero.x, hero.z];
+    }
+  }
   return ENTS.size ? entChocar(nx, nz, hero.y) : [nx, nz];
 }
 function chocarSitio(nx, nz) {

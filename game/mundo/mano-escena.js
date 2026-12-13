@@ -12,15 +12,15 @@ function manoCamara(c, dt) {
   manoEncuadre = lerp(manoEncuadre, +activo, 1 - Math.exp(-dt * (activo ? 5 : 3)));
   const k = manoEncuadre;
   if (k < 0.002) return;
-  const pitch = clamp(0.34 + d * 0.009, 0.36, 0.53),
+  const pitch = clamp(0.24 + d * 0.011, 0.28, 0.46),
     sn = Math.sin(c.yaw),
     cs = Math.cos(c.yaw),
     sp = Math.sin(pitch),
     cp = Math.cos(pitch);
   const tx = lerp(x, hero.x, 0.42),
     tz = lerp(z, hero.z, 0.42),
-    ty = lerp(y + 4.4, hero.y + 0.7, 0.43);
-  let dist = cam.dist;
+    ty = lerp(y + 4.65, hero.y + 0.7, 0.35);
+  let dist = Math.min(cam.dist, 14);
   function incluir(X, Y, Z, r) {
     const a = X - tx,
       b = Y - ty,
@@ -28,17 +28,22 @@ function manoCamara(c, dt) {
       l = a * sn + f * cs;
     const u = Math.abs(a * cs - f * sn) + r,
       v = Math.abs(b * cp - l * sp) + r;
-    dist = Math.max(dist, l * cp + b * sp + r + Math.max((u * AH) / AW / 0.85, v / 0.82) / Math.tan(0.31));
+    dist = Math.max(dist, l * cp + b * sp + r + Math.max((u * AH) / AW / 0.91, v / 0.91) / Math.tan(0.31));
   }
-  incluir(x, y + 7.7, z, 1.63);
-  incluir(x, y + 4.6, z, 3.05);
+  incluir(x, y + 6.95, z, 1.05);
+  if (m.orbe) incluir(...m.orbe, 1.36);
+  if (m.muerto) incluir(x, y + 0.4, z - 5, 1.2);
+  incluir(x, y + 4.2, z, 2.45);
   incluir(x, y, z, 1.1);
   incluir(hero.x, hero.y + 0.65, hero.z, 0.97);
   c.tx = lerp(c.tx, tx, k);
   c.ty = lerp(c.ty, ty, k);
   c.tz = lerp(c.tz, tz, k);
   c.pitch = lerp(c.pitch, pitch, k);
-  c.dist = lerp(c.dist, dist, k);
+  // Responder rápido al abrirse el plano y cerrar despacio tras cada acento.
+  const previa = m.distanciaPlano ?? dist;
+  m.distanciaPlano = lerp(previa, dist, 1 - Math.exp(-dt * (dist > previa ? 10 : 2.8)));
+  c.dist = lerp(c.dist, m.distanciaPlano, k);
 }
 // La luz carmesí usa un haz continuo de elipsoides, con eje local Y de longitud unitaria.
 const manoCrudo = { crudo: true, choque: false };
@@ -161,7 +166,13 @@ function manoSonido(m, evento) {
     o.stop(t + dur + 0.02);
     if (evento === 'laser') (m.cargaAudio ??= []).push(o);
   };
-  if (evento === 'laser') {
+  if (evento === 'gema') {
+    for (const [i, hz] of [392, 493.88, 587.33, 783.99, 987.77, 1174.66].entries()) {
+      const t = [0, 0.17, 0.34, 0.64, 0.91, 1.32][i];
+      voz('sine', hz, hz, 1.45, 0.089, 0.018, t);
+      voz('sine', hz * 2.002, hz * 2, 0.54, 0.018, 0.012, t);
+    }
+  } else if (evento === 'laser') {
     voz('sine', 52, 166, 2.48, 0.21, 2.34);
     voz('triangle', 109, 666, 2.47, 0.085, 2.32);
     voz('sine', 218, 1338, 2.46, 0.052, 2.3);
