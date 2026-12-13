@@ -26,3 +26,11 @@ Ensayo en Chrome, Huerto (−8, −8), junto al peral (−9, −9), zoom 0,6, ya
 | --- | ---: | ---: |
 | 0,00006 | 12.824 | 1.269,5 |
 | 0,00025 | 12.418 | 1.801 |
+
+## Copas y bandas horizontales en el Huerto
+
+Los perales abiertos combinan las normales de los volúmenes cercanos al plantar cada árbol. El color se interpola antes de aplicar la paleta. La fila 13 del splat (índice desde cero dentro de los 16 valores) usa −73 en las hojas. En la proyección previa, el canal verde de la máscara reserva 1 para esas hojas. La pasada de paleta combina cuatro vecinos de copa con peso menor cuando el contraste es grande. No se modifica la opacidad. Las peras, el tronco y los personajes quedan fuera de esa máscara.
+
+En Chrome a 640 × 400 se giró desde 3,3 rad con paso 0,0015, inclinación 0,68 y zoom 1,2 desde (−5,6, 10,4) a las 18 h. Se apagó Antidestellos. En una región de 70 × 45 del lóbulo frontal, durante los últimos 70 fotogramas de cada recorrido de 85, se contaron diferencias de al menos 24 niveles en un canal RGB. Con la iluminación nueva y sin el filtro se registraron 3.796 y 3.785 cambios. Con el filtro se registraron 2.771 y 2.647. La reducción del 29 % mide solo el filtro espacial y también cuenta el movimiento real de los bordes. No elimina la posibilidad de que dos splats permuten su orden.
+
+Las aristas ignoran el primer nivel de profundidad de RGBA8 y el terreno no recibe el brillo de convexidad. En el camino, desde (0, 10), con giro 3,14, inclinación 0,42 y zoom 0,56, se buscaron tramos de al menos cinco píxeles consecutivos más claros en el canal verde que sus dos vecinos verticales iguales (diferencia de 1 a 30). La ventana x 222–395, y 90–333 dio 11 tramos antes, 1 después y 0 al desactivar la pasada de aristas y brillo en esa toma. Es un indicador de bandas, no una prueba de que cada segmento sea un artefacto. El clima despejado de la prueba difiere de la niebla del vídeo.

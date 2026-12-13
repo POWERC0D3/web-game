@@ -62,7 +62,7 @@ export function prepassSources(vertex, fragment, softMode = 2) {
   o_p2 = vec4(cov[1][2], cov[2][2], alpha, float(kraw));
   o_p3 = vec4(color, v_depth);
   o_p4 = vec4(v_lit, v_gl, float(v_paint), v_ix);
-  o_p5 = vec4(float(v_coverage), v_as, v_ast, v_islaHero);`);
+  o_p5 = vec4(float(v_coverage), v_as, t3.y == -73.0 && v_as == 0.0 ? 4.0 : v_ast, v_islaHero);`);
   write = drop(write, 'POS', `  gl_Position = vec4((vec2(gl_VertexID & ${prepassWidth - 1}, gl_VertexID >> ${Math.log2(prepassWidth)}) + 0.5) / vec2(${prepassWidth}.0, u_prepassRows) * 2.0 - 1.0, 0.0, 1.0);`);
   write = write.replace('void main(){', 'uniform float u_prepassRows;\nflat out vec4 o_p0, o_p1, o_p2, o_p3, o_p4, o_p5;\nvoid main(){\n  gl_PointSize = 1.0;');
   const writeFragment = `#version 300 es
@@ -1391,7 +1391,25 @@ vec3 islaNrmEn(ivec2 q, out float w) {
   if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
   return normalize(n);
 }
+// El canal verde de la máscara reserva 1 para copas (ASCII usa 0 a 0.75).
+uniform float u_copa;
+vec3 islaCopa(vec3 c, ivec2 p) {
+  if (u_copa < .5 || texelFetch(u_islaMask,p,0).g < .95) return c;
+  vec3 sum = c * 2.;
+  float weight = 2.;
+  for(int k=0;k<4;k++){
+    ivec2 d=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1);
+    ivec2 q=clamp(p+d,ivec2(0),textureSize(u_islaMask,0)-1);
+    if(texelFetch(u_islaMask,q,0).g < .95) continue;
+    vec3 other=texelFetch(u_crispScene,q,0).rgb;
+    float w=1.-smoothstep(.10,.30,length(c-other));
+    sum+=w*other;
+    weight+=w;
+  }
+  return sum/weight;
+}
 vec3 islaLuzPx(vec3 c, ivec2 p) {
+  c = islaCopa(c, p);
   if (u_islaSol2.x <= 0.0) return c;
   float w0; vec3 n0 = islaNrmEn(p, w0);
   if (w0 < 0.05) return c;
@@ -2030,7 +2048,8 @@ vec3 islaObjContorno(vec3 c, ivec2 p) {
   float k = max(sil * u_islaOo2.x, ari * u_islaOo2.y) * u_islaOo.x * fade;
   if (k < 0.01 && u_islaOo2.z > 0.0) {   // brillo en las aristas que se doblan hacia fuera, del lado de la luz (arriba e izquierda)
     float dl = depthAt(p - ivec2(1, 0)), dr = depthAt(p + ivec2(1, 0)), du = depthAt(p + ivec2(0, 1)), db = depthAt(p - ivec2(0, 1)), g = max(u_islaOo2.w, 1e-5);
-    float cv = smoothstep(0.35, 0.9, max(dl + dr - 2.0 * dc, du + db - 2.0 * dc) / g) * step(0.0, (du - db) + (dl - dr));
+    // La profundidad nativa es RGBA8. Un escalón de un nivel no prueba que exista una arista.
+    float cv = smoothstep(0.35, 0.9, (max(dl + dr - 2.0 * dc, du + db - 2.0 * dc) - 1.01/255.0) / g) * step(0.0, (du - db) + (dl - dr));
     return mix(c, c * 1.3 + 0.035, cv * u_islaOo2.z * fade);
   }
   vec3 ink = u_islaOo.y < 0.5 ? c * 0.42 : u_islaOo.y < 1.5 ? vec3(0.1, 0.07, 0.13) : mix(c, vec3(1.0, 0.95, 0.85), 0.55) + 0.04;
@@ -2110,12 +2129,13 @@ vec3 islaEstilo(vec3 c, ivec2 p) {
       float far = 0.0;
       // (isla: al salto se le quita la pendiente que trae la superficie, medida al otro lado: en un suelo visto de lado los
       // splats no dejan rayas entre ellos; el cielo, 1, cuenta como salto entero. Solo con u_t3a.x = 2, el estilo nuevo)
+      g = max(g, 1.01/255.0);
       float pe = u_t3a.x > 1.5 ? 1.0 : 0.0;
       far += clamp((dl - dc - pe * (dr < 0.995 ? max(dc - dr, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((dr - dc - pe * (dl < 0.995 ? max(dc - dl, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
       far += clamp((du - dc - pe * (db < 0.995 ? max(dc - db, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0); far += clamp((db - dc - pe * (du < 0.995 ? max(dc - du, 0.0) : 0.0)) / g - 1.0, 0.0, 1.0);
       far = smoothstep(0.2, 0.6, far);
-      float rx = dl + dr - 2.0 * dc, ry = du + db - 2.0 * dc, convex = (1.0 - far) * smoothstep(0.35, 0.9, max(rx, ry) / g) * step(0.0, (du - db) + (dl - dr));
-      c = mix(c, c * 1.3 + 0.035, convex * u_t3a.z);
+      float rx = dl + dr - 2.0 * dc, ry = du + db - 2.0 * dc, convex = (1.0 - far) * smoothstep(0.35, 0.9, (max(rx, ry) - 1.01/255.0) / g) * step(0.0, (du - db) + (dl - dr));
+      c = mix(c, c * 1.3 + 0.035, convex * u_t3a.z * step(0.25, islaHeroAt(p)));
       c = mix(c, c * 0.42, far * u_t3a.y); } }
   // brillo suave: lo muy luminoso de alrededor se derrama un poco (fuego, cristales, luces)
   if (u_styB.x > 0.0) { vec3 g = vec3(0.0);

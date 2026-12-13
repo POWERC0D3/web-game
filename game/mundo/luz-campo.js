@@ -75,27 +75,40 @@ function tpCopa(p, D, inicio, sol) {
     const x = S[o],
       y = S[o + 1],
       z = S[o + 2];
-    let best = Infinity,
-      nx = 0,
+    // Campo continuo de normales. En una unión contribuyen ambos lóbulos
+    // incluso si cambia cuál es el más cercano.
+    let nx = 0,
       ny = 0,
-      nz = 0;
-    for (let j = 0; j < p.copa.length; j++) {
-      const c = p.copa[j],
-        dx = (x - c[0]) / c[3],
+      nz = 0,
+      suma = 0;
+    for (const c of p.copa) {
+      const dx = (x - c[0]) / c[3],
         dy = (y - c[1]) / c[4],
-        dz = (z - c[2]) / c[5],
-        d = dx * dx + dy * dy + dz * dz;
-      if (d < best) {
-        best = d;
-        nx = dx;
-        ny = dy;
-        nz = dz;
-      }
+        dz = (z - c[2]) / c[5];
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d >= 3.24) continue;
+      const t = (1 - d / 3.24) / (0.45 + d);
+      const w = t * t * t;
+      nx += w * dx;
+      ny += w * dy;
+      nz += w * dz;
+      suma += w;
     }
-    const l = (nx * sx + ny * sol[1] + nz * sz) / Math.sqrt(best + 0.001),
-      moteado = tpMancha(x + 0.51 * y, z + 0.33 * y, 0.22, 105),
-      k = Math.floor(4.1 + 2.9 * l + 2.35 * (moteado - 0.5) + 0.65 * ny);
-    D[(inicio + i) * 16 + 7] = p.hojas[Math.max(0, Math.min(p.hojas.length - 1, k))];
+    if (!suma) continue;
+    const l = (nx * sx + ny * sol[1] + nz * sz) / Math.sqrt(nx * nx + ny * ny + nz * nz + 0.085 * suma * suma);
+    const moteado = tpMancha(x + 0.51 * y, z + 0.33 * y, 0.35, 105);
+    const k = Math.max(0, Math.min(p.hojas.length - 1, 3.6 + 2.9 * l + 1.55 * (moteado - 0.5) + (0.65 * ny) / suma));
+    const a = Math.floor(k),
+      f = k - a,
+      bajo = p.hojas[a],
+      alto = p.hojas[Math.ceil(k)];
+    // Interpolar el albedo antes de la cuantización final de la paleta.
+    let rgb = 0;
+    for (let b = 0; b <= 16; b += 8) {
+      rgb |= Math.round(((bajo >> b) & 255) * (1 - f) + ((alto >> b) & 255) * f) << b;
+    }
+    D[(inicio + i) * 16 + 7] = rgb;
+    D[(inicio + i) * 16 + 13] = -73; // máscara de copa para la pasada de paleta
   }
 }
 

@@ -100,3 +100,25 @@ test('el sombreado de celda es determinista y conserva posiciones, color base y 
     assert.ok(Number.isFinite(b.datos[i]));
   }
 });
+
+test('dos hojas a lados opuestos de la unión no saltan entre luz y sombra', () => {
+  const d = new Float32Array(32);
+  const hojas = Array.from({ length: 8 }, (_, i) => (10 + 30 * i) * 0x010101);
+  d[0] = -0.001;
+  d[16] = 0.001;
+  d[7] = d[23] = hojas[2];
+  const copa = [
+    [-0.75, 0, 0, 1, 1, 1],
+    [0.75, 0, 0, 1, 1, 1]
+  ];
+  const p = { A: [1, 0, 0, 0, 1, 0, 0, 0, 1], n: 2, d, hojas, copa };
+  const out = d.slice();
+  tpCopa(p, out, 0, [1, 0, 0]);
+  assert.notEqual(out[7], d[7]);
+  for (const shift of [0, 8, 16]) {
+    assert.ok(Math.abs(((out[7] >> shift) & 255) - ((out[23] >> shift) & 255)) <= 5);
+  }
+  const reversed = d.slice();
+  tpCopa({ ...p, copa: [...copa].reverse() }, reversed, 0, [1, 0, 0]);
+  assert.deepEqual(reversed, out);
+});
