@@ -26,7 +26,9 @@ function manoPose(m, reloj) {
   const retuerce = muere && t < 1.55 ? Math.sin(cuadro * 2.35) : 0;
   const alza = e === 'palmazo' ? manoRampa(t, 0, 0.8) * (1 - manoRampa(t, 0.86, 1.22)) : 0;
   const impacto = e === 'palmazo' ? manoRampa(t, 0.86, 1.22) * (1 - manoRampa(t, 1.52, 2.7)) : 0;
+  const rebote = e === 'palmazo' && t > 1.22 ? Math.sin((t - 1.22) * 16) * Math.exp(-(t - 1.22) * 5) : 0;
   const inclina =
+    -0.18 * rebote +
     -0.094 * Math.sin(reloj * 0.76) * (1 - cae) +
     0.14 * pinza +
     2.21 * apunta +
@@ -48,10 +50,13 @@ function manoDedos(P, punto, posar, reloj) {
       l = [1, 1.12, 1.06, 0.84, 1][i];
     let orig = pulgar ? [x, 0.74, 0.34] : [x, 2.37, 0.04];
     let a = punto(hueEnMano(orig));
-    const cierre = P.muere
-      ? (P.t < 1.55 ? 0.5 + 0.48 * Math.cos(P.cuadro * 1.83 + i * 1.7) : i === 1 ? 0 : 1) * (1 - P.cae)
-      : P.agarra * 0.9 + (i === 0 || pulgar ? 0 : P.apunta);
     for (let j = 0; j < 3; j++) {
+      // La flexión viaja desde el meñique hasta el índice y desde los nudillos hasta las puntas.
+      const retraso = (pulgar ? 0.055 : (3 - i) * 0.024) + j * 0.034;
+      const gesto = P.muere ? P : manoPose({ est: P.e, t: Math.max(0, P.t - retraso) }, reloj);
+      const cierre = P.muere
+        ? (P.t < 1.55 ? 0.5 + 0.48 * Math.cos(P.cuadro * 1.83 + i * 1.7) : i === 1 ? 0 : 1) * (1 - P.cae)
+        : gesto.agarra * 0.9 + (i === 0 || pulgar ? 0 : gesto.apunta);
       let delta = pulgar
         ? [
             [-0.78, 0.53, 0.45],
@@ -70,10 +75,10 @@ function manoDedos(P, punto, posar, reloj) {
           norm = Math.hypot(...d) || 1;
         delta = d.map(q => (q * largo) / norm);
       };
-      mezclar(pulgar ? [-0.1, 0.62, 0.9] : [-x * 0.52, 0.24, 0.98], P.pinza);
+      mezclar(pulgar ? [-0.1, 0.62, 0.9] : [-x * 0.52, 0.24, 0.98], gesto.pinza);
       mezclar(
         pulgar ? [-0.93, 0.15, 0.07] : [0.04, 0.98, 0],
-        Math.max(P.apunta, P.abierto, P.impacto, P.cae, P.muere && P.t >= 1.55 && i === 1 ? 1 : 0)
+        Math.max(gesto.apunta, gesto.abierto, gesto.impacto, P.cae, P.muere && P.t >= 1.55 && i === 1 ? 1 : 0)
       );
       mezclar(
         pulgar
@@ -85,7 +90,14 @@ function manoDedos(P, punto, posar, reloj) {
             ][j],
         cierre
       );
-      delta[2] += 0.042 * Math.sin(reloj * 1.24 + i * 0.65 + j * 0.37) * (1 - P.cae);
+      const flexion =
+        (0.055 + 0.036 * j) *
+        Math.sin(reloj * 1.52 + i * 0.66 - j * 0.29) *
+        (1 - P.cae) *
+        (1 - 0.88 * Math.max(cierre, gesto.apunta, gesto.pinza, P.impacto));
+      const co = Math.cos(flexion),
+        si = Math.sin(flexion);
+      [delta[1], delta[2]] = [delta[1] * co - delta[2] * si, delta[1] * si + delta[2] * co];
       orig = orig.map((v, k) => v + delta[k]);
       const b = punto(hueEnMano(orig)),
         dx = b[0] - a[0],
@@ -110,19 +122,32 @@ function hueAnimarMano(M, dt) {
     m = M.jefe || M.caida;
   const reloj = M.t,
     P = manoPose(m, reloj);
+  // Suavizar sólo el gesto entre paquetes. La dirección del daño sigue siendo la de la simulación.
+  if (m?.red) {
+    const anterior = m.giroVisual ?? P.giro;
+    const dif = P.giro - anterior;
+    P.giro = m.giroVisual = anterior + Math.atan2(Math.sin(dif), Math.cos(dif)) * (1 - Math.exp(-dt * 22));
+  }
   const posar = (id, pos, giro, giroX = 0, giroZ = 0, eje = null, escala = 1) => {
     const e = ENTS.get('huer-' + id);
-    if (e)
-      entEstampar({
-        ...e,
-        pos: pos || e.pos,
-        giro,
-        giroX,
-        giroZ,
-        eje: eje || e.eje,
-        escala: e.escala * escala,
-        visible: e.visible && escala > 0.005
-      });
+    if (!e) return;
+    if (escala <= 0.005 && e.ocultoMano) return;
+    e.ocultoMano = escala <= 0.005;
+    entEstampar({
+      ...e,
+      pos: pos || e.pos,
+      giro,
+      giroX,
+      giroZ,
+      eje: eje || e.eje,
+      escala: e.escala * escala,
+      visible: e.visible && escala > 0.005
+    });
+    if (escala > 0.005 && id.startsWith('eclipse-')) {
+      const D = G.D;
+      for (let q = e.i * 16; q < (e.i + e.n) * 16; q += 16)
+        D[q + 1] += (arteAltura(M, D[q] - M.x, D[q + 2] - M.z) ?? base[1]) + 0.13 - pos[1];
+    }
   };
   const { baja, t } = P;
   let { giro, inclina, balanceo } = P;
@@ -189,6 +214,9 @@ function hueAnimarMano(M, dt) {
     fase = 0.3 + q * 0.29;
   const abrir = P.muere ? manoRampa(t, 6.1, 7.7) : 0;
   const nucleo = escala * (1 - abrir);
+  manoHaz(m, centro, posar);
+  manoEclipse(m, base, posar);
+  posar('ecuador', centro, -q * 1.14, 0, 0, null, nucleo);
   posar('astrolabio', centro, fase, 0, 0, null, nucleo);
   posar(
     'rueda',
@@ -218,6 +246,7 @@ function hueAnimarMano(M, dt) {
     m.presa = punto(hueEnMano([0, 2.24, 1.14]));
     if (m.luz) {
       m.luz.p = centro;
+      m.luz.color = P.e === 'laser' ? [1, 0.035, 0.01] : [1, 0.64, 0.21];
       m.luz.k = escala * (0.35 + P.pinza * 2.2 + P.abierto + abrir * 2 + (m.destello || 0) * 6);
     }
     if (!extraido && bajaOrbe > 0 && Math.random() < dt * 28)
@@ -235,6 +264,7 @@ function manoRestaurar(M) {
   }
   M.onda = null;
 }
+const manoAncho = d => 0.27 + 0.54 * Math.max(0, d - 2);
 function manoOnda(M, m, r, dx, dz) {
   if (!M.onda) {
     M.onda = [];
@@ -253,7 +283,7 @@ function manoOnda(M, m, r, dx, dz) {
           x = G.D[k] - m.pos[0],
           z = G.D[k + 2] - m.pos[2],
           d = x * dx + z * dz;
-        if (d < 1 || d > 21 || Math.abs(x * dz - z * dx) > 1.65 + d * 0.32) continue;
+        if (d < 2 || d > 21 || Math.abs(x * dz - z * dx) > manoAncho(d)) continue;
         ids.push(k + 1);
         y.push(G.D[k + 1]);
         avance.push(d);
@@ -336,6 +366,9 @@ function manoCombate(M, m, dt) {
     m.dio = false;
     m.agarrado = false;
     m.anterior = e;
+    manoCortarCarga(m);
+    manoSonido(m, e);
+    m.blanco = null;
   }
   m.prev = t;
   if (e !== 'palmazo' && M.onda) manoRestaurar(M);
@@ -363,6 +396,7 @@ function manoCombate(M, m, dt) {
     if (d < 32) Snd.tone(a, b, len, 0.07, 'triangle');
   };
   const golpe = () => {
+    manoSonido(m, 'impacto');
     if (d < 28) {
       HOL.shake = Math.max(HOL.shake, 1.1 * (1 - d / 30));
       Snd.burst(110, 0.52, 0.45, 'lowpass');
@@ -408,20 +442,16 @@ function manoCombate(M, m, dt) {
     const f = MOBC.MANO_TIEMPOS.laser[0];
     if (t < f) {
       for (const u of [0.45, 1.1, 1.6, 1.93, 2.16, 2.31, 2.43]) if (cruza(u)) tono(540 + u * 270, 640 + u * 290, 0.085);
-      for (let j = 1; j <= 36; j++) fx(medio(j * 0.55), [0, 0.12, 0], 0.075, t < f - 0.46 ? manoSol : manoAlerta, 0);
-      if (t < f - 0.46 || !m.distancia) m.distancia = clamp(jugadorCerca(x, z, m.mapa)?.d || 8, 2, 20);
-      const blanco = medio(m.distancia);
+      const blanco = m.blanco || medio(8);
       for (let j = 0; j < 20; j++) {
         const u = j / 20,
           ang = u * TAU + 2 * t,
           radio = 0.52 + 1.4 * (1 - t / f);
-        const punto = manoLerp(p, blanco, u);
-        fx(punto, [0, 0, 0], 0.06, manoAlerta, 0);
         fx(
           [blanco[0] + radio * Math.cos(ang), blanco[1], blanco[2] + radio * Math.sin(ang)],
           [0, 0.1, 0],
           0.09,
-          manoSol,
+          t < f - 0.46 ? manoSol : manoAlerta,
           0
         );
       }
@@ -435,36 +465,45 @@ function manoCombate(M, m, dt) {
       flash(0.12, 45);
     }
     if (cruza(f) || (t >= f && t < f + 0.21)) {
-      const q = medio(m.distancia || 3);
-      bolt(p, q, manoSol, 62, 0.06);
-      bolt(medio(1), q, manoAlerta, 54, 0.09);
-      for (let j = 0; j < 4; j++) bolt(q, medio(21, rr(0.32)), j ? manoAlerta : manoSol, 70, 0.14);
-      if (!m.dio && avance > 0 && avance < 21 && lado < 0.76) {
+      const q = m.blanco || medio(8);
+      if (cruza(f)) {
+        manoSonido(m, 'disparo');
+        burst(q, 70, 4, [PA.florRojo, PA.perg1], 1, 0.42, 5, 2);
+      }
+      const vx = q[0] - p[0],
+        vy = q[1] - p[1],
+        vz = q[2] - p[2];
+      const u = clamp(
+        ((hero.x - p[0]) * vx + (hero.y + 0.5 - p[1]) * vy + (hero.z - p[2]) * vz) / (vx * vx + vy * vy + vz * vz || 1),
+        0,
+        1.22
+      );
+      if (!m.dio && Math.hypot(hero.x - p[0] - vx * u, hero.y + 0.5 - p[1] - vy * u, hero.z - p[2] - vz * u) < 0.87) {
         manoGolpe(m, 10, 7, 3);
         m.dio = true;
       }
     }
   }
   if (e === 'palmazo') {
-    const r = 1 + (t - 1.22) * 11;
+    const r = 2 + (t - 1.22) * 11;
     if (t < 1.22) {
       for (let j = 2; j < 19; j++)
-        for (const s of [-1, 1]) fx(medio(j, s * (1.55 + j * 0.32)), [0, 0.18, 0], 0.14, manoAlerta, 0);
+        for (const s of [-1, 1]) fx(medio(j, s * manoAncho(j)), [0, 0.18, 0], 0.14, manoAlerta, 0);
     } else {
       if (cruza(1.22)) {
         golpe();
         burst(medio(4), 100, 4, manoSol, 1, 0.65, 6, 2);
       }
-      const ancho = 1.55 + r * 0.32;
+      const ancho = manoAncho(r);
       manoOnda(M, m, r, dx, dz);
       for (let j = 0; j < 18; j++) fx(medio(r, rr(ancho)), [0, 2, 0], 0.35, manoSol, 1, 3);
       if (
         !m.dio &&
         avance > r - 1 - dt * 11 &&
         avance < r + 0.7 &&
-        avance > 0 &&
+        avance > 2 &&
         avance < 21 &&
-        lado < ancho &&
+        lado < manoAncho(avance) &&
         hero.ground
       ) {
         m.aterriza = manoGolpe(m, 6, 5, 9);
@@ -531,12 +570,14 @@ function manoCombate(M, m, dt) {
   }
   if (e === 'eclipse') {
     // Dos eclipses concéntricos: salir del anillo encendido, entrar en el que acaba de apagarse.
-    for (const [radio, instante] of [
-      [5, 1.65],
-      [10, 2.49]
-    ]) {
-      if (t < instante - 0.99 || t > instante + 0.24) continue;
-      for (const borde of [-1.7, 1.7]) manoCirculo(m, radio + borde, manoAlerta, 72);
+    for (const [radio, instante] of MANO_ECLIPSES) {
+      if (t < instante - 1.3 || t > instante + 0.3) continue;
+      const u = manoRampa(t, instante - 1.3, instante);
+      for (let j = 0; j < 12; j++) {
+        const a = (j * TAU) / 12 + u * 0.36;
+        const base = medio(radio * Math.cos(a), radio * Math.sin(a));
+        fx(base, [0, 1 + 3 * u, 0], 0.28, manoAlerta, 1);
+      }
       if (cruza(instante)) {
         golpe();
         if (Math.abs(d - radio) < 1.7 && hero.ground) manoGolpe(m, 8, 3, 4);
@@ -609,6 +650,7 @@ mobTipo('mano', {
     manoRestaurar(ARTE.mapas.huerto);
   },
   quitar(m) {
+    manoCortarCarga(m);
     vivoQuitar(m.luz);
     const M = ARTE.mapas.huerto;
     if (M.jefe === m) {

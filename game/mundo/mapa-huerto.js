@@ -293,7 +293,7 @@ for (let j = 0; j < 3; j++) {
     'huer_falange_' + j,
     'decoración',
     ({ S }) => {
-      const d = { ...S.grp(0.075), res: 0.047, bump: [0.015, 4] },
+      const d = { ...S.grp(0.075), res: 0.055, bump: [0.015, 4] },
         r = [0.327, 0.302, 0.266][j];
       S.tube(
         [
@@ -353,6 +353,21 @@ proto(
   },
   { choque: false }
 );
+proto(
+  'huer_ecuador',
+  'decoración',
+  ({ S }) => {
+    const c = [0, 0, 0];
+    S.torus(c, 0.6, 0.07, HUE_LATON, { res: 0.03 });
+    for (let k = 0; k < 28; k++) {
+      const a = (k / 28) * TAU;
+      S.box([Math.cos(a) * 0.68, 0, Math.sin(a) * 0.68], [0.04, 0.05, 0.04], HUE_LATON, { res: 0.02, ax: arteEje(-a) });
+    }
+
+    S.ball([0.69, 0.06, 0], 0.067, HUE_VERDIN, { res: 0.025 });
+  },
+  { choque: false }
+);
 // El núcleo, el engranaje lateral y los aros tienen pivotes independientes.
 proto(
   'huer_astrolabio',
@@ -360,11 +375,6 @@ proto(
   ({ S, B, P, azar }) => {
     const c = [0, 0, 0];
     S.ball(c, 0.58, HUE_VERDIN, { res: 0.05, bump: [0.02, 6] });
-    S.torus(c, 0.6, 0.07, HUE_LATON, { res: 0.03 });
-    for (let k = 0; k < 28; k++) {
-      const a = (k / 28) * TAU;
-      S.box([Math.cos(a) * 0.68, 0, Math.sin(a) * 0.68], [0.04, 0.05, 0.04], HUE_LATON, { res: 0.02, ax: arteEje(-a) });
-    }
     // el eje polar y sus remates
     S.tube(
       [
@@ -754,6 +764,13 @@ function hueEntidades(M) {
 
       { id: 'huer-palma', proto: 'huer_palma', pos: base, giro: 0, escala: 1 },
       { id: 'huer-gema', proto: 'huer_gema', pos: centro, giro: 0, escala: 1 },
+      ...['haz', 'ecuador', ...Array.from({ length: 6 }, (_, i) => 'eclipse-' + i)].map(id => ({
+        id: 'huer-' + id,
+        proto: 'huer_' + (id.startsWith('eclipse') ? 'corona' : id),
+        pos: centro,
+        giro: 0,
+        escala: 1
+      })),
       { id: 'huer-rueda', proto: 'huer_rueda', pos: centro, giro: 0, escala: 1 },
       ...Array.from({ length: 15 }, (_, i) => ({
         id: 'huer-f-' + i,
@@ -906,6 +923,7 @@ mapaArte('huerto', {
       'pera2',
       'pera3',
       'peraRosa',
+      'florRojo',
       'corteza1',
       'corteza2',
       'corteza3',

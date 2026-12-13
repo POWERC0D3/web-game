@@ -30,7 +30,8 @@ export function pasoMano(m, dt, ctx) {
   const fase = manoFase(m);
   if (j && m.t < (MANO_TIEMPOS[m.est]?.[0] ?? Infinity) - 0.46) {
     const a = Math.atan2(j.x - m.pos[0], j.z - m.pos[2]);
-    m.giro += Math.atan2(Math.sin(a - m.giro), Math.cos(a - m.giro)) * Math.min(1, dt * 10);
+    m.giro +=
+      Math.atan2(Math.sin(a - m.giro), Math.cos(a - m.giro)) * (1 - Math.exp(-dt * (m.est === 'laser' ? 23 : 12)));
   }
   if (m.est === 'respiro') {
     if (!j || j.d > 21 || m.t < 1.6 - 0.32 * fase) return '';
