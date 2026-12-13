@@ -49,8 +49,8 @@ export function createFlicker({ target, program, textureUnit, fullscreen }) {
       count = Math.min(5, count + 1);
       return ring[0].framebuffer;
     },
-    finish(output, mask, w, h) {
-      const samples = count >= 5 ? 5 : count >= 3 ? 3 : 1;
+    finish(output, mask, w, h, corto) {
+      const samples = !corto && count >= 5 ? 5 : count >= 3 ? 3 : 1;
       for (let i = 0; i < 5; i++) textureUnit(i + 1, ring[i < samples ? i : 0].textures[0]);
       textureUnit(6, mask);
       fullscreen(shader, output, w, h, { nowTex: 1, prev1: 2, prev2: 3, prev3: 4, prev4: 5, maskTex: 6, samples });

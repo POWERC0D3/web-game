@@ -2152,7 +2152,7 @@ void main(){
           u_lineClean: +(frame.lineClean !== false && !!look.pixel)
         });
       }
-      if(slow) flicker.finish(presentation,contours.textures[2],width,height);
+      if(slow) flicker.finish(presentation,contours.textures[2],width,height,frame.islaSlow === 3);
       if(damping){
         copy ??= program(sources.COPY_FS);
         const activePalette=(grade??pal).subarray(0,palCount*3);

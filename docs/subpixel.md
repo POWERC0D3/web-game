@@ -18,7 +18,7 @@ La última fila prueba una aproximación WebGL2 inspirada en [StopThePop](https:
 
 ## Antidestellos en giros lentos
 
-O → Imagen → Subpíxel → Antidestellos. En el estilo base, con el objetivo casi inmóvil y un giro entre 0,000001 y 0,00055 rad por fotograma, se escoge el color de menor distancia acumulada a las últimas cinco muestras sin filtrar. Se limita la distancia por muestra y se favorece el color más reciente en empates. Se excluye la máscara actual del personaje. Al parar, cambiar de resolución o abandonar la ruta compatible se reinicia el historial. Con 640 × 400 se reservan unos 4,9 MiB de color. Un cambio sostenido puede aparecer dos fotogramas tarde y pueden perderse detalles muy breves. No altera la ordenación interna de los splats.
+O → Imagen → Subpíxel → Antidestellos. En el estilo base, con el objetivo casi inmóvil y un giro entre 0,000001 y 0,0031 rad por fotograma, se escoge el color de menor distancia acumulada a las últimas muestras sin filtrar. Se usan cinco por debajo de 0,00055 y tres a partir de ese punto. Se limita la distancia por muestra y se favorece el color más reciente en empates. Se excluye la máscara actual del personaje. Al parar, cambiar de resolución o abandonar la ruta compatible se reinicia el historial. Con 640 × 400 se reservan unos 4,9 MiB de color. Un cambio sostenido puede aparecer un fotograma tarde con tres muestras o dos con cinco y pueden perderse detalles muy breves. No altera la ordenación interna de los splats.
 
 Ensayo en Chrome, Huerto (−8, −8), junto al peral (−9, −9), zoom 0,6, yaw inicial 0,6, pitch 0,25 y simulación pausada. Dos pasadas por variante en orden ABBA. En 80 fotogramas por pasada se cuentan por píxel saltos de al menos 32 niveles en algún canal RGB que vuelven a menos de 8 del color inicial tras uno o dos fotogramas. Se mide el canvas, sin distinguir entre un cambio legítimo de cobertura y un error de orden.
 
@@ -34,3 +34,18 @@ Los perales abiertos combinan las normales de los volúmenes cercanos al plantar
 En Chrome a 640 × 400 se giró desde 3,3 rad con paso 0,0015, inclinación 0,68 y zoom 1,2 desde (−5,6, 10,4) a las 18 h. Se apagó Antidestellos. En una región de 70 × 45 del lóbulo frontal, durante los últimos 70 fotogramas de cada recorrido de 85, se contaron diferencias de al menos 24 niveles en un canal RGB. Con la iluminación nueva y sin el filtro se registraron 3.796 y 3.785 cambios. Con el filtro se registraron 2.771 y 2.647. La reducción del 29 % mide solo el filtro espacial y también cuenta el movimiento real de los bordes. No elimina la posibilidad de que dos splats permuten su orden.
 
 Las aristas ignoran el primer nivel de profundidad de RGBA8 y el terreno no recibe el brillo de convexidad. En el camino, desde (0, 10), con giro 3,14, inclinación 0,42 y zoom 0,56, se buscaron tramos de al menos cinco píxeles consecutivos más claros en el canal verde que sus dos vecinos verticales iguales (diferencia de 1 a 30). La ventana x 222–395, y 90–333 dio 11 tramos antes, 1 después y 0 al desactivar la pasada de aristas y brillo en esa toma. Es un indicador de bandas, no una prueba de que cada segmento sea un artefacto. El clima despejado de la prueba difiere de la niebla del vídeo.
+
+## Ensayo de visibilidad y ventana corta
+
+Chrome, 640 × 400, Huerto despejado a las 11, tiempo pausado, yaw inicial 3,14, inclinación 0,32 y zoom 0,42. Se mide el área central de 125 × 67 durante 45 fotogramas por giro. Un retorno es un salto de al menos 32 en un canal RGB seguido de una vuelta a menos de 8 del valor inicial en todos los canales. La métrica incluye detalles que se desplazan realmente.
+
+En la mata original de (−4,5, 4), a 0,001 rad/fotograma, el plano auxiliar por splat (pendiente calculada con la covarianza proyectada y prueba de profundidad del núcleo) aumentó los retornos de 32 a 174. Atenuar bordes dio 180. La reducción global de opacidad también empeoró algunas regiones. Se descartaron estos prototipos. No se probó una malla compartida por objeto.
+
+| Objetivo y altura relativa | rad/fotograma | Sin filtro | Tres muestras |
+| --- | ---: | ---: | ---: |
+| Mata +0,45 | 0,001 | 43 | 3 |
+| Mata +0,45 | 0,003 | 148 | 9 |
+| Peral (−6,5, 10) +2,45 | 0,001 | 249 | 19 |
+| Peral (−6,5, 10) +2,45 | 0,003 | 368 | 14 |
+
+Una pasada por combinación forzando cada modo. Repitiendo con el interruptor normal en el peral se obtuvieron 239 → 25 y 431 → 19. El filtro se desactivó al detener el giro. Los resultados dependen del encuadre y no miden el coste en FPS ni los errores persistentes de ordenación.
