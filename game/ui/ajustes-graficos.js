@@ -8,7 +8,8 @@ const aspectoOpciones = [
   'giroEstable',
   'giroVertical',
   'giroPreciso',
-  'rejillaLocal'
+  'rejillaLocal',
+  'destellos'
 ];
 // La geometría del Huerto comparte el espacio con las entidades. Soltar las celdas primero
 // permite volver a la versión densa sin reservar dos huertos ni cambiar la posición del jugador.
@@ -81,6 +82,7 @@ document.getElementById('mReset').onclick = () => {
     giroVertical: true,
     giroPreciso: true,
     rejillaLocal: true,
+    destellos: true,
     nucleos: false,
     colorEstable: false,
     res: 0,

@@ -1,4 +1,5 @@
-﻿import { test } from 'node:test';
+﻿import { createFlicker } from '../engine/src/webgl/isla-flicker.mjs';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -23,4 +24,32 @@ test('la rejilla sigue la traslación sin girar alrededor del origen mundial', (
   assert.equal(fase(giro, c, 0.25, 'huerto').a, 0);
   c.tz += 20;
   assert.equal(fase(giro, c, 0.125, 'huerto').a, 0);
+});
+
+test('antidestellos usa solo muestras recientes de la misma vista y resolución', () => {
+  const muestras = [];
+  const filtro = createFlicker({
+    target: () => ({
+      textures: [{}],
+      resize(width, height) {
+        Object.assign(this, { width, height });
+      }
+    }),
+    program: () => ({}),
+    textureUnit() {},
+    fullscreen: (programa, salida, w, h, datos) => muestras.push(datos.samples)
+  });
+  const pintar = (w = 640, corte = false) => {
+    filtro.begin(w, 400, corte);
+    filtro.finish(null, {}, w, 400);
+  };
+  for (let i = 0; i < 6; i++) pintar();
+  pintar(800);
+  pintar(800);
+  pintar(800);
+  pintar(800, true);
+  pintar(800);
+  filtro.clear();
+  pintar(800);
+  assert.deepEqual(muestras, [1, 1, 3, 3, 5, 5, 1, 1, 3, 1, 1, 1]);
 });

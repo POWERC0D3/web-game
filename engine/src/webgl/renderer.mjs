@@ -1,4 +1,5 @@
 import { gaussianFilter } from './gaussian-filter.mjs';
+import { createFlicker } from './isla-flicker.mjs';
 import { createIslaHistory } from './isla-history.mjs';
 import { surfaceHistory, createSurfaceHistory } from './surface-history.mjs';
 import { createLivePixelBoundaries } from './live-pixel-boundaries.mjs';
@@ -207,7 +208,7 @@ void main(){
     let opticsDefinition, opticsWorld, opticsPlan, opticsTime;
     const cleaned = target(), finished = target();
     const holdSettings = surfaceHistory.prepare(true);
-    let lightingHistory, paletteHistory, liveBoundaries, islaHistory;
+    let lightingHistory, paletteHistory, liveBoundaries, islaHistory, flicker;
     const detailAPI = toolkit.DetailBudgets ?? toolkit.KIT?.detailBudgets;
     const detailResolveUnit = 26; // Unit 7 can hold a palette constraint or layered glass during resolve.
     const qualityAPI = toolkit.KIT?.passQuality;
@@ -2043,7 +2044,10 @@ void main(){
         artPixelFinish.buffer.resize(width, height);
       }
       const presentation = finishArt ? artPixelFinish.buffer.framebuffer : output;
-      const destination = damping ? finished.framebuffer : presentation;
+      const slow = primary && frame.islaSlow && !damping && colored && contours === islaContours;
+      if (slow) flicker ??= createFlicker(historyResources);
+      else if (primary) flicker?.clear();
+      const destination = slow ? flicker.begin(width,height,isNew || historyCut) : damping ? finished.framebuffer : presentation;
       if (scopedCleanup) {
         if (uploadedDetailFlags !== detail.flags) {
           detailTable.upload(detail.flags);
@@ -2148,6 +2152,7 @@ void main(){
           u_lineClean: +(frame.lineClean !== false && !!look.pixel)
         });
       }
+      if(slow) flicker.finish(presentation,contours.textures[2],width,height);
       if(damping){
         copy ??= program(sources.COPY_FS);
         const activePalette=(grade??pal).subarray(0,palCount*3);

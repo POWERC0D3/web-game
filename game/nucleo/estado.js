@@ -98,6 +98,7 @@ const GFX = {
   giroVertical: true,
   giroPreciso: true,
   rejillaLocal: true,
+  destellos: true,
   nucleos: false,
   colorEstable: false,
   prof: false

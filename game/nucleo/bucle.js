@@ -264,6 +264,19 @@ function frame(now) {
   G.yawAntes = RC.yaw;
   const vertical = RC.pitch - (G.pitchAntes ?? RC.pitch);
   G.pitchAntes = RC.pitch;
+  const velocidadAngular = Math.hypot(giroOrden, vertical);
+  const focoPrevio = G.focoLento;
+  G.focoLento = [RC.tx, RC.ty, RC.tz, RC.dist];
+  const giroLento =
+    GFX.destellos &&
+    velocidadAngular > 0.000001 &&
+    velocidadAngular < 0.00055 &&
+    focoPrevio &&
+    G.focoLento.every((v, i) => Math.abs(v - focoPrevio[i]) < 0.002) &&
+    !ED.on &&
+    !MAP.e &&
+    !ADM.nopix &&
+    !estiloNuevo();
   const inclina = GFX.giroVertical && Math.abs(vertical) > 1e-4 && Math.abs(vertical) < 0.08;
   const gira = Math.abs(giroOrden) > 1e-4 || inclina;
   const adelanto = adelantoGiro(
@@ -294,6 +307,7 @@ function frame(now) {
     sortKey: 'distancia', // (el orden de los splats, por distancia a la cámara y con tramos fijos: no se recolocan al girar)
     nativeOnly: estiloNuevo(), // (estilo nuevo: sin la pasada 2×2; visual/estilo.js)
     trama: estiloNuevo() && ESTILO.nuevo.trama, // (estilo nuevo: lo transparente, con tramado en vez de mezcla)
+    islaSlow: giroLento,
     islaNucleos: GFX.nucleos && !estiloNuevo() && !ED.on && !ADM.nopix,
     edgeSamples: true, // (la pasada 2×2 solo cerca de las siluetas contra el cielo, que es donde se usa)
     softSkip: 2, // (lo blando y transparente de más de 2 px, como nubes y niebla, no va en la pasada de 2×2)

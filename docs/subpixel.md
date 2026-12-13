@@ -15,3 +15,14 @@ Núcleos opacos es opcional. En la pasada nativa se pinta con profundidad la par
 | Con núcleos y pendiente de profundidad | 23 | 2.037 | 3,48 |
 
 La última fila prueba una aproximación WebGL2 inspirada en [StopThePop](https://github.com/r4dl/StopThePop). Se interpoló la profundidad según la covarianza proyectada del splat. La prueba previa con profundidad explícita por fragmento generó ruido incluso en el control. Se descartaron ambas variantes. El algoritmo jerárquico CUDA original no se ha portado. Los núcleos también alteran el color de algunas intersecciones y cuestan alrededor del 15 % adicional en esta toma. Quedan apagados por defecto.
+
+## Antidestellos en giros lentos
+
+O → Imagen → Subpíxel → Antidestellos. En el estilo base, con el objetivo casi inmóvil y un giro entre 0,000001 y 0,00055 rad por fotograma, se escoge el color de menor distancia acumulada a las últimas cinco muestras sin filtrar. Se limita la distancia por muestra y se favorece el color más reciente en empates. Se excluye la máscara actual del personaje. Al parar, cambiar de resolución o abandonar la ruta compatible se reinicia el historial. Con 640 × 400 se reservan unos 4,9 MiB de color. Un cambio sostenido puede aparecer dos fotogramas tarde y pueden perderse detalles muy breves. No altera la ordenación interna de los splats.
+
+Ensayo en Chrome, Huerto (−8, −8), junto al peral (−9, −9), zoom 0,6, yaw inicial 0,6, pitch 0,25 y simulación pausada. Dos pasadas por variante en orden ABBA. En 80 fotogramas por pasada se cuentan por píxel saltos de al menos 32 niveles en algún canal RGB que vuelven a menos de 8 del color inicial tras uno o dos fotogramas. Se mide el canvas, sin distinguir entre un cambio legítimo de cobertura y un error de orden.
+
+| Giro en rad/fotograma | Media sin filtro | Media con filtro |
+| --- | ---: | ---: |
+| 0,00006 | 12.824 | 1.269,5 |
+| 0,00025 | 12.418 | 1.801 |
