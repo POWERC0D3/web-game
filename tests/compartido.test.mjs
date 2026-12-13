@@ -30,7 +30,12 @@ import {
   mobEmpujon,
   mobHijos,
   mobsSeparar,
-  sueloDeRejilla
+  sueloDeRejilla,
+  MOB_ESTADOS,
+  mobEstCodigo,
+  mobEstDe,
+  golpeCustodio,
+  muereCustodio
 } from '../compartido/mobs.js';
 
 test('azar: mismas claves, misma serie; claves distintas, serie distinta', () => {
@@ -196,4 +201,36 @@ test('protocolo: foto de mobs', () => {
   assert.deepEqual(f.lista[0], { id: 7, x: 1.23, y: -2, z: 300.5, giro: 200, est: 2 });
   assert.equal(f.lista[1].id, 65535);
   assert.equal(decodificarMobs(b.slice(0, 10)), null);
+});
+test('mobs: el custodio (despierta, ataca, se tambalea y muere despacio)', () => {
+  const m = mobNuevo('custodio', [0, 0, 0], { giro: 0 }, azar(5)),
+    suelo = () => 0;
+  let J = { x: 0, z: 30, d: 30 };
+  const ctx = { suelo, cerca: () => J, azar: azar(9) },
+    pasos = (/** @type {number} */ seg) => {
+      const ev = [];
+      for (let t = 0; t < seg; t += 1 / 20) {
+        J = { ...J, d: Math.hypot(J.x - m.pos[0], J.z - m.pos[2]) };
+        const e = mobPaso(m, 1 / 20, ctx);
+        if (e) ev.push(e);
+      }
+      return ev;
+    };
+  pasos(2);
+  assert.equal(m.est, 'duerme'); // (lejos: sigue dormido)
+  J = { x: 0, z: 5, d: 5 };
+  assert.ok(pasos(1).includes('despierta'));
+  const ev = pasos(12);
+  assert.ok(ev.includes('ataque'));
+  assert.ok(m.pos[2] > 0.5); // se acercó
+  // el estado viaja con el ataque dentro
+  m.est = 'ataque';
+  m.ataque = 'onda';
+  assert.equal(MOB_ESTADOS[MOB_ESTADOS.indexOf(mobEstCodigo(m))], 'ataque:onda');
+  assert.deepEqual(mobEstDe('ataque:onda'), { est: 'ataque', ataque: 'onda' });
+  m.est = 'acecha';
+  for (let k = 0; k < 4; k++) golpeCustodio(m, 3);
+  assert.equal(m.est, 'tambalea');
+  muereCustodio(m);
+  assert.ok(pasos(6).includes('fuera'));
 });

@@ -142,6 +142,11 @@ function ordenDeTeclas() {
   return O;
 }
 function stepHero(dt, t, O = ordenDeTeclas()) {
+  // aturdido (un golpe fuerte de un mob): sin moverse, saltar ni esquivar un momento
+  if (hero.aturdido > 0) {
+    hero.aturdido -= dt;
+    O = { ...O, ix: 0, iz: 0, salto: false, saltoYa: false, dash: false, voltereta: false };
+  }
   let ix = O.ix,
     iz = O.iz;
   const il = Math.min(1, Math.hypot(ix, iz));

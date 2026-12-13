@@ -220,7 +220,24 @@ const PAL_ARTE = {
   corteza4: 0x8e7b62,
   perg1: 0xece2c4,
   perg2: 0xcfc6a2,
-  perg3: 0xa7a684
+  perg3: 0xa7a684,
+  // el Custodio velado (mob de élite): túnica de hueso y rosa con sombras azul violeta, acero oscuro, ojos verdes
+  velo1: 0x1e1a34,
+  velo2: 0x3e3658,
+  velo3: 0x6e5f84,
+  velo4: 0xa48ca6,
+  velo5: 0xd2b4be,
+  velo6: 0xf0d8d4,
+  velo7: 0xfff2ea,
+  acero1: 0x0e1016,
+  acero2: 0x1e222c,
+  acero3: 0x383e4c,
+  acero4: 0x68707e,
+  craneo1: 0x141218,
+  craneo2: 0x2c2832,
+  craneo3: 0x58525e,
+  ojo1: 0x5cf08a,
+  ojo2: 0xc6ffd2
 };
 const PA = {};
 const PAL_TODO = PAL.slice();

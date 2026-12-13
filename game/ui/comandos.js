@@ -553,7 +553,7 @@ const MOB_COLOR = { green: 'verde', blue: 'azul', pink: 'rosa', amber: 'ambar' }
   MOB_TAM = { l: 'g', m: 'm', s: 'p' };
 cmd(
   ['mob', 'mobs', 'slime'],
-  '/mob [slime [color] [l|m|s] [cuántos] | clear | health]',
+  '/mob [slime [color] [l|m|s] [cuántos] | custodio | clear | health]',
   'mobs: los crea delante de ti (color: green, blue, pink, amber; tamaño: l, m, s; un número: cuántos, hasta 40), los quita o dice su vida',
   ([a, ...mas]) => {
     const s = sinTilde(a || '');
@@ -601,7 +601,7 @@ cmd(
           z = cz + Math.sin(ang) * r,
           y = groundAt(x, z, hero.y + 1) ?? hero.y,
           m = mobCrear(tipo, [x, y + 0.6 + Math.random() * 0.5, z], { color, tam, giro: hero.face + Math.PI });
-        m.est = 'aire';
+        if (tipo === 'slime') m.est = 'aire';
         hechos.push(m);
       }
     } catch (e) {
@@ -615,7 +615,7 @@ cmd(
   },
   prev =>
     !prev.length
-      ? ['slime', 'clear', 'health', ...Object.keys(MOB_COLOR)]
+      ? ['slime', 'custodio', 'clear', 'health', ...Object.keys(MOB_COLOR)]
       : [...Object.keys(MOB_COLOR), 'l', 'm', 's', '5', '10']
 );
 // /appearance: los ajustes de aspecto de cada capa (game/visual/capas.js)

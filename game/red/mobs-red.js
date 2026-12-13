@@ -109,11 +109,13 @@ function mobsRedPaso(dt) {
   // los puestos a mano (los de aquí con la sala puesta), al servidor; como mucho 4 por fotograma (cada uno, su rejilla)
   let k = 0;
   for (const m of [...MOBS.values()]) {
-    if (m.red || m.congelado || m.muerto) continue;
+    if (m.red || m.congelado || m.muerto || !MOBC.MOB_TIPOS_RED.includes(m.tipo)) continue;
     if (k++ >= 4) break;
     const o = mobsRedOpc(m);
     if (o)
-      redEnviar(PROTOCOLO.TXT.mob, { crear: { tipo: m.tipo, opc: o, pos: [...m.pos], rej: mobsRejilla(m.pos, 0) } });
+      redEnviar(PROTOCOLO.TXT.mob, {
+        crear: { tipo: m.tipo, opc: o, pos: [...m.pos], rej: mobsRejilla(m.pos, m.tipo === 'custodio' ? 12 : 0) }
+      });
     if (ED.sel && m.piezas.some(e => e.id === ED.sel)) edSeleccionar(null);
     mobBorrar(m);
   }
@@ -140,7 +142,8 @@ function mobsRedPaso(dt) {
     for (const [id, m] of MOBR.porId) {
       const M = E.get(String(id));
       if (!M || !MOBS.has(m.id)) {
-        if (MOBS.has(m.id)) mobBorrar(m);
+        // (uno que muere despacio, como el custodio, acaba de morir aquí: lo quita su paso)
+        if (MOBS.has(m.id) && !(m.muerto && MOB_TIPOS[m.tipo].muerteLarga)) mobBorrar(m);
         MOBR.porId.delete(id);
       } else [m.vida, m.vidaMax] = [M.vida, M.vidaMax];
     }
@@ -220,7 +223,13 @@ function mobsRedGolpe(m, dano, dir, empuje) {
 }
 redAlRecibir(PROTOCOLO.TXT.mob, d => {
   const m = MOBR.porId.get(d?.golpe ?? d?.muere);
-  if (d?.muere !== undefined) {
+  if (d?.muere !== undefined && d.largo) {
+    // (el custodio: muere despacio; se va cuando el servidor lo quite de la sala)
+    if (m && MOBS.has(m.id) && !m.muerto) {
+      m.muerto = true;
+      MOB_TIPOS[m.tipo].morir?.(m);
+    }
+  } else if (d?.muere !== undefined) {
     MOBR.muertos.set(d.muere, performance.now());
     MOBR.porId.delete(d.muere);
     if (!m || !MOBS.has(m.id)) return;
@@ -234,6 +243,7 @@ redAlRecibir(PROTOCOLO.TXT.mob, d => {
 function mobsRedOpc(m) {
   if (m.tipo === 'slime') return { color: m.color, tam: m.tam };
   if (m.tipo === 'animal') return { especie: m.especie };
+  if (m.tipo === 'custodio') return {};
   return null;
 }
 // (desde mobMover) uno del servidor movido a mano: se manda al soltarlo
