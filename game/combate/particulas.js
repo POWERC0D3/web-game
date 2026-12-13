@@ -1,5 +1,6 @@
 /* ================= técnicas extra (prueba): partículas propias, dos campos de fuerza más (u_f4, u_f5) y 13 habilidades ================= */
-const ABX = {
+// ABX: lo que tiene en marcha el que lanza (combate/lanzador.js): el tuyo (ABX_YO) o, un momento, el de otro del online
+const abxNuevo = () => ({
   hold: null,
   holdT: 0,
   comet: 0,
@@ -18,7 +19,9 @@ const ABX = {
   f5d: [0, 0, 0, 0],
   p4: null,
   p5: null
-};
+});
+let ABX = abxNuevo();
+const ABX_YO = ABX;
 const FXP = {
   n: 640,
   fase: -1, // >= 0: todas las partículas que se creen comparten esta fase (grupos que se mueven juntos, como las notas)

@@ -1,39 +1,23 @@
-/* ---- las habilidades en el online: los demás ven lo que lanzas ----
+/* ---- las habilidades en el online: los demás ven exactamente lo que lanzas ----
    - Lo tuyo: habAviso(id, fase, dir) sale de los sitios por los que pasa toda habilidad: la recarga (cdOk: cualquier
      habilidad con recarga se avisa sola, también las nuevas), mantener y soltar (holdStart/holdEnd, el torbellino),
-     el dash, la voltereta, el tajo y rojo, azul y púrpura. Va a la sala (TXT.hab) con dónde estabas, hacia dónde
-     mirabas y la hora común; el servidor lo vigila (vigilarHab) y lo reparte.
-   - Lo de los demás: no se repite la habilidad entera (sería otro jugador moviendo tus cosas), sino un efecto
-     aproximado con las partículas del juego, según su forma (HAB_FORMA: por hueco, o la suya si la tiene) y sus
-     colores (HAB_COL: los suyos, o los de su rareza). Sale cuando su títere llega a ese momento (su colchón).
-     «mantener» deja un aura delante del títere hasta «soltar» (o HAB_AURA_MAX s).
-   Una habilidad nueva se ve sola; para afinarla, una línea en HAB_FORMA o HAB_COL. */
-const HAB_FORMA_HUECO = { Shift: 'estela', LMB: 'disparo', RMB: 'aura', Q: 'zona', E: 'zona', X: 'gran' },
-  HAB_FORMA = { bolt: 'rayo', slash: 'tajo', storm: 'tormenta', red: 'disparo', blink: 'estela' },
-  HAB_COL_RAREZA = { comun: [39, 58, 55], raro: [39, 57, 34], epico: [53, 4, 1], leg: [32, 31, 46, 30] },
-  HAB_COL = {
-    blink: [36, 62, 39],
-    grapple: [33, 13, 12],
-    ascend: [39, 58, 55],
-    shadow: [53, 4, 1],
-    backflip: [55, 58, 39],
-    bolt: [39, 57, 34],
-    phoenix: [32, 31, 46, 30],
-    fireball: [32, 31, 46],
-    meteor: [32, 31, 46],
-    frost: [39, 62, 36],
-    frostnova: [39, 62, 36],
-    roots: [33, 13, 12],
-    leafstorm: [33, 13, 12],
-    red: [32, 31, 46],
-    blue: [39, 57, 34],
-    purple: [53, 4, 1, 62]
-  },
-  HAB_AURA_MAX = 4;
-const HAB_AURAS = new Map(); // id del remoto → { hab, hasta, t }
+     el dash, la voltereta, el tajo (cargar, ya o fuerte) y rojo, azul (cargar, ya o soltar) y púrpura. Va a la sala
+     (TXT.hab) con dónde estabas, hacia dónde mirabas, la dirección si la hay y la hora común; el servidor lo vigila
+     (vigilarHab) y lo reparte.
+   - Lo de los demás: cuando su títere llega a ese momento (su colchón), se lanza la misma habilidad con las mismas
+     funciones, como si la lanzara él (combate/lanzador.js: lzComo con su juego de estados), desde donde estaba y hacia
+     donde miraba. Mientras tenga algo en marcha, cada fotograma se actualiza igual que lo tuyo (habRemotosPaso),
+     siguiendo a su títere: proyectiles, campos, estelas, sonidos que duran, voltereta, mortal y sombra (su títere
+     medio invisible). Solo cambia el azar de cada partícula. Sus golpes a los mobs no cuentan aquí (los cuenta su
+     juego), y el sonido y los destellos bajan con la distancia (HAB_OIR).
+   Una habilidad nueva se ve sola, si pasa por cdOk o por uno de esos sitios. */
+const HAB_LZ = new Map(), // id del remoto → su juego de estados (lzNuevo)
+  HAB_OIR = 30, // m: desde aquí ya no se oye ni deslumbra
+  HAB_SOLTAR = 20, // s sin avisos con algo mantenido (se le cerró un menú, se fue): se suelta solo
+  HAB_RESERVA = new Set(['slash', 'vortex', 'red', 'blue', 'purple']); // (las que pintan en una reserva de splats)
 
 function habAviso(id, fase = 'ya', dir = null) {
-  if (RED.estado !== 'conectado') return;
+  if (RED.estado !== 'conectado' || !lzYo()) return;
   const o = redOrigen(),
     m = { h: id, x: hero.x - o[0], y: hero.y, z: hero.z - o[1], a: +hero.face.toFixed(3), t: ahoraComun() };
   if (fase !== 'ya') m.f = fase;
@@ -41,87 +25,94 @@ function habAviso(id, fase = 'ya', dir = null) {
   redEnviar(PROTOCOLO.TXT.hab, m);
 }
 
-const habCol = id => HAB_COL[id] || HAB_COL_RAREZA[ABIL[id]?.rar] || HAB_COL_RAREZA.comun;
-const habForma = id => HAB_FORMA[id] || HAB_FORMA_HUECO[ABIL[id]?.slot] || 'zona';
-// el efecto aproximado de una habilidad de otro, en p (sus pies), mirando a ang
-function habEfecto(id, fase, p, ang, dir) {
-  const col = habCol(id),
-    f = dir || [Math.sin(ang), Math.cos(ang)],
-    l = Math.hypot(f[0], f[1]) || 1,
-    d = [f[0] / l, f[1] / l],
-    mano = [p[0] + d[0] * 0.25, p[1] + 0.48, p[2] + d[1] * 0.25],
-    delante = k => [p[0] + d[0] * k, p[1] + 0.4, p[2] + d[1] * k],
-    forma = habForma(id);
-  if (forma === 'estela') {
-    burst([p[0], p[1] + 0.35, p[2]], 16, 2, col, 0, 0.45);
-    for (let k = 0; k < 10; k++) fx(delante(k * 0.3), [0, 0.3, 0], 0.3 + k * 0.03, col, 1);
-  } else if (forma === 'rayo') {
-    const e = delante(5.5);
-    bolt(mano, e, col);
-    burst(e, 14, 2.6, col, 0, 0.35);
-  } else if (forma === 'tajo') {
-    if (fase === 'fuerte') for (let k = 0; k < 14; k++) fx(delante(k * 0.25), [d[0] * 2, 0.1, d[1] * 2], 0.3, col, 1);
-    else
-      for (let k = 0; k < 14; k++) {
-        const a = ang - 1.1 + (k / 13) * 2.2;
-        fx([p[0] + Math.sin(a) * 0.8, p[1] + 0.45, p[2] + Math.cos(a) * 0.8], [0, 0.2, 0], 0.25, col, k % 3 ? 0 : 1);
-      }
-  } else if (forma === 'disparo') {
-    for (const sp of [-0.2, 0, 0.2]) {
-      const a = ang + sp;
-      fx(mano.slice(), [Math.sin(a) * 8, 0.3, Math.cos(a) * 8], 0.6, col, 1);
-    }
-  } else if (forma === 'zona' || forma === 'tormenta' || forma === 'gran') {
-    const c = forma === 'zona' ? delante(3) : [p[0], p[1] + 0.4, p[2]],
-      n = forma === 'zona' ? 26 : 46;
-    burst(c, n, forma === 'zona' ? 2.4 : 3.4, col, 1, 0.7);
-    for (let k = 0; k < 20; k++) {
-      const a = (k / 20) * TAU;
-      fx([c[0], c[1] - 0.3, c[2]], [Math.cos(a) * 3, 0.3, Math.sin(a) * 3], 0.5, col, 0);
-    }
-    if (forma !== 'zona' && Math.hypot(p[0] - hero.x, p[2] - hero.z) < 15) flash(0.15, 50);
-    if (forma === 'tormenta')
-      for (let k = 0; k < 6; k++)
-        setTimeout(() => {
-          const a = Math.random() * TAU,
-            r = 1.5 + Math.random() * 3,
-            s = [p[0] + Math.cos(a) * r, p[1], p[2] + Math.sin(a) * r];
-          bolt([s[0], s[1] + 8, s[2]], s, col);
-        }, k * 300);
+// cuánto se oye y deslumbra lo de alguien (1 cerca, 0 desde HAB_OIR)
+const habCerca = L => clamp(1 - (Math.hypot(L.x - hero.x, L.y - hero.y, L.z - hero.z) - 4) / (HAB_OIR - 4), 0, 1);
+
+// lo que lanzó otro: la misma entrada que usarías tú (dentro de lzComo, con su juego)
+function habRemoto(m) {
+  const id = m.h,
+    f = m.f || 'ya',
+    d = m.d || null;
+  if (id === 'dash') return dashEfecto();
+  if (id === 'roll') return rollEfecto(...(d || [Math.sin(LZ.face), Math.cos(LZ.face)]));
+  if (id === 'slash') return f === 'cargar' ? ataqueCargar() : ataqueSoltar(f === 'fuerte');
+  if (id === 'vortex') return torbellino(f === 'mantener');
+  if (id === 'red' || id === 'blue') {
+    if (f === 'cargar' || f === 'soltar') return orbeCargar(id === 'red' ? 'q' : 'e', f === 'cargar');
+    return id === 'red' ? fireRed() : fireBlue();
   }
+  if (id === 'purple') {
+    const fw = [Math.sin(LZ.face), Math.cos(LZ.face)];
+    HOL.from = [handPt(1, fw), handPt(-1, fw)];
+    return purpleStart();
+  }
+  if (f === 'mantener') return holdStart(id);
+  if (f === 'soltar') return holdEnd();
+  const A = ABIL[id];
+  if (A.slot === 'Shift') return A.kind === 'Esquive' ? castDodge(id, d) : castDash(id, d);
+  if (A.slot === 'LMB') return castBasic(id);
+  if (A.slot === 'Q' || A.slot === 'E') return castMagic(id);
+  if (A.slot === 'X') return castUlt(id);
 }
 
-// alguien de la sala lanzó algo: cuando su títere llega a ese momento, su efecto
+// alguien de la sala lanzó algo: cuando su títere llega a ese momento, lo mismo, desde allí
 redAlRecibir(PROTOCOLO.TXT.hab, m => {
   if (!m || typeof m.h !== 'string' || !ABIL[m.h]) return;
-  const r = REMOTOS.get(m.id);
-  if (!r) return; // (lejos: no se ve)
+  if (!REMOTOS.get(m.id)) return; // (lejos: no se ve)
   const o = redOrigen(),
     p = [m.x + o[0], m.y, m.z + o[1]],
-    espera = clamp(m.t + r.ret - ahoraComun(), 0, 600);
+    espera = clamp(m.t + REMOTOS.get(m.id).ret - ahoraComun(), 0, 600);
   setTimeout(() => {
     if (!REMOTOS.has(m.id)) return;
-    if (m.f === 'mantener') HAB_AURAS.set(m.id, { hab: m.h, hasta: performance.now() + HAB_AURA_MAX * 1000, t: 0 });
-    else if (m.f === 'soltar') HAB_AURAS.delete(m.id);
-    else habEfecto(m.h, m.f, p, m.a, m.d);
+    let c = HAB_LZ.get(m.id);
+    if (!c) HAB_LZ.set(m.id, (c = lzNuevo()));
+    if (HAB_RESERVA.has(m.h)) lzReservar(c);
+    Object.assign(c.lz, { x: p[0], y: p[1], z: p[2], face: m.a, ground: true }); // (si lo lanzó, podía: en el suelo)
+    c.k = habCerca(c.lz);
+    c.ult = performance.now();
+    lzComo(c, () => habRemoto(m));
   }, espera);
 });
 
-// las auras de lo que los demás mantienen (desde redPaso)
-function habRedPaso(dt) {
-  if (!HAB_AURAS.size) return;
+// cada fotograma: lo que tienen en marcha los demás, siguiendo a su títere (desde updateAttacks)
+function habRemotosPaso(t, dt) {
+  if (!HAB_LZ.size) return;
   const ahora = performance.now();
-  for (const [id, A] of HAB_AURAS) {
-    const r = REMOTOS.get(id);
-    if (!r?.tit || ahora > A.hasta) {
-      HAB_AURAS.delete(id);
-      continue;
+  for (const [id, c] of HAB_LZ) {
+    const tt = REMOTOS.get(id)?.tit,
+      L = c.lz;
+    if (tt) {
+      if (!c.abx.grap) [L.x, L.y, L.z] = tt.pos; // (la enredadera lo lleva ella, como a ti)
+      L.face = tt.face;
+      [L.vx, L.vy, L.vz] = tt.vel;
+      L.ground = tt.suelo;
+      L.gliding = tt.planea;
+      c.k = habCerca(L);
+      lzComo(c, () => {
+        if (ahora - c.ult > HAB_SOLTAR * 1000) {
+          if (ATK.lDown) ataqueSoltar(false);
+          if (ATK.rDown) torbellino(false);
+          if (ABX.hold) holdEnd();
+          HOL.q = HOL.e = false;
+        }
+        lanzadorPaso(t, dt);
+        if (ABX.comet > 0) ABX.comet -= dt; // (el tuyo lo gasta jugador.js, con el impulso)
+        dashEstela(L);
+        L.dashFx = Math.max(0, L.dashFx - dt);
+        if (L.roll > 0) L.roll -= dt;
+      });
+      tt.roll = L.roll;
+      tt.flip = L.flip;
+      const al = c.abx.shadow > 0 ? 0.12 : 1; // (la sombra: casi invisible, como tú)
+      for (const e of Object.values(tt.piezas)) e.alfa = al;
     }
-    if ((A.t -= dt) > 0) continue;
-    A.t = 0.12;
-    const t = r.tit,
-      d = [Math.sin(t.face), Math.cos(t.face)],
-      c = [t.pos[0] + d[0] * 1.1, t.pos[1] + 0.45, t.pos[2] + d[1] * 1.1];
-    burst(c, 5, 1.6, habCol(A.hab), 1, 0.35, 0, 0.6);
+    if (!tt || !lzActivo(c)) {
+      if (tt) {
+        tt.roll = tt.flip = 0;
+        for (const e of Object.values(tt.piezas)) e.alfa = 1;
+      }
+      lzSoltar(c);
+      HAB_LZ.delete(id);
+    }
   }
 }

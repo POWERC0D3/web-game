@@ -74,9 +74,14 @@
     // (sin brillo propio: la luz del día y de la noche les afecta igual que al río; el color lo pone 03-agua.part.js)
     B.iso(0, -99, 0, 0.018 + rnd() * 0.012, P([42, 52, 15, 52, 57][(rnd() * 5) | 0]), 1.2, { nd: true });
   }
+  // la reserva de los ataques (arco del tajo, estela de la estocada, torbellino); otras iguales para los demás del online
+  // en 20-reservas-de-tecnicas.part.js
+  const reservaAtk = () => {
+    for (let n = 0; n < 40; n++) B.iso(0, -99, 0, 0.022, P([39, 58, 57][n % 3]), 3, { em: true, nd: true });
+    for (let n = 0; n < 140; n++) B.iso(0, -99, 0, 0.03, P([58, 55, 57, 39][n % 4]), 2.2, { em: true, nd: true });
+  };
   const atk0 = B.count();
-  for (let n = 0; n < 40; n++) B.iso(0, -99, 0, 0.022, P([39, 58, 57][n % 3]), 3, { em: true, nd: true });
-  for (let n = 0; n < 140; n++) B.iso(0, -99, 0, 0.03, P([58, 55, 57, 39][n % 4]), 2.2, { em: true, nd: true });
+  reservaAtk();
   const dring0 = B.count();
   for (let n = 0; n < 40 * 6; n++) B.disc(0, -99, 0, [0, 1, 0], 0.018, 0.003, P(58), 2.2, { em: true, nd: true });
   const mark0 = B.count(); // marcador del mago en el mapa

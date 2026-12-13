@@ -152,7 +152,7 @@ function titPieza(e, A, p) {
   e.pos[0] = p[0];
   e.pos[1] = p[1];
   e.pos[2] = p[2];
-  splatsEstampar(protoDatos(e.proto), e.i, A, p, e.visible ? 1 : 0, (e.capaVer ?? e.capa) * 65536);
+  splatsEstampar(protoDatos(e.proto), e.i, A, p, e.visible ? (e.alfa ?? 1) : 0, (e.capaVer ?? e.capa) * 65536);
   espacioMarcar(e.i, e.n);
 }
 const titRx = a => rotM([1, 0, 0], a),
@@ -179,6 +179,16 @@ function titPosar(t, time, dt) {
     G_ = t.gesto;
   for (let j = 0; j < G_.length; j++) G_[j] = lerp(G_[j], t.gestoObj?.[j] ?? 0, kg);
   const [gdy, gox, goz, gpitch, groll, gyaw, gsx, gsy, glegL, glegR, ghood, gcape] = G_;
+  // voltereta (t.roll) y mortal hacia atrás (t.flip): la vuelta entera, como la de tu personaje (los pone
+  // red/habilidades-red.js)
+  const fp = t.flip > 0 ? 1 - t.flip / 0.55 : 0,
+    rp = t.roll > 0 ? 1 - t.roll / 0.45 : fp,
+    ra = t.roll > 0 ? TAU * rp * rp * (3 - 2 * rp) : fp > 0 ? -TAU * fp * fp * (3 - 2 * fp) : 0,
+    RR = titRx(ra),
+    rrc = mv(RR, [0, 0.26, 0]),
+    YR = rotM([0, 1, 0], t.face + gyaw),
+    rof = mv(YR, [-rrc[0], 0.26 - rrc[1], -rrc[2]]),
+    tuck = 1 - 0.18 * Math.sin(Math.PI * rp);
   const bob = t.suelo ? s * AN.bob * mv01 + s * s * AN.hop * mv01 : 0,
     stretch =
       1 +
@@ -186,17 +196,20 @@ function titPosar(t, time, dt) {
         ? s * 0.04 * AN.squash * mv01 * (AN.hop > 0 ? 1 : 0.4)
         : Math.min(0.12, Math.abs(vy) * 0.02) * AN.squash * (t.planea ? 0 : 1)),
     sq = Math.max(0.6, stretch),
-    sqx = 1 / Math.sqrt(sq),
+    sqx = tuck / Math.sqrt(sq),
     sway = AN.sway * Math.sin(t.fase) * mv01;
   const YB = mul(
-      rotM([0, 1, 0], t.face + gyaw),
+      YR,
       mul(
-        titRx(k.lean * AN.lean + gpitch),
-        mul(titRz(sway + groll), [sqx * (1 + gsx), 0, 0, 0, sq * (1 + gsy), 0, 0, 0, sqx * (1 + gsx)])
+        RR,
+        mul(
+          titRx(k.lean * AN.lean + gpitch),
+          mul(titRz(sway + groll), [sqx * (1 + gsx), 0, 0, 0, sq * (1 + gsy), 0, 0, 0, sqx * (1 + gsx)])
+        )
       )
     ),
     gof = [Math.cos(t.face) * gox + Math.sin(t.face) * goz, -Math.sin(t.face) * gox + Math.cos(t.face) * goz],
-    HP = [t.pos[0] + gof[0], t.pos[1] + bob + gdy, t.pos[2] + gof[1]],
+    HP = [t.pos[0] + gof[0] + rof[0], t.pos[1] + bob + gdy + rof[1], t.pos[2] + gof[1] + rof[2]],
     en = o => {
       const w = mv(YB, o);
       return [HP[0] + w[0], HP[1] + w[1], HP[2] + w[2]];

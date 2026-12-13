@@ -72,6 +72,7 @@ Este reparto es fiel al original: al juntarlos sale exactamente el mismo program
 | Herramientas de admin para depurar (hitboxes) | `game/ui/hitboxes.js` |
 | Lista de habilidades (nombre, rareza, descripción) | `game/combate/catalogo-habilidades.js` |
 | Qué hace cada habilidad al lanzarla / mientras dura | `game/combate/lanzar-habilidades.js`, `efectos-de-habilidades.js` |
+| Quién lanza: todo lo de `combate/` es del que lanza (`LZ` y lo que tiene en marcha: `ABX`, `ATK`, `HOL`), que casi siempre es tu personaje (`hero`, `ABX_YO`…). Cada jugador del online que lanza algo tiene su juego (`lzNuevo`) y `lzComo(c, fn)` lo pone en su sitio: sus habilidades son las mismas funciones, con sus reservas de splats (`G.lzReservas`, `LZ_RESERVAS`) y sonido y destellos según la distancia (`LZ_K`, `Snd.k`). Lo de tu partida (golpes a mobs, estamina, recargas, avisos) solo con `lzYo()`. Cada fotograma: `lanzadorPaso` (tuyo) y `habRemotosPaso` (los demás, en `red/habilidades-red.js`) | `game/combate/lanzador.js` |
 | Púrpura hueco (rojo, azul, morado) | `game/combate/purpura-hueco.js` |
 | Rincón del descanso: la cajita de música (F: menú de música) y la cama con dosel (F: dormir, el tiempo ×30 hasta el amanecer o el atardecer) | `game/mundo/rincon-del-descanso.js` (sitio: `CAMA` y `CAJA` en `geografia.js`; modelos: `construir/05b-rincon-del-descanso.part.js` lo quieto y `construir/08b-rincon-piezas.part.js` lo que se mueve) |
 | Comportamiento de los animales | `game/fauna/fauna.js` (los modelos: `construir/08-fauna-modelos.part.js`) |
@@ -250,7 +251,8 @@ salir })` (ver la cabecera de `instancias.js`); los cofres van en `plan.cofres` 
 
 **Añadir una habilidad**: su ficha en `game/combate/catalogo-habilidades.js` (`ABIL`), su icono en
 `game/ui/iconos-voxel.js` (`VOX`), lo que pasa al lanzarla en `game/combate/lanzar-habilidades.js` y, si dura en el
-tiempo, lo que hace cada fotograma en `game/combate/efectos-de-habilidades.js`.
+tiempo, lo que hace cada fotograma en `game/combate/efectos-de-habilidades.js`. Escríbela para el que lanza (`LZ`, `ABX`,
+`fwd()`; nunca `hero`) y con `cdOk` (o un `habAviso` donde empiece): así los demás del online la ven igual sin tocar nada.
 
 **Añadir un comando de chat**: una llamada a `cmd([nombres], uso, ayuda, args => respuesta, opcionesParaTab)` en
 `game/ui/comandos.js`; sale solo en `/help` y en las sugerencias. Para una capa que se enciende y se apaga, mejor una

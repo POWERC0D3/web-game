@@ -1,5 +1,6 @@
-/* lo que hace cada habilidad mientras dura (proyectiles, campos, estelas…), llamado cada fotograma */
-function updateAbilities(t, dt) {
+/* lo que hace cada habilidad mientras dura (proyectiles, campos, estelas…), llamado cada fotograma para cada uno que
+   lanza (combate/lanzador.js): tú y, en el online, los demás que tengan algo en marcha */
+function habPaso(t, dt) {
   const D = G.D;
   // proyectiles arcanos
   for (let k = ABX.proj.length - 1; k >= 0; k--) {
@@ -30,7 +31,7 @@ function updateAbilities(t, dt) {
   if (ABX.comet > 0) {
     for (let k = 0; k < 5; k++)
       fx(
-        [hero.x + rr(0.15), hero.y + 0.3 + rr(0.15), hero.z + rr(0.15)],
+        [LZ.x + rr(0.15), LZ.y + 0.3 + rr(0.15), LZ.z + rr(0.15)],
         [-ABX.cdir[0] * 2 + rr(0.6), 0.6 + rr(0.3), -ABX.cdir[1] * 2 + rr(0.6)],
         0.5,
         [32, 31, 46, 30, 1],
@@ -40,7 +41,7 @@ function updateAbilities(t, dt) {
       );
   }
   // sombra: el mago se vuelve casi invisible y deja humo
-  if (G.heroD) {
+  if (G.heroD && lzYo()) {
     const was = ABX.shW || 0,
       k = ABX.shadow > 0 ? 0.12 : 1;
     if (k !== 1 || was !== 1) {
@@ -55,7 +56,7 @@ function updateAbilities(t, dt) {
     ABX.shadow -= dt;
     if (Math.random() < 0.7)
       fx(
-        [hero.x + rr(0.2), hero.y + 0.2 + Math.random() * 0.4, hero.z + rr(0.2)],
+        [LZ.x + rr(0.2), LZ.y + 0.2 + Math.random() * 0.4, LZ.z + rr(0.2)],
         [0, 0.4, 0],
         0.7,
         [53, 4, 1],
@@ -64,9 +65,9 @@ function updateAbilities(t, dt) {
         0.5,
         1.6
       );
-    if (ABX.shadow <= 0) burst([hero.x, hero.y + 0.3, hero.z], 16, 1.2, [53, 4, 1], 1, 0.5);
+    if (ABX.shadow <= 0) burst([LZ.x, LZ.y + 0.3, LZ.z], 16, 1.2, [53, 4, 1], 1, 0.5);
   }
-  if (hero.flip > 0) hero.flip -= dt;
+  if (LZ.flip > 0) LZ.flip -= dt;
   // barrera / escarcha (mantener clic derecho)
   if (ABX.hold) {
     ABX.holdT += dt;
@@ -78,7 +79,7 @@ function updateAbilities(t, dt) {
           q = Math.sqrt(1 - y * y),
           R = 0.95;
         fx(
-          [hero.x + Math.cos(a) * q * R, hero.y + 0.35 + y * R * 0.85, hero.z + Math.sin(a) * q * R],
+          [LZ.x + Math.cos(a) * q * R, LZ.y + 0.35 + y * R * 0.85, LZ.z + Math.sin(a) * q * R],
           [0, 0, 0],
           0.12,
           [57, 34, 39],
@@ -95,7 +96,7 @@ function updateAbilities(t, dt) {
     }
     if (ABX.hold === 'frost') {
       const L = 5.5,
-        h = [hero.x + f[0] * 0.3, hero.y + 0.45, hero.z + f[1] * 0.3];
+        h = [LZ.x + f[0] * 0.3, LZ.y + 0.45, LZ.z + f[1] * 0.3];
       for (let k = 0; k < 9; k++) {
         const u = Math.random();
         fx(
@@ -162,10 +163,10 @@ function updateAbilities(t, dt) {
         0.5
       );
     }
-    const d = Math.hypot(hero.x - p[0], hero.z - p[2]);
-    if (d < 0.9 && hero.y < p[1] + 6) {
-      hero.vy = Math.max(hero.vy, 6.5);
-      hero.ground = false;
+    const d = Math.hypot(LZ.x - p[0], LZ.z - p[2]);
+    if (d < 0.9 && LZ.y < p[1] + 6) {
+      LZ.vy = Math.max(LZ.vy, 6.5);
+      LZ.ground = false;
     }
     if (g.t > 2.6) ABX.geys.splice(k, 1);
   }
@@ -177,9 +178,9 @@ function updateAbilities(t, dt) {
       ABX.stormT = 0.28 + Math.random() * 0.25;
       const a = Math.random() * TAU,
         r = 1.6 + Math.random() * 4,
-        x = hero.x + Math.cos(a) * r,
-        z = hero.z + Math.sin(a) * r,
-        y = groundAt(x, z, hero.y + 4) ?? hero.y;
+        x = LZ.x + Math.cos(a) * r,
+        z = LZ.z + Math.sin(a) * r,
+        y = groundAt(x, z, LZ.y + 4) ?? LZ.y;
       bolt([x + rr(1.5), y + 9, z + rr(1.5)], [x, y, z], [39, 39, 57, 62], 34, 0.9);
       mobGolpe([x, y + 0.2, z], 0.9, 2, { empuje: 3 });
       burst([x, y + 0.1, z], 24, 3.5, [39, 57, 62], 0, 0.4, 4, 1);
@@ -202,7 +203,7 @@ function updateAbilities(t, dt) {
           wz = sd[1] * sx * (0.25 + u * 1.1),
           wy = 0.55 + Math.sin(u * 2.6) * 0.35 * (0.6 + 0.4 * fl) - u * 0.1;
         fx(
-          [hero.x + wx - f[0] * (0.1 + u * 0.3), hero.y + wy, hero.z + wz - f[1] * (0.1 + u * 0.3)],
+          [LZ.x + wx - f[0] * (0.1 + u * 0.3), LZ.y + wy, LZ.z + wz - f[1] * (0.1 + u * 0.3)],
           [-f[0] * 1.5 + rr(0.3), rr(0.3) - 0.3, -f[1] * 1.5 + rr(0.3)],
           0.35 + u * 0.2,
           [32, 31, 46, 30],
@@ -212,50 +213,51 @@ function updateAbilities(t, dt) {
         );
       }
     if (ABX.phoenix <= 0) {
-      hero.gliding = false;
-      burst([hero.x, hero.y + 0.4, hero.z], 30, 2.5, [31, 46, 30, 1], 1, 0.6);
+      LZ.gliding = false;
+      burst([LZ.x, LZ.y + 0.4, LZ.z], 30, 2.5, [31, 46, 30, 1], 1, 0.6);
     }
   }
-  // pulsos de fuerza (se desvanecen solos)
-  for (const sl of ['p4', 'p5']) {
-    const q = ABX[sl],
-      f = sl === 'p4' ? 'f4' : 'f5';
-    if (!q) {
-      ABX[f] = [0, 0, 0, 0];
-      ABX[f + 'd'] = [0, 0, 0, 0];
-      continue;
+  // pulsos de fuerza (se desvanecen solos; son de la GPU, uno para todos: los lleva el tuyo)
+  if (lzYo())
+    for (const sl of ['p4', 'p5']) {
+      const q = ABX[sl],
+        f = sl === 'p4' ? 'f4' : 'f5';
+      if (!q) {
+        ABX[f] = [0, 0, 0, 0];
+        ABX[f + 'd'] = [0, 0, 0, 0];
+        continue;
+      }
+      q.t += dt;
+      const u = q.t / q.dur,
+        k =
+          q.k *
+          (q.type === 3 ? (u < 0.15 ? u / 0.15 : u > 0.7 ? Math.max(0, (1 - u) / 0.3) : 1) : Math.max(0, 1 - u) ** 1.5);
+      if (q.type === 3) {
+        ABX[f] = [q.p[0], q.p[1], q.p[2], q.R * 1.7];
+        ABX[f + 'd'] = [q.p[0], q.p[2], k, 3];
+      } else {
+        ABX[f] = [q.p[0], q.p[1], q.p[2], q.R];
+        ABX[f + 'd'] = [q.dir[0], q.dir[1], k, q.type];
+      }
+      if (u >= 1) ABX[sl] = null;
     }
-    q.t += dt;
-    const u = q.t / q.dur,
-      k =
-        q.k *
-        (q.type === 3 ? (u < 0.15 ? u / 0.15 : u > 0.7 ? Math.max(0, (1 - u) / 0.3) : 1) : Math.max(0, 1 - u) ** 1.5);
-    if (q.type === 3) {
-      ABX[f] = [q.p[0], q.p[1], q.p[2], q.R * 1.7];
-      ABX[f + 'd'] = [q.p[0], q.p[2], k, 3];
-    } else {
-      ABX[f] = [q.p[0], q.p[1], q.p[2], q.R];
-      ABX[f + 'd'] = [q.dir[0], q.dir[1], k, q.type];
-    }
-    if (u >= 1) ABX[sl] = null;
-  }
   // enredadera: te arrastra en arco hasta el punto
   if (ABX.grap) {
     const g = ABX.grap;
     g.t += dt;
     const u = Math.min(1, g.t / g.dur),
       e = u * u * (3 - 2 * u);
-    hero.x = g.a[0] + (g.b[0] - g.a[0]) * e;
-    hero.z = g.a[2] + (g.b[2] - g.a[2]) * e;
-    hero.y = g.a[1] + (g.b[1] - g.a[1]) * e + Math.sin(u * Math.PI) * 0.9;
-    hero.vx = ((g.b[0] - g.a[0]) / g.dur) * 0.5;
-    hero.vz = ((g.b[2] - g.a[2]) / g.dur) * 0.5;
-    hero.vy = 0;
-    hero.ground = false;
-    fx([hero.x + rr(0.1), hero.y + 0.4, hero.z + rr(0.1)], [0, 0, 0], 0.3, [33, 12], 0);
+    LZ.x = g.a[0] + (g.b[0] - g.a[0]) * e;
+    LZ.z = g.a[2] + (g.b[2] - g.a[2]) * e;
+    LZ.y = g.a[1] + (g.b[1] - g.a[1]) * e + Math.sin(u * Math.PI) * 0.9;
+    LZ.vx = ((g.b[0] - g.a[0]) / g.dur) * 0.5;
+    LZ.vz = ((g.b[2] - g.a[2]) / g.dur) * 0.5;
+    LZ.vy = 0;
+    LZ.ground = false;
+    fx([LZ.x + rr(0.1), LZ.y + 0.4, LZ.z + rr(0.1)], [0, 0, 0], 0.3, [33, 12], 0);
     if (u >= 1) {
       ABX.grap = null;
-      hero.vy = 2.2;
+      LZ.vy = 2.2;
     }
   }
   // bumerán: va y vuelve
@@ -263,7 +265,7 @@ function updateAbilities(t, dt) {
     const b = ABX.boom;
     b.t += dt;
     const out = b.t < 0.42,
-      hp = [hero.x, hero.y + 0.45, hero.z];
+      hp = [LZ.x, LZ.y + 0.45, LZ.z];
     if (out) {
       b.p[0] += b.d[0] * 11 * dt;
       b.p[2] += b.d[1] * 11 * dt;
@@ -384,10 +386,10 @@ function updateAbilities(t, dt) {
   // aliento de dragón (mantener clic derecho)
   if (ABX.hold === 'dragon') {
     const f = fwd(),
-      h = [hero.x + f[0] * 0.3, hero.y + 0.45, hero.z + f[1] * 0.3];
+      h = [LZ.x + f[0] * 0.3, LZ.y + 0.45, LZ.z + f[1] * 0.3];
     for (let k = 0; k < 10; k++) {
       const sp = rr(0.38),
-        a = hero.face + sp,
+        a = LZ.face + sp,
         v = 6 + Math.random() * 2;
       fx(
         h.slice(),
@@ -448,7 +450,4 @@ function updateAbilities(t, dt) {
       Snd.tone(400, 60, 1, 0.12, 'sawtooth');
     }
   }
-  // estela del personaje: la propia de cada uno (personajes/personalidad.js)
-  persEstela();
-  fxUpdate(dt);
 }

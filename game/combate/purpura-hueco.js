@@ -1,6 +1,6 @@
 /* ---- técnicas: Q = rojo (inversión: repele y revienta lo que toca), E = azul (atracción: absorbe y aplasta hacia un punto),
    Q + E mantenidas a la vez = púrpura hueco (la esfera que borra todo a su paso). Lo que se mueve o se borra lo hace la GPU (campo u_f3). ---- */
-const HOL = {
+const holNuevo = () => ({
   on: false,
   t: 0,
   dir: [0, 1],
@@ -22,7 +22,10 @@ const HOL = {
     [0, 0, 0],
     [0, 0, 0]
   ]
-};
+});
+// el del que lanza (combate/lanzador.js): el tuyo (HOL_YO) o, un momento, el de otro jugador del online
+let HOL = holNuevo();
+const HOL_YO = HOL;
 const HP_CH = 0.6,
   HP_GO = 5.4,
   HP_HOLD = 2.4,
@@ -46,7 +49,7 @@ function techKey(code, down) {
   if ((code === 'KeyQ' && EQUIP.Q !== 'red') || (code === 'KeyE' && EQUIP.E !== 'blue')) return;
   if (code === 'KeyX' && down && EQUIP.X) {
     if (purpleReady()) {
-      const f = [Math.sin(hero.face), Math.cos(hero.face)];
+      const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
       HOL.from = [handPt(-1, f), handPt(1, f)];
       purpleStart();
     }
@@ -56,48 +59,61 @@ function techKey(code, down) {
   if (code === 'KeyE' && !EQUIP.E) return;
   if (code === 'KeyQ') {
     if (down && !HOL.q) {
-      HOL.q = true;
-      HOL.qT = 0;
+      orbeCargar('q', true);
+      habAviso('red', 'cargar');
     } else if (!down && HOL.q) {
-      HOL.q = false;
-      if (!HOL.on && HOL.qT > 0.04) fireRed();
+      orbeCargar('q', false);
+      if (!(!HOL.on && HOL.qT > 0.04 && fireRed())) habAviso('red', 'soltar');
     }
   }
   if (code === 'KeyE') {
     if (down && !HOL.e) {
-      HOL.e = true;
-      HOL.eT = 0;
+      orbeCargar('e', true);
+      habAviso('blue', 'cargar');
     } else if (!down && HOL.e) {
-      HOL.e = false;
-      if (!HOL.on && HOL.eT > 0.04) fireBlue();
+      orbeCargar('e', false);
+      if (!(!HOL.on && HOL.eT > 0.04 && fireBlue())) habAviso('blue', 'soltar');
     }
   }
 }
+// el orbe en la mano mientras mantienes Q (rojo) o E (azul)
+function orbeCargar(k, on) {
+  HOL[k] = on;
+  if (on) HOL[k + 'T'] = 0;
+}
 const handPt = (sx, f) => {
   const side = [f[1], -f[0]];
-  return [hero.x + side[0] * 0.36 * sx + f[0] * 0.2, hero.y + 0.48, hero.z + side[1] * 0.36 * sx + f[1] * 0.2];
+  return [LZ.x + side[0] * 0.36 * sx + f[0] * 0.2, LZ.y + 0.48, LZ.z + side[1] * 0.36 * sx + f[1] * 0.2];
 };
 function fireRed() {
   // rojo: sale disparado de la mano derecha y estalla repeliéndolo todo
-  if (ST.v < 15) return;
-  ST.v -= 15;
-  ST.wait = 0.5;
-  const f = [Math.sin(hero.face), Math.cos(hero.face)];
+  if (lzYo()) {
+    if (ST.v < 15) return false;
+    ST.v -= 15;
+    ST.wait = 0.5;
+  }
+  HOL.q = false;
+  const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
   HOL.red = { p: handPt(-1, f), d: f, t: 0, boom: -1 };
   habAviso('red');
   Snd.burst(700, 0.18, 0.12, 'bandpass');
   Snd.tone(500, 900, 0.15, 0.03, 'square');
+  return true;
 }
 function fireBlue() {
   // azul: aparece delante y lo atrae todo hacia su centro, aplastándolo
-  if (ST.v < 15) return;
-  ST.v -= 15;
-  ST.wait = 0.5;
-  const f = [Math.sin(hero.face), Math.cos(hero.face)];
-  HOL.blue = { p: [hero.x + f[0] * 2.3, hero.y + 0.55, hero.z + f[1] * 2.3], t: 0 };
+  if (lzYo()) {
+    if (ST.v < 15) return false;
+    ST.v -= 15;
+    ST.wait = 0.5;
+  }
+  HOL.e = false;
+  const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
+  HOL.blue = { p: [LZ.x + f[0] * 2.3, LZ.y + 0.55, LZ.z + f[1] * 2.3], t: 0 };
   habAviso('blue');
   Snd.tone(900, 180, 0.6, 0.04, 'sine');
   Snd.burst(300, 0.7, 0.12, 'lowpass');
+  return true;
 }
 function purpleReady(quiet) {
   // la definitiva no depende de la estamina: solo de que no esté ya en marcha ni recargándose
@@ -113,11 +129,11 @@ function purpleStart() {
   HOL.on = true;
   HOL.t = 0;
   HOL.cd = G.now + HP_CH + HP_GO + 1.5;
-  HOL.dir = [Math.sin(hero.face), Math.cos(hero.face)];
+  HOL.dir = [Math.sin(LZ.face), Math.cos(LZ.face)];
   HOL.q = HOL.e = false;
   habAviso('purple');
   HOL.red = HOL.blue = null;
-  ST.wait = 0.8;
+  if (lzYo()) ST.wait = 0.8;
   Snd.tone(160, 900, 0.6, 0.06, 'sawtooth');
   Snd.tone(2000, 6000, 0.6, 0.015, 'triangle');
   Snd.burst(5000, 0.6, 0.04, 'highpass', true);
@@ -147,15 +163,30 @@ function orbAt(D, base, n0, c, rr, t, spin, dens) {
   }
 }
 function updateHollow(t, dt) {
+  if (G.hp0 < 0) {
+    // (otro jugador sin reserva de splats libre: sin técnicas a la vista; combate/lanzador.js)
+    HOL.on = HOL.q = HOL.e = false;
+    HOL.red = HOL.blue = null;
+    HOL.shake = 0;
+    return;
+  }
   const D = G.D,
     i0 = G.hp0,
-    f = [Math.sin(hero.face), Math.cos(hero.face)];
+    f = [Math.sin(LZ.face), Math.cos(LZ.face)];
   if (HOL.q) HOL.qT += dt;
   if (HOL.e) HOL.eT += dt;
   if (HOL.on && HOL.t > HP_CH + HP_GO + HP_HOLD + HP_END + 1.5) {
     HOL.on = false;
   } // por si algo lo dejó colgado
-  if (!HOL.on && HOL.q && HOL.e && EQUIP.X === 'purple' && Math.min(HOL.qT, HOL.eT) > 0.15 && purpleReady(true)) {
+  if (
+    lzYo() &&
+    !HOL.on &&
+    HOL.q &&
+    HOL.e &&
+    EQUIP.X === 'purple' &&
+    Math.min(HOL.qT, HOL.eT) > 0.15 &&
+    purpleReady(true)
+  ) {
     HOL.from = [handPt(1, f), handPt(-1, f)];
     purpleStart();
   }
@@ -223,7 +254,7 @@ function updateHollow(t, dt) {
     HOL.t += dt;
     const T = HOL.t,
       d = HOL.dir;
-    const meet = [hero.x + d[0] * 1.2, hero.y + 0.55, hero.z + d[1] * 1.2];
+    const meet = [LZ.x + d[0] * 1.2, LZ.y + 0.55, LZ.z + d[1] * 1.2];
     if (T < HP_CH) {
       // los dos orbes se juntan delante
       const cv = smooth01(T / HP_CH),

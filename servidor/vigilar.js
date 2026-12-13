@@ -91,7 +91,7 @@ export function vigilarHab(client, m, pose) {
   const ahora = Date.now(),
     L = (habilidades.get(client) ?? []).filter(t => ahora - t < 1000);
   if (L.length >= 12 || !m || typeof m.h !== 'string' || !/^[a-z]{1,20}$/i.test(m.h)) return null;
-  if (m.f !== undefined && !['mantener', 'soltar', 'fuerte'].includes(m.f)) return null;
+  if (m.f !== undefined && !['mantener', 'soltar', 'fuerte', 'cargar'].includes(m.f)) return null;
   const n = ['x', 'y', 'z', 'a', 't'].map(k => Number(m[k]));
   if (!n.every(Number.isFinite)) return null;
   if (pose && Math.hypot(n[0] - pose.x, n[2] - pose.z) > 8) return null;

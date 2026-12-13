@@ -132,6 +132,7 @@ function mobSeparar() {
 /* ---------------- daño ---------------- */
 // golpea a los mobs que toquen una esfera (punto p, radio R). Devuelve a cuántos
 function mobGolpe(p, R, dano, { empuje = 2, fuente = '', cada = 0 } = {}) {
+  if (!lzYo()) return 0; // (lo que lanza otro jugador del online se ve igual, pero sus golpes los cuenta su juego)
   let n = 0;
   for (const m of [...MOBS.values()]) {
     if (m.muerto || m.inmune > 0) continue;

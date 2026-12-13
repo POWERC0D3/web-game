@@ -200,9 +200,10 @@ function fxUpdate(dt) {
   }
   for (let r = i0 >> 9; r <= (i0 + FXP.n - 1) >> 9; r++) G.stage.rows[r] = 1;
 }
-const fwd = () => [Math.sin(hero.face), Math.cos(hero.face)];
+const fwd = () => [Math.sin(LZ.face), Math.cos(LZ.face)];
 const rr = (a = 1) => (Math.random() - 0.5) * 2 * a;
-function cdOk(id, t) {
+function cdOk(id, t, dir = null) {
+  if (!lzYo()) return true; // (lo de otro jugador: su recarga ya la miró su juego)
   if (G.now < (ABX.cd[id] || 0)) {
     if (G.now - (ABX.fz || -9) > 0.3) {
       ABX.fz = G.now;
@@ -211,10 +212,11 @@ function cdOk(id, t) {
     return false;
   }
   ABX.cd[id] = G.now + t;
-  habAviso(id); // (a los demás del online: así toda habilidad con recarga se ve sola en red/habilidades-red.js)
+  habAviso(id, 'ya', dir); // (a los demás del online: así toda habilidad con recarga se ve sola en red/habilidades-red.js)
   return true;
 }
 function stOk(n) {
+  if (!lzYo()) return true;
   if (ST.v < n) {
     Snd.tone(300, 150, 0.1, 0.02, 'square');
     return false;
@@ -225,9 +227,11 @@ function stOk(n) {
 }
 // pulsos de fuerza en la GPU: tipo 0 empujón, 1 torbellino (levanta), 2 túnel, 3 borrar esfera (cráter)
 function pulse(slot, p, R, k, type, dur, dir = [0, 0]) {
-  ABX[slot] = { p, R, k, type, dur, t: 0, dir };
+  ABX_YO[slot] = { p, R, k: k * LZ_K, type, dur, t: 0, dir }; // (los campos de la GPU son uno: también los de los demás)
 }
 function flash(a = 0.35, ms = 70) {
+  a *= LZ_K; // (el de otro jugador, menos cuanto más lejos)
+  if (a < 0.02) return;
   const fl = document.getElementById('flash');
   fl.style.transition = 'none';
   fl.style.opacity = a;

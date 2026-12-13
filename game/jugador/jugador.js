@@ -23,15 +23,25 @@ function flicker(t, dt) {
   return FL.v;
 }
 function updateAttacks(t, dt) {
-  updateHollow(t, dt);
-  updateAbilities(t, dt);
+  lanzadorPaso(t, dt);
+  habRemotosPaso(t, dt); // (lo que tienen en marcha los demás del online: red/habilidades-red.js)
+  persEstela(); // estela del personaje: la propia de cada uno (personajes/personalidad.js)
+  fxUpdate(dt);
   mobActualizar(t, dt);
+}
+// lo que tiene en marcha el que lanza (LZ: tú o, un momento, otro jugador; combate/lanzador.js)
+function lanzadorPaso(t, dt) {
+  updateHollow(t, dt);
+  habPaso(t, dt);
+  ataquesPaso(t, dt);
+}
+function ataquesPaso(t, dt) {
   const D = G.D;
   if (ATK.lDown) {
     ATK.lT += dt;
     if (ATK.lT > 0.12 && !Snd.ch) Snd.charge(true);
   }
-  const f = [Math.sin(hero.face), Math.cos(hero.face)];
+  const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
   // tajo: ola de viento horizontal delante del mago
   const se = (G.now - ATK.slash) / 0.45,
     side = ATK.slashSide || 1,
@@ -44,9 +54,10 @@ function updateAttacks(t, dt) {
   // torbellino delante del mago mientras se mantiene
   ATK.vortex = clamp(ATK.vortex + (ATK.rDown ? dt * 1.8 : -dt * 1.2), 0, 1);
   if (ATK.vortex > 0) {
-    const c = [hero.x + f[0] * 2.0, hero.y + 0.2, hero.z + f[1] * 2.0];
+    const c = [LZ.x + f[0] * 2.0, LZ.y + 0.2, LZ.z + f[1] * 2.0];
     ATK.vc = c;
   }
+  if (G.atk0 < 0) return; // (otro jugador sin reserva de splats libre)
   // partículas: arco del tajo, estela de la estocada, espiral del torbellino
   let id = G.atk0;
   for (let n = 0; n < 40; n++, id++) {
@@ -57,15 +68,15 @@ function updateAttacks(t, dt) {
         a = sa + (u - 0.5) * 2.6 * side,
         r = 0.6 + se * 0.15,
         vis = u <= head && u >= head - 0.5;
-      D[o] = hero.x + Math.sin(a) * r;
-      D[o + 1] = hero.y + 0.32 + Math.sin(u * Math.PI) * 0.06;
-      D[o + 2] = hero.z + Math.cos(a) * r;
+      D[o] = LZ.x + Math.sin(a) * r;
+      D[o + 1] = LZ.y + 0.32 + Math.sin(u * Math.PI) * 0.06;
+      D[o + 2] = LZ.z + Math.cos(a) * r;
       D[o + 3] = vis ? 3 * (1 - (head - u) / 0.5) * (1 - Math.max(0, se - 0.55) / 0.2) : 0;
     } else if (ATK.lunge > 0) {
       const u = n / 39;
-      D[o] = hero.x - ATK.lungeDir[0] * u * 1.2 + (Math.random() - 0.5) * 0.05;
-      D[o + 1] = hero.y + 0.3 + (Math.random() - 0.5) * 0.06;
-      D[o + 2] = hero.z - ATK.lungeDir[1] * u * 1.2;
+      D[o] = LZ.x - ATK.lungeDir[0] * u * 1.2 + (Math.random() - 0.5) * 0.05;
+      D[o + 1] = LZ.y + 0.3 + (Math.random() - 0.5) * 0.06;
+      D[o + 2] = LZ.z - ATK.lungeDir[1] * u * 1.2;
       D[o + 3] = 3 * (1 - u);
     } else if (ATK.lDown && ATK.lT > 0.05 && n < 14) {
       // carga de maná: motas que llegan desde alrededor y acaban formando un círculo
@@ -87,9 +98,9 @@ function updateAttacks(t, dt) {
         z0 = Math.sin(sa) * sr,
         x1 = Math.cos(oa) * orr,
         z1 = Math.sin(oa) * orr;
-      D[o] = hero.x + x0 + (x1 - x0) * e;
-      D[o + 1] = hero.y + sy + (oy - sy) * e;
-      D[o + 2] = hero.z + z0 + (z1 - z0) * e;
+      D[o] = LZ.x + x0 + (x1 - x0) * e;
+      D[o + 1] = LZ.y + sy + (oy - sy) * e;
+      D[o + 2] = LZ.z + z0 + (z1 - z0) * e;
       const caught = pr >= 1 ? Math.exp(-(ATK.lT - at - 0.3) * 9) : 0;
       D[o + 3] = pr <= 0 ? 0 : pr < 1 ? 0.5 + 1.3 * pr : full ? 3.2 + 0.6 * Math.sin(G.now * 16) : 1.9 + 2 * caught;
     } else D[o + 3] = 0;
@@ -108,6 +119,31 @@ function updateAttacks(t, dt) {
     } else D[o + 3] = 0;
   }
   for (let r = G.atk0 >> 9; r <= (id - 1) >> 9; r++) G.stage.rows[r] = 1;
+}
+// estela del dash (de quien lo hace: tú desde mundo/actualizar/17-estela-del-dash.part.js, los demás desde
+// red/habilidades-red.js)
+function dashEstela(L) {
+  if (L.dashFx > 0)
+    for (let n = 0; n < 4; n++) {
+      const s = G.sparks.find(s => s.life <= 0);
+      if (!s) break;
+      s.x = L.x + (Math.random() - 0.5) * 0.2;
+      s.z = L.z + (Math.random() - 0.5) * 0.2;
+      s.y = L.y + 0.1 + Math.random() * 0.35;
+      s.vy = 0.2;
+      s.life = 0.35 + Math.random() * 0.2;
+    }
+}
+// lo que se ve y se oye del dash y de la voltereta (del que lanza: igual para los demás del online)
+function dashEfecto() {
+  LZ.dashFx = 0.25;
+  Snd.dash();
+}
+function rollEfecto(dx, dz) {
+  LZ.rollDir = [dx, dz];
+  LZ.roll = 0.45;
+  Snd.swish();
+  Snd.burst(300, 0.18, 0.1, 'lowpass');
 }
 function respawn() {
   vbCancelar(true);
@@ -291,9 +327,8 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
       hero.vy = Math.max(hero.vy, 0.6);
     }
     hero.dashT = MV.dashCD;
-    hero.dashFx = 0.25;
     habAviso('dash', 'ya', [dx, dz]);
-    Snd.dash();
+    dashEfecto();
   }
   O.dash = false;
   // voltereta (Ctrl): rueda hacia donde vas, rápida y corta
@@ -305,15 +340,12 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
       dx = Math.sin(hero.face);
       dz = Math.cos(hero.face);
     }
-    hero.rollDir = [dx, dz];
-    hero.roll = 0.45;
     hero.rollCD = 0.65;
     habAviso('roll', 'ya', [dx, dz]);
     ST.v -= 10;
     ST.wait = 0.35;
     hero.face = Math.atan2(dx, dz);
-    Snd.swish();
-    Snd.burst(300, 0.18, 0.1, 'lowpass');
+    rollEfecto(dx, dz);
   }
   if (O.voltereta && EQUIP.Shift && EQUIP.Shift !== 'roll') {
     castDodge(EQUIP.Shift, il > 0 ? [wx, wz] : null);

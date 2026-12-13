@@ -65,6 +65,7 @@ async function buildWorld() {
     base0,
     base1,
     hp0,
+    lzReservas,
     sea1,
     mark0,
     sea0,

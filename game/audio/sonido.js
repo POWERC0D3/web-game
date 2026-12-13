@@ -389,11 +389,19 @@ const Snd = {
   },
   // categoría de los sonidos sueltos que se disparan ahora: 'ply' (jugador, por defecto), 'anim' o 'amb'
   cat: 'ply',
+  k: 1, // volumen de los que se disparan ahora (lo de otro jugador del online, menos cuanto más lejos: combate/lanzador.js)
   out(cat = this.cat) {
-    return this.bus ? this.bus[cat] : this.master;
+    return this.bajar(this.bus ? this.bus[cat] : this.master);
   },
   outRev(cat = this.cat) {
-    return this.busRev ? this.busRev[cat] : this.rev;
+    return this.bajar(this.busRev ? this.busRev[cat] : this.rev);
+  },
+  bajar(b) {
+    if (this.k >= 1 || !b) return b;
+    const g = this.ctx.createGain();
+    g.gain.value = this.k;
+    g.connect(b);
+    return g;
   },
   as(cat, fn) {
     const k = this.cat;
@@ -556,6 +564,7 @@ const Snd = {
       lg.connect(f.frequency);
       l.start();
       this.vx = g;
+      g.fuentes = [s, l]; // (para pararlo del todo: el de otro jugador, al irse)
     }
     this.vx.gain.setTargetAtTime(on ? 0.12 : 0, c.currentTime, on ? 0.15 : 0.3);
   },
