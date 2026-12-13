@@ -39,6 +39,10 @@ Cómo funciona el online del juego, cómo se prueba y dónde se aloja. Cómo est
 - **Puesto a mano:** las entidades que pones, mueves o borras (editor, `/entity`) y los mobs (`/mob`, editor) se
   ven en tu sala cuando sueltas, no mientras editas. Lo de los demás no se guarda en tu partida y, al salir de la sala,
   vuelve como estaba. El terreno esculpido y el pincel no se mandan.
+- **Vida y PvP:** la vida de cada jugador la lleva el servidor. En el mundo y en las instancias todos pueden
+  atacarse (Tab elige a quién apuntan las habilidades); en las islas, no. Los golpes los detecta quien golpea y el
+  servidor solo los acepta entre jugadores cercanos, con un daño y un ritmo máximos (`COMBATE`). Quien cae vuelve a
+  su isla con la vida llena; en el chat sale quién ha derrotado a quién. Bots que pegan: `--pegar`.
 - **Gestos y personaje:** los gestos (saludar, aburrirse, sentarse, dormir) se ven en tu títere; si cambias de
   personaje, los demás te ven con el nuevo al momento.
 - **Chat:** lo que dices va a tu sala, con bocadillo y voz encima de tu personaje; los comandos son solo tuyos.
