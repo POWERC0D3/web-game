@@ -32,7 +32,7 @@ function castDash(id, dir) {
     Snd.burst(4000, 0.12, 0.08, 'highpass');
   }
   if (id === 'comet') {
-    if (!cdOk('comet', 1.2, d) || !stOk(10)) return;
+    if (!cdOk('comet', 1.2, d, 10)) return;
     ABX.comet = 0.32;
     ABX.cdir = d;
     LZ.face = Math.atan2(d[0], d[1]);
@@ -40,7 +40,7 @@ function castDash(id, dir) {
     Snd.tone(200, 900, 0.3, 0.05, 'sawtooth');
   }
   if (id === 'grapple') {
-    if (!cdOk('grapple', 1.2, d) || !stOk(10)) return;
+    if (!cdOk('grapple', 1.2, d, 10)) return;
     let L = 6.5;
     for (let s2 = 0.4; s2 < 6.5; s2 += 0.2) {
       const x = LZ.x + d[0] * s2,
@@ -70,7 +70,7 @@ function castDash(id, dir) {
     Snd.burst(2200, 0.15, 0.08, 'bandpass');
   }
   if (id === 'ascend') {
-    if (!cdOk('ascend', 1.4, d) || !stOk(12)) return;
+    if (!cdOk('ascend', 1.4, d, 12)) return;
     LZ.vy = 6.4;
     LZ.vx += d[0] * 2.5;
     LZ.vz += d[1] * 2.5;
@@ -96,14 +96,14 @@ function castDash(id, dir) {
 function castDodge(id, dir) {
   const f = fwd();
   if (id === 'shadow') {
-    if (!cdOk('shadow', 1.3) || !stOk(10)) return;
+    if (!cdOk('shadow', 1.3, null, 10)) return;
     ABX.shadow = 0.75;
     burst([LZ.x, LZ.y + 0.3, LZ.z], 26, 1.4, [53, 4, 1], 1, 0.7, -0.4);
     Snd.burst(300, 0.5, 0.2, 'lowpass');
     Snd.tone(500, 120, 0.4, 0.03, 'sine');
   }
   if (id === 'backflip') {
-    if (!LZ.ground || !cdOk('backflip', 0.8) || !stOk(10)) return;
+    if (!LZ.ground || !cdOk('backflip', 0.8, null, 10)) return;
     LZ.flip = 0.55;
     LZ.vy = 4.3;
     LZ.vx = -f[0] * 4.6;
@@ -189,6 +189,7 @@ function castBasic(id) {
 }
 /* --- clic derecho (mantener) --- */
 function holdStart(id) {
+  if (lzYo() && !manaHay((ABIL[id]?.manaS || 0) * 0.25)) return; // (sin maná para un momento, ni empieza)
   ABX.hold = id;
   habAviso(id, 'mantener');
   ABX.holdT = 0;
@@ -205,36 +206,36 @@ function holdEnd() {
 function castMagic(id) {
   const f = fwd();
   if (id === 'meteor') {
-    if (!cdOk('meteor', 2.2) || !stOk(20)) return;
+    if (!cdOk('meteor', 2.2)) return;
     const [tx, tz] = objDestino(4.5, 12),
       ty = groundAt(tx, tz, LZ.y + 3) ?? LZ.y;
     ABX.meteors.push({ t: 0, a: [tx - f[0] * 3 - 2, ty + 10, tz - f[1] * 3 - 1.5], b: [tx, ty, tz] });
     Snd.tone(1200, 200, 0.8, 0.04, 'sawtooth');
   }
   if (id === 'fireball') {
-    if (!cdOk('fireball', 0.9) || !stOk(15)) return;
+    if (!cdOk('fireball', 0.9)) return;
     const h = [LZ.x + f[0] * 0.4, LZ.y + 0.45, LZ.z + f[1] * 0.4];
     ABX.fball = { p: h, v: [f[0] * 8, objSube(h, 8), f[1] * 8], t: 0, apunta: !!LZ.obj };
     Snd.burst(500, 0.4, 0.2, 'lowpass');
     Snd.tone(200, 400, 0.3, 0.05, 'sawtooth');
   }
   if (id === 'roots') {
-    if (!cdOk('roots', 1.6) || !stOk(12)) return;
+    if (!cdOk('roots', 1.6)) return;
     ABX.roots = { o: [LZ.x, LZ.y, LZ.z], d: f, t: 0, n: 0 };
   }
   if (id === 'frostnova') {
-    if (!cdOk('frostnova', 2) || !stOk(15)) return;
+    if (!cdOk('frostnova', 2)) return;
     ABX.nova = { p: [LZ.x, LZ.y, LZ.z], t: 0 };
     Snd.burst(5000, 0.6, 0.12, 'highpass', true);
     Snd.tone(1800, 600, 0.5, 0.04, 'sine');
   }
   if (id === 'leafstorm') {
-    if (!cdOk('leafstorm', 2.6) || !stOk(15)) return;
+    if (!cdOk('leafstorm', 2.6)) return;
     ABX.leaf = { p: [LZ.x + f[0], LZ.y, LZ.z + f[1]], d: f, t: 0 };
     Snd.burst(1400, 1.2, 0.12, 'bandpass', true);
   }
   if (id === 'geyser') {
-    if (!cdOk('geyser', 2.5) || !stOk(15)) return;
+    if (!cdOk('geyser', 2.5)) return;
     const [gx, gz] = objDestino(2.2, 8);
     ABX.geys.push({ t: 0, p: [gx, groundAt(gx, gz, LZ.y + 3) ?? LZ.y, gz] });
     Snd.burst(900, 0.8, 0.2, 'bandpass');

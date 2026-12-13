@@ -71,6 +71,7 @@
 //@include combate/efectos-de-habilidades.js
 //@include jugador/jugador.js
 //@include jugador/vida.js
+//@include jugador/mana.js
 //@include jugador/volver-a-base.js
 //@include personajes/personalidad.js
 //@include mundo/rincon-del-descanso.js

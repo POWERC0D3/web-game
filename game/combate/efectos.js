@@ -229,7 +229,9 @@ function objPend(p) {
 }
 const objSube = (p, v) => objPend(p) * v;
 const rr = (a = 1) => (Math.random() - 0.5) * 2 * a;
-function cdOk(id, t, dir = null) {
+// ¿se puede lanzar? La recarga (t s), el maná (el de su ficha en el catálogo) y la estamina (st), todo a la vez; si hay
+// de todo, lo cobra. Así ninguna se queda a medias (recarga gastada sin maná, o al revés)
+function cdOk(id, t, dir = null, st = 0) {
   if (!lzYo()) return true; // (lo de otro jugador: su recarga ya la miró su juego)
   if (G.now < (ABX.cd[id] || 0)) {
     if (G.now - (ABX.fz || -9) > 0.3) {
@@ -238,18 +240,17 @@ function cdOk(id, t, dir = null) {
     }
     return false;
   }
-  ABX.cd[id] = G.now + t;
-  habAviso(id, 'ya', dir); // (a los demás del online: así toda habilidad con recarga se ve sola en red/habilidades-red.js)
-  return true;
-}
-function stOk(n) {
-  if (!lzYo()) return true;
-  if (ST.v < n) {
+  const mana = ABIL[id]?.mana || 0;
+  if (!manaHay(mana)) return false;
+  if (st && !stHay(st)) {
     Snd.tone(300, 150, 0.1, 0.02, 'square');
     return false;
   }
-  ST.v -= n;
-  ST.wait = 0.5;
+  manaPagar(mana);
+  if (st) stPagar(st, 0.5);
+  ABX.cd[id] = G.now + t;
+  ABX.cdT[id] = t;
+  habAviso(id, 'ya', dir); // (a los demás del online: así toda habilidad con recarga se ve sola en red/habilidades-red.js)
   return true;
 }
 // pulsos de fuerza en la GPU: tipo 0 empujón, 1 torbellino (levanta), 2 túnel, 3 borrar esfera (cráter)

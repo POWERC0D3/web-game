@@ -87,11 +87,7 @@ const handPt = (sx, f) => {
 };
 function fireRed() {
   // rojo: sale disparado de la mano derecha y estalla repeliéndolo todo
-  if (lzYo()) {
-    if (ST.v < 15) return false;
-    ST.v -= 15;
-    ST.wait = 0.5;
-  }
+  if (!manaOk(ABIL.red.mana)) return false;
   HOL.q = false;
   const f = fwd();
   HOL.red = { p: handPt(-1, f), d: f, t: 0, boom: -1, apunta: !!LZ.obj };
@@ -102,11 +98,7 @@ function fireRed() {
 }
 function fireBlue() {
   // azul: aparece delante y lo atrae todo hacia su centro, aplastándolo
-  if (lzYo()) {
-    if (ST.v < 15) return false;
-    ST.v -= 15;
-    ST.wait = 0.5;
-  }
+  if (!manaOk(ABIL.blue.mana)) return false;
   HOL.e = false;
   fwd(); // (mirando al objetivo, si lo hay: aparece en él si está a menos de 7 m)
   const [bx, bz] = objDestino(2.3, 7),
@@ -119,9 +111,9 @@ function fireBlue() {
   return true;
 }
 function purpleReady(quiet) {
-  // la definitiva no depende de la estamina: solo de que no esté ya en marcha ni recargándose
+  // que no esté ya en marcha ni recargándose, y que haya maná
   if (Snd.ctx && Snd.ctx.state !== 'running') Snd.ctx.resume?.();
-  if (!HOL.on && G.now >= (HOL.cd || 0)) return true;
+  if (!HOL.on && G.now >= (HOL.cd || 0) && manaHay(ABIL.purple.mana, quiet)) return true;
   if (!quiet && G.now - (HOL.fizz || -9) > 0.4) {
     HOL.fizz = G.now;
     Snd.tone(300, 150, 0.15, 0.03, 'square');
@@ -132,6 +124,8 @@ function purpleStart() {
   HOL.on = true;
   HOL.t = 0;
   HOL.cd = G.now + HP_CH + HP_GO + 1.5;
+  HOL.cdT = HP_CH + HP_GO + 1.5; // (para la barra de habilidades)
+  if (lzYo()) manaPagar(ABIL.purple.mana);
   HOL.dir = fwd();
   HOL.pend = clamp(objPend([LZ.x, LZ.y + 0.55, LZ.z]), -0.6, 0.6); // (inclinado hacia el objetivo, poco: es enorme)
   HOL.q = HOL.e = false;

@@ -148,7 +148,7 @@ document.getElementById('mFull').onclick = () => {
   else document.documentElement.requestFullscreen?.().catch(() => {});
 };
 document.getElementById('mStam').onclick = () => {
-  ST.inf = !ST.inf;
+  ST.inf = MANA.inf = !ST.inf;
   refreshMenu();
 };
 document.getElementById('aFly').onclick = () => {

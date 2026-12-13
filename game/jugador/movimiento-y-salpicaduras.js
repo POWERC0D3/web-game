@@ -1,7 +1,33 @@
 /* estamina, posiciones de las hogueras, constantes de movimiento y efectos de pisar agua */
 /* Movimiento al estilo Source: fricción en suelo, aceleración en aire con tope (air-strafe),
    salto mantenido = bunny hop (sin fricción el fotograma en que tocas el suelo) y dash con Shift. */
-const ST = { v: 100, max: 100, jump: 12, wall: 18, glide: 5.5, regen: 38, wait: 0 };
+/* ---- la estamina: la gasta moverse (salto, dash, voltereta, planear, las técnicas de Shift); los hechizos gastan
+   maná (jugador/mana.js). Si se acaba, quedas agotado (ST.agot): no puedes gastarla hasta que vuelva a ST.vuelve
+   (una parte de la llena) */
+const ST = {
+  v: 100,
+  max: 100,
+  jump: 12,
+  wall: 18,
+  glide: 5.5,
+  regen: 38,
+  wait: 0,
+  agot: false,
+  vuelve: 0.3,
+  faltaT: -99
+};
+// ¿hay n? (y si no, se apunta para que la interfaz lo enseñe)
+function stHay(n) {
+  if (ST.inf || (!ST.agot && ST.v >= n)) return true;
+  ST.faltaT = G.now;
+  return false;
+}
+function stPagar(n, espera = 0.35) {
+  if (ST.inf) return;
+  ST.v -= n;
+  ST.wait = espera;
+  if (ST.v <= 0.5) ST.agot = true;
+}
 const GEYSERS = ISLETS.map(([x, z, r, y]) => [x - r * 0.5, z + r * 0.35, y]);
 const MV = {
   max: 2.4,

@@ -9,7 +9,8 @@ const abxNuevo = () => ({
   phoenix: 0,
   storm: 0,
   stormT: 0,
-  cd: {},
+  cd: {}, // (cuándo acaba la recarga de cada una)
+  cdT: {}, // (cuánto dura: para la barra de habilidades)
   proj: [],
   geys: [],
   meteors: [],

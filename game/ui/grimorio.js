@@ -94,7 +94,7 @@ function showInv(ab, slot) {
   document.getElementById('invDesc').textContent = a ? a.desc : '';
   const sk = SLOTS.find(s => s.k === (a ? a.slot : slot));
   document.getElementById('invSlot').innerHTML = sk
-    ? `<span class="ikey">${sk.key}</span> ${sk.cap}${a && a.cost ? ` · ${a.cost} de estamina` : ''}`
+    ? `<span class="ikey">${sk.key}</span> ${sk.cap}${a ? habCosteTxt(a) : ''}`
     : '';
   const st = document.getElementById('invState');
   st.textContent = a ? (EQUIP[a.slot] === ab ? 'Equipada · clic para quitarla' : 'Clic para equipar') : '';

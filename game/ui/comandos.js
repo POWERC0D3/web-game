@@ -150,7 +150,7 @@ const ADMIN_SUB = {
   freecam: interruptor('cámara libre (sin límites de zoom ni ángulo)', () => ADM.cam, 'aCam', 'Cámara libre'),
   pixel: interruptor('filtro píxel (también /toggle pixel)', () => !ADM.nopix, 'aPix', 'Pixelado'),
   hitbox: interruptor('ver las colisiones (también /toggle hitbox)', () => ADM.hit, 'aHit', 'Colisiones visibles'),
-  stamina: interruptor('estamina infinita', () => ST.inf, 'mStam', 'Estamina infinita')
+  stamina: interruptor('estamina y maná infinitos', () => ST.inf, 'mStam', 'Estamina y maná infinitos')
 };
 cmd(
   ['admin'],

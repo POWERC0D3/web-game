@@ -59,6 +59,9 @@ function vidaVolver() {
   VIDA.muerto = false;
   VIDA.v = VIDA_MAX;
   VIDA.golpeT = -99;
+  MANA.v = MANA.max;
+  ST.v = ST.max;
+  ST.agot = false;
   document.body.classList.remove('caido');
   if (instAqui()) instViajar('isla', MAPAS.isla.aparicion());
   else if (!VB.fase) {

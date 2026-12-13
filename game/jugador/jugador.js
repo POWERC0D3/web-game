@@ -208,6 +208,7 @@ function heroAturdido(dt) {
 }
 function stepHero(dt, t, O = ordenDeTeclas()) {
   vidaPaso(dt); // (tu vida: jugador/vida.js)
+  manaPaso(dt); // (tu maná: jugador/mana.js)
   // aturdido (un golpe fuerte de un mob) o caído: sin moverse, saltar ni esquivar
   if (hero.aturdido > 0 || VIDA.muerto) {
     if (hero.aturdido > 0) {
@@ -250,9 +251,8 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
   const wish = mx * il;
   // salto (mantener = bhop): se salta ANTES de aplicar fricción
   let jumped = false;
-  if ((O.salto || O.saltoYa) && hero.ground && ST.v >= ST.jump) {
-    ST.v -= ST.jump;
-    ST.wait = 0.35;
+  if ((O.salto || O.saltoYa) && hero.ground && stHay(ST.jump)) {
+    stPagar(ST.jump);
     hero.vy = wet ? 2.6 : MV.jump;
     if (wet) {
       Snd.splash(0.6);
@@ -339,7 +339,7 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
   O.dash = false;
   // voltereta (Ctrl): rueda hacia donde vas, rápida y corta
   hero.rollCD = Math.max(0, (hero.rollCD || 0) - dt);
-  if (O.voltereta && hero.ground && !(hero.roll > 0) && hero.rollCD <= 0 && ST.v >= 10) {
+  if (O.voltereta && hero.ground && !(hero.roll > 0) && hero.rollCD <= 0 && stHay(10)) {
     let dx = wx,
       dz = wz;
     if (il === 0) {
@@ -348,8 +348,7 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
     }
     hero.rollCD = 0.65;
     habAviso('roll', 'ya', [dx, dz]);
-    ST.v -= 10;
-    ST.wait = 0.35;
+    stPagar(10);
     hero.face = Math.atan2(dx, dz);
     rollEfecto(dx, dz);
   }
@@ -418,6 +417,7 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
       O.salto &&
       (below > 2 * JH || (overFire && below > 0.3)) &&
       hero.vy < 0.6 &&
+      !ST.agot &&
       ST.v > 5
     ) {
       hero.gliding = true;
@@ -425,8 +425,7 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
     }
     // (planeoAuto: abierto a la fuerza en las nubes y en las corrientes, sin gastar aguante: mundo/bajada.js)
     if (hero.gliding && !hero.inGeyserNow && !hero.planeoAuto) {
-      ST.v -= ST.glide * dt;
-      ST.wait = 0.35;
+      stPagar(ST.glide * dt);
     }
     if (hero.gliding && (below < 0.2 || (!hero.planeoAuto && (!O.salto || ST.v <= 0)))) hero.gliding = false;
     // hoguera: el aire caliente solo te sube si llevas el planeador abierto encima
@@ -553,6 +552,7 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
     if (ST.wait <= 0) ST.v = Math.min(ST.max, ST.v + ST.regen * dt);
   }
   if (ST.v < 0) ST.v = 0;
+  if (ST.agot && ST.v >= ST.max * ST.vuelve) ST.agot = false;
   if (ST.inf) ST.v = ST.max;
   // aceleración en ejes locales (para inclinar el cuerpo y mover la capa)
   const ax = (hero.vx - pvx) / Math.max(dt, 1e-3),
