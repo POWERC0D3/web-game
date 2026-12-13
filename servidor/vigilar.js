@@ -1,7 +1,7 @@
 // @ts-check
 /* Vigilar lo que mandan los clientes (aunque cada uno diga dónde está, el servidor pone límites).
    Colyseus ya echa a quien mande más de LIMITES.mensajesPorSeg mensajes por segundo (maxMessagesPerSecond). */
-import { LIMITES } from '../compartido/protocolo.js';
+import { LIMITES, COMBATE } from '../compartido/protocolo.js';
 import { BIT } from '../compartido/cuantizar.js';
 
 /** @type {WeakMap<object, number>} */
@@ -79,6 +79,41 @@ export function vigilarCielo(client, m, climas) {
   if (!Object.keys(c).length) return null;
   ultimoCielo.set(client, ahora);
   return c;
+}
+
+const golpesJug = new WeakMap();
+/**
+ * Combate entre jugadores: { golpes: [[id, daño, dx, dz, empuje], …] } (los que ha dado; COMBATE.golpesPorSeg como
+ * mucho) o { dano } (lo que le ha quitado un mob). Cada daño entre 0 y su máximo. Devuelve solo lo que vale, o null.
+ * @param {object} client @param {any} m
+ * @returns {{ golpes?: { id: number, dano: number, d: number[], emp: number }[], dano?: number } | null}
+ */
+export function vigilarJug(client, m) {
+  if (!m || typeof m !== 'object') return null;
+  const num = (/** @type {unknown} */ v, a, b) =>
+    Number.isFinite(Number(v)) ? Math.max(a, Math.min(b, Number(v))) : null;
+  if (m.dano !== undefined) {
+    const dano = num(m.dano, 0, COMBATE.danoPropioMax);
+    return dano ? { dano } : null;
+  }
+  if (!Array.isArray(m.golpes) || !m.golpes.length || m.golpes.length > 16) return null;
+  const ahora = Date.now(),
+    L = (golpesJug.get(client) ?? []).filter(t => ahora - t < 1000),
+    golpes = [];
+  for (const g of m.golpes) {
+    if (L.length >= COMBATE.golpesPorSeg) break;
+    if (!Array.isArray(g) || g.length !== 5) continue;
+    const id = Number(g[0]),
+      dano = num(g[1], 0, COMBATE.danoMax),
+      dx = num(g[2], -1, 1),
+      dz = num(g[3], -1, 1),
+      emp = num(g[4], -8, 8);
+    if (!Number.isInteger(id) || !dano || dx === null || dz === null || emp === null) continue;
+    L.push(ahora);
+    golpes.push({ id, dano, d: [dx, dz], emp });
+  }
+  golpesJug.set(client, L);
+  return golpes.length ? { golpes } : null;
 }
 
 const habilidades = new WeakMap();

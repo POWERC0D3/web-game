@@ -24,8 +24,10 @@ function flicker(t, dt) {
 }
 function updateAttacks(t, dt) {
   objPaso(dt); // (tu objetivo, el de Tab: combate/objetivo.js)
+  danosPaso(dt); // (los números de daño: combate/danos.js)
   lanzadorPaso(t, dt);
   habRemotosPaso(t, dt); // (lo que tienen en marcha los demás del online: red/habilidades-red.js)
+  pvpPaso(); // (tu vida y tus golpes a otros jugadores en el online: red/pvp-red.js)
   persEstela(); // estela del personaje: la propia de cada uno (personajes/personalidad.js)
   fxUpdate(dt);
   mobActualizar(t, dt);
@@ -205,10 +207,13 @@ function heroAturdido(dt) {
   }
 }
 function stepHero(dt, t, O = ordenDeTeclas()) {
-  // aturdido (un golpe fuerte de un mob): sin moverse, saltar ni esquivar un momento
-  if (hero.aturdido > 0) {
-    hero.aturdido -= dt;
-    heroAturdido(dt);
+  vidaPaso(dt); // (tu vida: jugador/vida.js)
+  // aturdido (un golpe fuerte de un mob) o caído: sin moverse, saltar ni esquivar
+  if (hero.aturdido > 0 || VIDA.muerto) {
+    if (hero.aturdido > 0) {
+      hero.aturdido -= dt;
+      heroAturdido(dt);
+    }
     O = { ...O, ix: 0, iz: 0, salto: false, saltoYa: false, dash: false, voltereta: false };
   }
   let ix = O.ix,

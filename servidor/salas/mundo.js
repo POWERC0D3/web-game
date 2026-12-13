@@ -19,6 +19,11 @@
    - Habilidad: { h, f?, x, y, z, a, d?, t } → a los demás con el id de quien la lanzó (vigilarHab).
    - Entidades: { id, datos } o { id, borrar } → en ents (los demás las ponen igual; vigilarEnt).
    - Mobs: los mueve el servidor (servidor/mobs.js): focos y golpes por TXT.mob, fotos de mobs a HZ_MOBS.
+   - Vida y PvP (TXT.jug; COMBATE): la vida de cada jugador va en el estado. { dano } es lo que le quita un mob (lo
+     calcula su juego); { golpes } lo que ha dado a otros (lo detecta quien golpea, como con los mobs; vigilarJug), que
+     solo vale donde hay PvP (pvp: no en las islas) y si el otro está a menos de COMBATE.golpeLejos. Al golpeado,
+     { golpe: id de quien, dano, d, emp }; si llega a 0, a todos { muere: id, por: id o 0 }. Se cura sola tras
+     COMBATE.curaEspera s sin daño, y quien se queda a 0 en la sala vuelve con la vida llena a los COMBATE.revivir s.
    - Si alguien se cae, se le guarda el sitio 20 s (allowReconnection). */
 import { Room, ServerError, matchMaker } from '@colyseus/core';
 import { schema, t, MapSchema } from '@colyseus/schema';
@@ -30,6 +35,7 @@ import {
   HZ,
   HZ_MOBS,
   BYTES,
+  COMBATE,
   nombreValido,
   decodificarEstado,
   codificarFoto,
@@ -47,7 +53,8 @@ import {
   vigilarHab,
   vigilarMob,
   vigilarEnt,
-  vigilarGesto
+  vigilarGesto,
+  vigilarJug
 } from '../vigilar.js';
 import { diaEn } from '../../compartido/reloj.js';
 import { instanciaAlCerrar } from '../instancias.js';
@@ -60,7 +67,8 @@ export const Jugador = schema(
     nombre: t.string(),
     pj: t.uint8(), // el personaje (índice de CHARS en el cliente)
     conectado: t.boolean(),
-    isla: t.string() // (el dueño de su isla: para visitarla)
+    isla: t.string(), // (el dueño de su isla: para visitarla)
+    vida: t.float32()
   },
   'Jugador'
 );
@@ -114,6 +122,9 @@ export class SalaMundo extends Room {
   abriendo = new Set(); // (puertas cuya sala se está creando)
   /** @type {MobsSala | null} */
   mobsSala = null;
+  pvp = true; // (entre jugadores; las islas, no)
+  /** @type {Map<string, number>} */
+  golpeT = new Map(); // por sessionId: cuándo recibió daño por última vez (para curarse) o cayó (para volver)
 
   /** @param {{ mapa?: string }} opc */
   onCreate(opc) {
@@ -186,6 +197,7 @@ export class SalaMundo extends Room {
         g = j && vigilarGesto(client, m, 'pj');
       if (g) j.pj = g.pj;
     });
+    this.onMessage(TXT.jug, (client, m) => this.combate(client, m));
     this.onMessageBytes(BYTES.estado, (client, b) => this.recibirEstado(client, b));
     // 20 fotos por segundo de media: con un temporizador más fino y la hora de la siguiente (en Windows los
     // temporizadores van a saltos de 15,6 ms y uno de 50 ms da solo 16 por segundo)
@@ -198,6 +210,7 @@ export class SalaMundo extends Room {
         if (ahora < sig) return;
         sig = Math.max(sig + 1000 / HZ, ahora - 1000 / HZ);
         this.mandarFotos();
+        this.curar(Math.min(0.1, (ahora - antes) / 1000));
         if (this.mobsSala) {
           const t0 = performance.now();
           this.mobsSala.paso(Math.min(0.1, (ahora - antes) / 1000));
@@ -227,8 +240,11 @@ export class SalaMundo extends Room {
     j.nombre = nombre;
     j.pj = Math.max(0, Math.min(255, Number(opc.pj) | 0));
     j.conectado = true;
+    // (la que traía de la sala anterior: solo vale si es menos que la llena)
+    j.vida = Number.isFinite(Number(opc.vida)) ? Math.max(1, Math.min(COMBATE.vida, Number(opc.vida))) : COMBATE.vida;
     if (typeof opc.isla === 'string' && /^[0-9a-f]{16}$/.test(opc.isla)) j.isla = opc.isla;
     this.state.jugadores.set(client.sessionId, j);
+    this.golpeT.set(client.sessionId, Date.now()); // (si entra herido, también espera para curarse)
     ESTADISTICAS.jugadores++;
     console.log(`[${this.state.mapa} ${this.roomId}] entra ${nombre} (${this.clients.length})`);
   }
@@ -373,9 +389,55 @@ export class SalaMundo extends Room {
     }
   }
 
+  /**
+   * Combate: el daño que le hace un mob a quien lo manda, o los golpes que ha dado a otros (ver la cabecera).
+   * @param {any} client @param {any} m
+   */
+  combate(client, m) {
+    const sid = client.sessionId,
+      j = this.state.jugadores.get(sid),
+      v = j && j.vida > 0 && vigilarJug(client, m);
+    if (!v) return;
+    if (v.dano) return this.danar(sid, j, v.dano, null);
+    if (!this.pvp || !v.golpes) return;
+    const pa = this.poses.get(sid);
+    for (const g of v.golpes) {
+      const e = [...this.state.jugadores.entries()].find(([, o]) => o.id === g.id);
+      if (!e || e[0] === sid || e[1].vida <= 0) continue;
+      const pb = this.poses.get(e[0]);
+      if (!pa || !pb || Math.hypot(pa.x - pb.x, pa.y - pb.y, pa.z - pb.z) > COMBATE.golpeLejos) continue;
+      this.danar(e[0], e[1], g.dano, { j, d: g.d, emp: g.emp });
+    }
+  }
+
+  /**
+   * Quitar vida a un jugador (de: quien golpea, o null si fue un mob). A 0: a todos, que ha caído.
+   * @param {string} sid @param {any} j @param {number} dano @param {{ j: any, d: number[], emp: number } | null} de
+   */
+  danar(sid, j, dano, de) {
+    j.vida = Math.max(0, j.vida - dano);
+    this.golpeT.set(sid, Date.now());
+    if (de) this.clients.getById(sid)?.send(TXT.jug, { golpe: de.j.id, dano, d: de.d, emp: de.emp });
+    if (j.vida <= 0) this.broadcast(TXT.jug, { muere: j.id, por: de ? de.j.id : 0 });
+  }
+
+  /** Curarse sin recibir daño, y volver con la vida llena quien sigue caído en la sala. @param {number} dt */
+  curar(dt) {
+    const ahora = Date.now();
+    for (const [sid, j] of this.state.jugadores) {
+      if (j.vida >= COMBATE.vida) continue;
+      const t = this.golpeT.get(sid) ?? 0;
+      if (j.vida <= 0) {
+        if (ahora - t > COMBATE.revivir * 1000) j.vida = COMBATE.vida;
+      } else if (ahora - t > COMBATE.curaEspera * 1000)
+        j.vida = Math.min(COMBATE.vida, Math.round((j.vida + COMBATE.curaPorSeg * dt) * 100) / 100);
+    }
+  }
+
   /** @param {any} client */
   onLeave(client) {
     this.poses.delete(client.sessionId);
+    this.golpeT.delete(client.sessionId);
     const j = this.state.jugadores.get(client.sessionId);
     if (!j) return;
     this.state.jugadores.delete(client.sessionId);

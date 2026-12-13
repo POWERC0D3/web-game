@@ -1,9 +1,10 @@
 // Bots del online: clientes de Colyseus en Node, sin navegador. Uso:
 //   node scripts/bots.mjs [cuántos=3] [--mapa prueba] [--url ws://localhost:2567] [--segundos 0 (= sin fin)]
 //                         [--centro x,y,z (=0,0,0)] [--radio 6] [--quietos] [--hablar] [--habilidades]
+//                         [--pegar]
 // Cada bot entra en la sala de su mapa con su nombre, pone en hora su reloj común y anda en corro alrededor del centro
 // (uno de cada tres salta, uno de cada cinco planea en el aire), mandando su estado 20 veces por segundo. Con --hablar,
-// cada uno dice algo en el chat de vez en cuando; con --habilidades, lanza alguna cada pocos segundos.
+// cada uno dice algo en el chat de vez en cuando; con --habilidades, lanza alguna cada pocos segundos; con --pegar, golpea a quien tenga a menos de 4 m (PvP).
 import { Client } from '@colyseus/sdk';
 import { PROTO, TXT, BYTES, HZ, codificarEstado, decodificarFoto } from '../compartido/protocolo.js';
 import { cuantGiro, cuantFase, cuantEstado } from '../compartido/cuantizar.js';
@@ -32,6 +33,7 @@ export async function botEntrar(
   sala.onMessage(TXT.cielo, () => {});
   sala.onMessage(TXT.mob, () => {});
   sala.onMessage(TXT.gesto, m => (bot.gesto = m));
+  sala.onMessage(TXT.jug, m => bot.oido.push({ jug: m }));
   sala.onMessage(BYTES.mobs, b => (bot.mobsBytes = (bot.mobsBytes ?? 0) + b.byteLength));
   sala.onMessage(TXT.hora, m => reloj.muestra(m.t, m.s, Date.now()));
   sala.onMessage(BYTES.foto, b => {
@@ -40,6 +42,7 @@ export async function botEntrar(
     bot.fotos++;
     bot.bytes += b.byteLength;
     bot.vistos = f.lista.length;
+    bot.cerca = f.lista;
   });
   const pedirHora = () => sala.send(TXT.hora, { t: Date.now() });
   pedirHora();
@@ -77,6 +80,24 @@ export function botHabilidades(bot) {
     bot.intervalos.push(id);
   };
   otra();
+}
+// cada 1,5 s, un golpe de 2 al más cercano de los que tenga a menos de 4 m (como si lo hubiera alcanzado: TXT.jug)
+export function botPegar(bot) {
+  bot.intervalos.push(
+    setInterval(() => {
+      if (!bot.pos || !bot.cerca?.length) return;
+      const [x, , z] = bot.pos,
+        o = bot.cerca
+          .map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) }))
+          .filter(o => o.d < 4)
+          .sort((a, b) => a.d - b.d)[0];
+      if (!o) return;
+      const k = o.d || 1;
+      bot.sala.send(TXT.jug, {
+        golpes: [[o.p.id, 2, +((o.p.x - x) / k).toFixed(2), +((o.p.z - z) / k).toFixed(2), 3]]
+      });
+    }, 1500)
+  );
 }
 const FRASES = [
   '¡Hola!',
@@ -167,6 +188,7 @@ if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('scripts/bot
       });
       if (args.includes('--hablar')) botHablar(b);
       if (args.includes('--habilidades')) botHabilidades(b);
+      if (args.includes('--pegar')) botPegar(b);
       bots.push(b);
     } catch (e) {
       console.error(`Bot_${k} no ha podido entrar: ${e.message}`);

@@ -76,7 +76,14 @@ async function redUnirse(clave) {
     RED.cliente = new Client(RED.url);
     RED.clienteUrl = RED.url;
   }
-  const opc = { mapa: clave, nombre: redNombre(), proto: PROTOCOLO.PROTO, pj: CHI, isla: islaMia() };
+  const opc = {
+    mapa: clave,
+    nombre: redNombre(),
+    proto: PROTOCOLO.PROTO,
+    pj: CHI,
+    isla: islaMia(),
+    vida: pvpVidaAlEntrar()
+  };
   return redConTiempo(
     clave.startsWith('inst:')
       ? RED.cliente.joinById(clave.slice(5), opc)

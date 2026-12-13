@@ -1382,6 +1382,7 @@ function cusDar(m, dir, fuerza, aturde, sube = 4.5) {
   hero.vy = sube;
   hero.ground = false;
   hero.aturdido = Math.max(hero.aturdido || 0, aturde);
+  vidaQuitar(Math.round(fuerza * 0.8), { de: 'el Custodio velado' });
   // (que se vea claro: estrellas que saltan de la cabeza y una campanada)
   burst([hero.x, hero.y + 0.7, hero.z], 12, 1.6, [48, 49, 39], 1, 0.5, 3, 1.2);
   Snd.tone(1320, 1280, 0.9, 0.05, 'triangle');

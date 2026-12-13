@@ -86,7 +86,7 @@ redAlRecibir(PROTOCOLO.TXT.hab, m => {
     let c = HAB_LZ.get(m.id);
     if (!c) HAB_LZ.set(m.id, (c = lzNuevo()));
     if (HAB_RESERVA.has(m.h)) lzReservar(c);
-    Object.assign(c.lz, { x: p[0], y: p[1], z: p[2], face: m.a, ground: true }); // (si lo lanzó, podía: en el suelo)
+    Object.assign(c.lz, { x: p[0], y: p[1], z: p[2], face: m.a, ground: true, rid: m.id }); // (si lo lanzó, podía: en el suelo)
     c.oc = m.o ?? null;
     c.op = Array.isArray(m.p) ? [m.p[0] + o[0], m.p[1], m.p[2] + o[1]] : null;
     c.lz.obj = objDeClave(c.oc) ?? c.op;

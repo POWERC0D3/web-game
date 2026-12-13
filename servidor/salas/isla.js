@@ -40,6 +40,7 @@ export class SalaIsla extends SalaMundo {
   state = new EstadoIsla();
   /** @type {string | null} */
   duenoSid = null;
+  pvp = false; // (en una isla nadie se hace daño entre sí)
 
   /** @param {{ dueno?: string, nombre?: string }} opc */
   onCreate(opc) {

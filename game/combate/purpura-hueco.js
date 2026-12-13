@@ -33,7 +33,7 @@ const HP_CH = 0.6,
   HP_SPEED = 1.5;
 const TOTAL_N = 800;
 function techKey(code, down) {
-  if (menuOpen || (down && planeoForzado())) return;
+  if (menuOpen || (down && (planeoForzado() || VIDA.muerto))) return;
   if (down && code === 'KeyX' && EQUIP.X && EQUIP.X !== 'purple') {
     castUlt(EQUIP.X);
     return;

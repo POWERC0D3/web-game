@@ -126,6 +126,7 @@ function slimeSonido(m, f0, f1, dur, vol) {
 }
 const SLIME_SON = { t: 0 };
 mobTipo('slime', {
+  contacto: m => ({ g: 2, m: 1, p: 0.5 })[m.tam] ?? 1, // (lo que te quita al tocarte: mundo/mobs.js, mobTocarte)
   props: [
     { k: 'color', nombre: 'color', opciones: Object.keys(SLIME_COL).map(c => [c, c]) },
     {

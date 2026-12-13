@@ -28,7 +28,8 @@ function lzNuevo() {
       roll: 0,
       rollDir: [0, 1],
       dashFx: 0,
-      obj: null // (a dónde apunta: su objetivo; combate/objetivo.js)
+      obj: null, // (a dónde apunta: su objetivo; combate/objetivo.js)
+      rid: 0 // (su id corto en la sala: así sus proyectiles no se paran en él)
     },
     abx: abxNuevo(),
     atk: atkNuevo(),

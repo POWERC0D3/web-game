@@ -366,3 +366,50 @@ test('servidor: islas (el dueño la abre, los demás la visitan, cerrada, se va 
   await a.leave();
   assert.equal(await salida, 4100);
 });
+test('servidor: vida y PvP (golpes entre jugadores cercanos, daño de mobs, caer)', async () => {
+  const a = await entrar({ nombre: 'Atacante' }, 'pvp'),
+    b = await entrar({ nombre: 'Blanco' }, 'pvp'),
+    c = await entrar({ nombre: 'Lejano', vida: 99 }, 'pvp'),
+    d = await entrar({ nombre: 'Herido', vida: 12 }, 'pvp'),
+    oidoA = [],
+    oidoB = [];
+  a.onMessage(TXT.jug, m => oidoA.push(m));
+  b.onMessage(TXT.jug, m => oidoB.push(m));
+  for (const s of [c, d]) s.onMessage(TXT.jug, () => {});
+  const pose = x => codificarEstado(0, { x, y: 0, z: 0, giro: 0, estado: 0, fase: 0 }, Date.now());
+  a.sendBytes(BYTES.estado, pose(0));
+  b.sendBytes(BYTES.estado, pose(2));
+  c.sendBytes(BYTES.estado, pose(200));
+  d.sendBytes(BYTES.estado, pose(4));
+  await espera(200);
+  const id = s => s.state.jugadores.get(s.sessionId).id,
+    vida = s => a.state.jugadores.get(s.sessionId).vida;
+  // al entrar se trae la vida de la sala anterior, pero nunca más que la llena
+  assert.equal(vida(c), 30);
+  assert.equal(vida(d), 12);
+  a.send(TXT.jug, { golpes: [[id(b), 5, 1, 0, 3]] });
+  a.send(TXT.jug, { golpes: [[id(c), 5, 1, 0, 3]] }); // (lejos: no)
+  a.send(TXT.jug, { golpes: [[id(a), 5, 1, 0, 3]] }); // (a sí mismo: no)
+  b.send(TXT.jug, { dano: 3 }); // (lo que le ha quitado un mob)
+  await espera(250);
+  assert.deepEqual(oidoB[0], { golpe: id(a), dano: 5, d: [1, 0], emp: 3 });
+  assert.equal(vida(b), 22);
+  assert.equal(vida(c), 30);
+  assert.equal(vida(a), 30);
+  // a 0 cae, y todos lo saben; a quien ha caído ya no se le puede golpear
+  a.send(TXT.jug, {
+    golpes: [
+      [id(b), 99, 0, 1, 0],
+      [id(b), 8, 0, 1, 0],
+      [id(b), 8, 0, 1, 0]
+    ]
+  });
+  await espera(250);
+  assert.equal(vida(b), 0);
+  assert.deepEqual(oidoA.at(-1), { muere: id(b), por: id(a) });
+  assert.equal(oidoB.filter(m => m.golpe).length, 4); // (99 se queda en COMBATE.danoMax: 22 − 8 − 8 − 8)
+  a.send(TXT.jug, { golpes: [[id(b), 5, 0, 1, 0]] });
+  await espera(150);
+  assert.equal(oidoB.filter(m => m.golpe).length, 4); // (99 se queda en COMBATE.danoMax: 22 − 8 − 8 − 8)
+  await Promise.all([a.leave(), b.leave(), c.leave(), d.leave()]);
+});

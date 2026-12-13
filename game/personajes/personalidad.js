@@ -1361,6 +1361,16 @@ function persPaso(dt, sp) {
       if (PERS.at > G0.saludo.dur) persParar();
     } else G0.aburre(PERS.at, PT);
   }
+  // caído (sin vida: jugador/vida.js): de bruces en el suelo, con los ojos cerrados
+  if (VIDA.muerto) {
+    const k = Math.min(1, VIDA.muerteT / 0.35);
+    PT.pitch += 1.3 * k;
+    PT.dy -= 0.16 * k;
+    PT.hood += 0.5 * k;
+    PT.legL += 0.4 * k;
+    PT.legR -= 0.2 * k;
+    PERS.ojo = 1;
+  }
   // aturdido (un golpe fuerte de un mob): se ladea, se balancea y cabecea, encogido y con los ojos cerrados; se le va
   // pasando al final (la pose se suaviza sola, ver más abajo)
   if (hero.aturdido > 0) {

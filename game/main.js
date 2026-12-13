@@ -61,11 +61,13 @@
 //@include combate/particulas.js
 //@include combate/lanzador.js
 //@include combate/objetivo.js
+//@include combate/danos.js
 //@include fauna/fauna.js
 //@include combate/efectos.js
 //@include combate/lanzar-habilidades.js
 //@include combate/efectos-de-habilidades.js
 //@include jugador/jugador.js
+//@include jugador/vida.js
 //@include jugador/volver-a-base.js
 //@include personajes/personalidad.js
 //@include mundo/rincon-del-descanso.js
@@ -91,6 +93,7 @@
 //@include red/cielo-red.js
 //@include red/nombre.js
 //@include red/habilidades-red.js
+//@include red/pvp-red.js
 //@include red/mobs-red.js
 //@include red/ents-red.js
 //@include red/gestos-red.js

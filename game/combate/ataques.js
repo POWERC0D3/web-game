@@ -14,12 +14,12 @@ let ATK = atkNuevo();
 const ATK_YO = ATK;
 function moveKey() {
   const m = EQUIP.Shift;
-  if (!m || planeoForzado()) return;
+  if (!m || planeoForzado() || VIDA.muerto) return;
   if (ABIL[m]?.kind === 'Esquive') rollQ = true;
   else dashQ = true;
 }
 function attackDown(btn) {
-  if (menuOpen || planeoForzado()) return; // (con el planeador abierto a la fuerza, solo moverse: mundo/bajada.js)
+  if (menuOpen || planeoForzado() || VIDA.muerto) return; // (con el planeador abierto a la fuerza, solo moverse: mundo/bajada.js)
   if (btn === 0 && EQUIP.LMB) {
     if (EQUIP.LMB === 'slash') {
       ataqueCargar();

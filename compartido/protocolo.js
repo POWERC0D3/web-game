@@ -8,7 +8,7 @@ import { cuantPos, descuantPos } from './cuantizar.js';
 import { CLIMA_PESOS } from './reloj.js';
 import { azarHash } from './azar.js';
 
-export const PROTO = 12;
+export const PROTO = 13;
 export const MSG = { ESTADO: 1, FOTO: 2, MOBS: 3 };
 export const TXT = {
   hora: 'hora',
@@ -23,7 +23,8 @@ export const TXT = {
   ent: 'ent',
   gesto: 'gesto',
   pj: 'pj',
-  isla: 'isla'
+  isla: 'isla',
+  jug: 'jug' // el combate entre jugadores y la vida (servidor/salas/mundo.js: combate)
 };
 export const BYTES = { estado: 'e', foto: 'f', mobs: 'm' }; // (los tipos con los que viajan los mensajes binarios)
 export const CLIMAS = Object.keys(CLIMA_PESOS); // los climas que se pueden fijar en una sala

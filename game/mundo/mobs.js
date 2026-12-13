@@ -120,6 +120,22 @@ function mobActualizar(t, dt) {
     MOB_TIPOS[m.tipo].paso(m, m.congelado ? 0 : dt, t); // congelado: seleccionado en el editor (se dibuja, no se mueve)
   }
   mobSeparar();
+  mobTocarte();
+}
+// los que hacen daño al tocarte (su tipo tiene contacto(m) → daño), como mucho una vez por MOB_TOQUE s cada uno
+const MOB_TOQUE = 1;
+function mobTocarte() {
+  if (VIDA.muerto || VB.fase) return;
+  for (const m of MOBS.values()) {
+    const T = MOB_TIPOS[m.tipo];
+    if (!T.contacto || m.muerto || m.congelado || G.now - (m.toqueT ?? -9) < MOB_TOQUE) continue;
+    const dx = hero.x - m.pos[0],
+      dz = hero.z - m.pos[2],
+      d = Math.hypot(dx, dz);
+    if (d > T.radio(m) + 0.25 || hero.y > m.pos[1] + T.alto(m) || hero.y + 0.8 < m.pos[1]) continue;
+    m.toqueT = G.now;
+    vidaQuitar(T.contacto(m), { dir: d > 1e-3 ? [dx / d, dz / d] : [0, 1], empuje: 3, de: 'un slime' });
+  }
 }
 // que no se metan unos dentro de otros (solo en el suelo, en horizontal; con rejilla: compartido/mobs.js). Los del
 // servidor ya vienen separados
@@ -147,6 +163,31 @@ function mobGolpe(p, R, dano, { empuje = 2, fuente = '', cada = 0 } = {}) {
       m.ult[fuente] = G.now;
     }
     mobDano(m, dano, d > 1e-4 ? [dx / d, dz / d] : [Math.sin(hero.face), Math.cos(hero.face)], empuje);
+    danoNumero([m.pos[0], m.pos[1] + T.alto(m), m.pos[2]], dano, 'mob');
+    n++;
+  }
+  if (pvpAqui()) n += jugGolpe(p, R, dano, empuje, fuente, cada);
+  return n;
+}
+// lo mismo con los demás jugadores, donde hay PvP (el servidor lleva su vida: red/pvp-red.js)
+const JUG_RADIO = 0.3,
+  JUG_ALTO = 0.95;
+function jugGolpe(p, R, dano, empuje, fuente, cada) {
+  let n = 0;
+  for (const r of REMOTOS.values()) {
+    if (!r.tit || !r.jug?.conectado || !(r.jug.vida > 0)) continue;
+    const q = r.tit.pos,
+      dx = q[0] - p[0],
+      dz = q[2] - p[2],
+      d = Math.hypot(dx, dz),
+      dy = clamp(p[1], q[1], q[1] + JUG_ALTO) - p[1];
+    if (d > R + JUG_RADIO || Math.abs(dy) > R + 0.1) continue;
+    if (fuente) {
+      r.ult ??= {};
+      if (cada && G.now - (r.ult[fuente] ?? -99) < cada) continue;
+      r.ult[fuente] = G.now;
+    }
+    pvpGolpe(r, dano, d > 1e-4 ? [dx / d, dz / d] : [Math.sin(hero.face), Math.cos(hero.face)], empuje);
     n++;
   }
   return n;
@@ -179,8 +220,11 @@ function mobGolpeLinea(a, b, r, dano, opc = {}) {
   }
   return total;
 }
-// ¿toca este punto algún mob? (para que los proyectiles se paren en él)
+// ¿toca este punto algún mob, o un jugador donde hay PvP? (para que los proyectiles se paren en él)
 function mobToca(p, r = 0.1) {
+  return mobTocaMob(p, r) || (pvpAqui() && jugToca(p, r));
+}
+function mobTocaMob(p, r) {
   for (const m of MOBS.values()) {
     if (m.muerto) continue;
     const T = MOB_TIPOS[m.tipo];
@@ -192,6 +236,15 @@ function mobToca(p, r = 0.1) {
       return m;
   }
   return null;
+}
+// los jugadores: los demás y, si lo lanza otro (lzYo() no), también tú; nunca el que lo lanza
+function jugToca(p, r) {
+  const dentro = q =>
+    Math.hypot(q[0] - p[0], q[2] - p[2]) < JUG_RADIO + r && p[1] > q[1] - r && p[1] < q[1] + JUG_ALTO + r;
+  if (!lzYo() && !VIDA.muerto && dentro([hero.x, hero.y, hero.z])) return true;
+  for (const rm of REMOTOS.values())
+    if (rm.tit && rm.id !== LZ.rid && rm.jug?.conectado && rm.jug.vida > 0 && dentro(rm.tit.pos)) return true;
+  return false;
 }
 // las habilidades que duran: se miran cada fotograma. Las de un solo golpe llaman a mobGolpe donde ocurren
 // (rayo, meteoro, bola de fuego, raíces, tormenta, singularidad, proyectiles)
