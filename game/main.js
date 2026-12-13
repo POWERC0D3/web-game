@@ -41,6 +41,7 @@
 //@include mundo/mapa-templo.js
 //@include mundo/superficie-radial.js
 //@include mundo/mapa-huerto.js
+//@include mundo/mob-mano.js
 //@include mundo/puertas.js
 //@include mundo/pincel.js
 //@include mundo/vidriera.js

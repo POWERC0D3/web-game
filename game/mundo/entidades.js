@@ -291,7 +291,7 @@ function formaDe(f, pos, giro, escala, eje) {
   if (f.cil) {
     const [x, z] = mundo(f.cil[0], f.cil[1]),
       r = f.cil[2] * Math.max(kx, kz);
-    return { c: [x, z, r], y0, top, rad: r, px: pos[0], pz: pos[2] };
+    return { c: [x, z, r], y0, top, rad: r, px: x, pz: z };
   }
   const [x0, x1, z0, z1] = f.caja,
     [x, z] = mundo((x0 + x1) / 2, (z0 + z1) / 2),

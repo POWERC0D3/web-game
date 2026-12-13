@@ -29,9 +29,11 @@ function llavesHud(destello = false) {
     LLAVES.el.id = 'llaves';
     document.body.appendChild(LLAVES.el);
   }
-  const html = `<i></i>${LLAVES.n}`;
+  const gemas = Number(guardadoJSON('meridiano', null)?.n) || 0;
+  const html = `<i></i>${LLAVES.n}` + (gemas ? ' · ◆ ' + gemas : '');
+  LLAVES.el.title = 'Llaves · Gemas del Meridiano';
   if (LLAVES.html !== html) LLAVES.el.innerHTML = LLAVES.html = html;
-  LLAVES.el.classList.toggle('on', LLAVES.n > 0 || !!G.zone?.startsWith?.('inst:puerta'));
+  LLAVES.el.classList.toggle('on', gemas > 0 || LLAVES.n > 0 || !!G.zone?.startsWith?.('inst:puerta'));
   if (destello) {
     LLAVES.el.classList.remove('brilla');
     void LLAVES.el.offsetWidth;

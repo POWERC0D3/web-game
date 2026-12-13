@@ -413,3 +413,51 @@ test('servidor: vida y PvP (golpes entre jugadores cercanos, daño de mobs, caer
   assert.equal(oidoB.filter(m => m.golpe).length, 4); // (99 se queda en COMBATE.danoMax: 22 − 8 − 8 − 8)
   await Promise.all([a.leave(), b.leave(), c.leave(), d.leave()]);
 });
+
+test('Huerto: la Mano comparte vida, despertar y muerte entre dos jugadores', async () => {
+  const a = await entrar({ nombre: 'Aurora' }, 'meridiano'),
+    b = await entrar({ nombre: 'Sol' }, 'meridiano');
+  const avisos = [];
+  try {
+    for (const c of [a, b]) {
+      c.onMessage(BYTES.mobs, () => {});
+      c.onMessage(TXT.mob, m => avisos.push(m));
+      c.sendBytes(
+        BYTES.estado,
+        codificarEstado(0, { x: -2800, y: 13, z: -2600, giro: 0, estado: 0, fase: 0 }, Date.now())
+      );
+      c.send(TXT.mob, {
+        foco: {
+          clave: 'huer-jefe',
+          mob: 'mano',
+          p: [-2800, 13, -2605],
+          r: 0,
+          max: 1,
+          cada: 30,
+          opc: {},
+          rej: { x0: -2805, z0: -2610, paso: 0.5, n: 21, h: new Array(441).fill(1300) }
+        }
+      });
+    }
+    await espera(600);
+    assert.equal(a.state.mobs.size, 1);
+    const [[id, jefe]] = [...b.state.mobs.entries()];
+    assert.equal(jefe.compas, 'quieto');
+    assert.ok(jefe.turno);
+    a.send(TXT.mob, { golpes: [[+id, 1, 1, 0, 1]] });
+    await espera(350);
+    assert.equal(jefe.vida, 119);
+    assert.equal(jefe.compas, 'despertar');
+    assert.equal(jefe.turno, a.state.mobs.get(id).turno);
+    for (let i = 0; i < 3; i++) {
+      b.send(TXT.mob, { golpes: Array.from({ length: 5 }, () => [+id, 9, 0, 1, 0]) });
+      await espera(160);
+    }
+    await espera(250);
+    assert.equal(jefe.vida, 0);
+    assert.equal(jefe.compas, 'derrumbe');
+    assert.equal(avisos.filter(o => o.muere === +id && o.largo).length, 2);
+  } finally {
+    await Promise.all([a.leave(), b.leave()]);
+  }
+});

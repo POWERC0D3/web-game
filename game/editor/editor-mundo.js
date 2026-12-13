@@ -137,7 +137,9 @@ function edCosaPanelHtml(e) {
         'mob',
         sel(
           'mob',
-          Object.keys(MOB_TIPOS).map(t => [t, t]),
+          Object.keys(MOB_TIPOS)
+            .filter(t => !MOB_TIPOS[t].fijo)
+            .map(t => [t, t]),
           d.mob
         )
       ) +

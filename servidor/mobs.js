@@ -23,6 +23,7 @@ import {
   MOB_ESTADOS,
   mobEstCodigo,
   golpeCustodio,
+  manoEstado,
   muereCustodio
 } from '../compartido/mobs.js';
 import { azar } from '../compartido/azar.js';
@@ -35,7 +36,10 @@ export const Mob = schema(
     tipo: t.string(),
     opc: t.string(), // (sus opciones, en JSON: color y tamaño del slime, especie del animal)
     vida: t.float32(),
-    vidaMax: t.float32()
+    vidaMax: t.float32(),
+    turno: t.string(),
+    compas: t.string(),
+    inicio: t.float64()
   },
   'Mob'
 );
@@ -63,6 +67,11 @@ export class MobsSala {
 
   /** Un foco nuevo (si no lo había ya). @param {any} f */
   foco(f) {
+    if (
+      f.mob === 'mano' &&
+      (f.clave !== 'huer-jefe' || f.r !== 0 || f.max !== 1 || f.p[0] !== -2800 || f.p[2] !== -2605)
+    )
+      return;
     if (this.focos.has(f.clave) || this.focos.size >= LIMITES.focosSala || !MOB_TIPOS_RED.includes(f.mob)) return;
     try {
       mobOpciones(f.mob, f.opc, this.azar); // (que valgan)
@@ -90,6 +99,7 @@ export class MobsSala {
     ESTADISTICAS.mobs++;
     const M = new Mob();
     Object.assign(M, { tipo, opc: JSON.stringify(o), vida: m.vida, vidaMax: m.vidaMax });
+    if (tipo === 'mano') M.turno = Date.now() + '-' + id;
     this.estado.set(String(id), M);
     return m;
   }
@@ -112,7 +122,7 @@ export class MobsSala {
   aMano(op) {
     if (op.crear) {
       const { tipo, opc, pos, rej } = op.crear;
-      if (!MOB_TIPOS_RED.includes(tipo)) return;
+      if (tipo === 'mano' || !MOB_TIPOS_RED.includes(tipo)) return;
       try {
         this.crear(tipo, pos, opc, sueloDeRejilla(rej));
       } catch {
@@ -120,7 +130,7 @@ export class MobsSala {
       }
     } else if (op.mover) {
       const m = this.mobs.get(op.mover.id);
-      if (!m) return;
+      if (!m || m.tipo === 'mano') return;
       m.pos = [...op.mover.pos];
       m.casa = [...op.mover.pos];
       m.vel = [0, 0, 0];
@@ -129,7 +139,7 @@ export class MobsSala {
       m.suelo = sueloDeRejilla(op.mover.rej);
     } else if (op.borrar !== undefined) {
       const m = this.mobs.get(op.borrar);
-      if (m) this.quitar(m);
+      if (m && m.tipo !== 'mano') this.quitar(m);
     }
   }
 
@@ -177,7 +187,16 @@ export class MobsSala {
       const c = cerca(m.pos[0], m.pos[2]);
       if (!c || c.d > MOB_LEJOS) continue;
       if (mobPaso(m, dt, { suelo: m.suelo, cerca, azar: this.azar }) === 'fuera') this.quitar(m);
-      else vivos.push(m);
+      else {
+        vivos.push(m);
+        if (m.tipo === 'mano') {
+          const estado = this.estado.get(String(m.id));
+          if (estado && estado.compas !== m.est) {
+            estado.compas = m.est;
+            estado.inicio = Date.now() - m.t * 1000;
+          }
+        }
+      }
     }
     mobsSeparar(vivos);
   }
@@ -202,9 +221,10 @@ export class MobsSala {
       return;
     }
     // el custodio muere despacio: sigue en la sala hasta que su cerebro diga 'fuera'
-    if (m.tipo === 'custodio') {
+    if (m.tipo === 'custodio' || m.tipo === 'mano') {
       m.muerto = true;
-      muereCustodio(m);
+      if (m.tipo === 'mano') manoEstado(m, 'derrumbe');
+      else muereCustodio(m);
       this.sala.broadcast(TXT.mob, { muere: m.id, largo: true, x: m.pos[0], y: m.pos[1], z: m.pos[2] });
       return;
     }

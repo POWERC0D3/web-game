@@ -15,6 +15,7 @@ const GUARDADO_PROGRESO = [
     'char2',
     'inv3',
     'llaves',
+    'meridiano',
     'propia1',
     'pos',
     'nombre',

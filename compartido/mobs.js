@@ -12,8 +12,10 @@
 
 import { CUSTODIO, CUS_ATAQUE_N, CUS_ESTADOS, pasoCustodio } from './custodio.js';
 export * from './custodio.js';
+import { MANO, MANO_ESTADOS, pasoMano } from './mano.js';
+export * from './mano.js';
 
-export const MOB_TIPOS_RED = ['slime', 'animal', 'custodio'];
+export const MOB_TIPOS_RED = ['slime', 'animal', 'custodio', 'mano'];
 // los estados, en el orden en que viajan (un byte); los del custodio, con el ataque dentro ('ataque:tajo'…)
 export const MOB_ESTADOS = [
   'quieto',
@@ -22,7 +24,8 @@ export const MOB_ESTADOS = [
   'anda',
   'huye',
   ...CUS_ESTADOS.filter(e => e !== 'ataque'),
-  ...CUS_ATAQUE_N.map(a => 'ataque:' + a)
+  ...CUS_ATAQUE_N.map(a => 'ataque:' + a),
+  ...MANO_ESTADOS
 ];
 /** El estado de un mob como viaja (con el ataque, si lo hay). @param {any} m */
 export const mobEstCodigo = m => (m.est === 'ataque' ? 'ataque:' + m.ataque : m.est);
@@ -79,7 +82,7 @@ export function mobOpciones(tipo, opc = {}, azar = Math.random) {
     if (!(especie in ANIMAL)) throw new Error(`Especie: ${Object.keys(ANIMAL).join(', ')}.`);
     return { especie };
   }
-  if (tipo === 'custodio') return {};
+  if (tipo === 'custodio' || tipo === 'mano') return {};
   throw new Error(`No hay ningún mob «${tipo}».`);
 }
 
@@ -89,13 +92,19 @@ export function mobOpciones(tipo, opc = {}, azar = Math.random) {
  */
 export function mobNuevo(tipo, pos, opc, azar = Math.random) {
   const vida =
-    tipo === 'slime' ? SLIME_TAM[opc.tam].vida : tipo === 'custodio' ? CUSTODIO.vida : ANIMAL[opc.especie].vida;
+    tipo === 'mano'
+      ? MANO.vida
+      : tipo === 'slime'
+        ? SLIME_TAM[opc.tam].vida
+        : tipo === 'custodio'
+          ? CUSTODIO.vida
+          : ANIMAL[opc.especie].vida;
   return {
     tipo,
     ...opc,
     pos: [pos[0], pos[1], pos[2]],
     vel: [0, 0, 0],
-    giro: opc.giro ?? azar() * TAU,
+    giro: tipo === 'mano' ? 0 : (opc.giro ?? azar() * TAU),
     casa: [pos[0], pos[1], pos[2]],
     est: tipo === 'custodio' ? 'duerme' : 'quieto',
     t: tipo === 'custodio' ? 0 : entre(azar, 0.2, tipo === 'slime' ? 1 : 2),
@@ -107,10 +116,22 @@ export function mobNuevo(tipo, pos, opc, azar = Math.random) {
 
 /** @param {any} m */
 export const mobRadio = m =>
-  m.tipo === 'slime' ? SLIME_TAM[m.tam].r : m.tipo === 'custodio' ? CUSTODIO.r : ANIMAL[m.especie].r;
+  m.tipo === 'mano'
+    ? MANO.radio
+    : m.tipo === 'slime'
+      ? SLIME_TAM[m.tam].r
+      : m.tipo === 'custodio'
+        ? CUSTODIO.r
+        : ANIMAL[m.especie].r;
 /** @param {any} m */
 export const mobAlto = m =>
-  m.tipo === 'slime' ? SLIME_TAM[m.tam].r * 1.25 : m.tipo === 'custodio' ? CUSTODIO.alto : ANIMAL[m.especie].r * 1.5;
+  m.tipo === 'mano'
+    ? MANO.alto
+    : m.tipo === 'slime'
+      ? SLIME_TAM[m.tam].r * 1.25
+      : m.tipo === 'custodio'
+        ? CUSTODIO.alto
+        : ANIMAL[m.especie].r * 1.5;
 
 /**
  * Un paso del cerebro y de la física. Devuelve '' | 'salta' | 'cae' | 'fuera' (se cayó del mundo: hay que quitarlo).
@@ -118,6 +139,7 @@ export const mobAlto = m =>
  */
 export function mobPaso(m, dt, ctx) {
   m.inmune = Math.max(0, (m.inmune || 0) - dt);
+  if (m.tipo === 'mano') return pasoMano(m, dt, ctx);
   if (m.tipo === 'custodio') return pasoCustodio(m, dt, ctx);
   return m.tipo === 'slime' ? pasoSlime(m, dt, ctx) : pasoAnimal(m, dt, ctx);
 }
@@ -256,7 +278,7 @@ function pasoAnimal(m, dt, { suelo, cerca, azar }) {
  * @param {any} m @param {number[]} dir @param {number} empuje
  */
 export function mobEmpujon(m, dir, empuje) {
-  if (m.tipo === 'custodio') return; // (no se le mueve a golpes: se tambalea, ver golpeCustodio)
+  if (m.tipo === 'custodio' || m.tipo === 'mano') return; // (no se le mueve a golpes: se tambalea, ver golpeCustodio)
   if (m.tipo === 'slime') {
     const k = 0.6 / Math.sqrt(SLIME_TAM[m.tam].r); // los pequeños salen más lejos
     m.vel = [dir[0] * empuje * k * 0.5, 2 + Math.abs(empuje) * 0.15, dir[1] * empuje * k * 0.5];
@@ -316,7 +338,7 @@ export function mobsSeparar(lista, radio = mobRadio) {
     for (let i = i0 - 1; i <= i0 + 1; i++)
       for (let j = j0 - 1; j <= j0 + 1; j++)
         for (const B of rej.get(clave(i, j)) || []) {
-          if (B._i <= A._i) continue; // (cada pareja, una vez)
+          if (B._i <= A._i || A.tipo === 'mano' || B.tipo === 'mano') continue; // (cada pareja, una vez)
           const dx = B.pos[0] - A.pos[0],
             dz = B.pos[2] - A.pos[2],
             d = Math.hypot(dx, dz),

@@ -4,7 +4,7 @@
    Se construyen la primera vez que hacen falta (protoDatos) con un constructor propio, igual que el de la isla
    (makeBuilder + escultor, misma paleta y misma luz), así que no alargan la carga.
    Añadir uno: proto('nombre', 'categoría', ({ S, B, P, azar }) => { …dibujarlo en el origen… }, { choque }).
-   choque (opcional): { r } cilindro centrado, { caja: [x0, x1, z0, z1] }, { cajas: [[x0, x1, z0, z1], …] } (varias,
+   choque (opcional): { r } cilindro centrado, { cil: [x,z,r] } desplazado, { caja: [x0, x1, z0, z1] }, { cajas: [[x0, x1, z0, z1], …] } (varias,
    como los dos pilares de un marco con hueco) o false; sin él, sale de la categoría y de su
    caja (árbol: el tronco; roca: un cilindro algo menor que la roca; lo demás: la caja entera).
    crudo: true (opcional): hacer({ azar }) devuelve la lista de splats a mano, [x, y, z, sx, sy, sz, color, alfa, tipo]
@@ -120,6 +120,7 @@ function protoChoque(p) {
     { min, max } = p.caja,
     alto = max[1];
   if (o === false) return null;
+  if (o && o.cil) return { cil: o.cil, alto: o.alto ?? alto };
   if (o && o.r) return { cil: [0, 0, o.r], alto: o.alto ?? alto };
   if (o && o.caja) return { caja: o.caja, alto: o.alto ?? alto };
   if (o && o.cajas) return { cajas: o.cajas, alto: o.alto ?? alto };

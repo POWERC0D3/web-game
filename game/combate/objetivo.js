@@ -13,7 +13,7 @@ const OBJ = { o: null, fueraT: 0, el: null, nom: null, barra: null, vidaTxt: nul
   OBJ_PIERDE = 40,
   OBJ_OLVIDO = 3,
   OBJ_PASIVOS = new Set(['animal']),
-  OBJ_NOMBRES = { slime: 'Slime', custodio: 'Custodio velado' },
+  OBJ_NOMBRES = { slime: 'Slime', custodio: 'Custodio velado', mano: 'La Mano del Meridiano' },
   VIDA_MAX = PROTOCOLO.COMBATE.vida,
   OBJ_COL = [31, 32],
   OBJ_COL_JUG = [51, 62];
@@ -34,7 +34,12 @@ function objPunto(o) {
   return [p[0], p[1] + 0.4, p[2]];
 }
 const objRadio = o => (o.mob ? MOB_TIPOS[o.mob.tipo].radio(o.mob) : 0.3);
-const objNombre = o => (o.mob ? (OBJ_NOMBRES[o.mob.tipo] ?? o.mob.tipo) : o.rem.jug?.nombre || 'Jugador');
+const objNombre = o =>
+  o.mob?.tipo === 'mano' && o.mob.vida < o.mob.vidaMax
+    ? OBJ_NOMBRES.mano + ' · ' + ['', 'I', 'II', 'III'][MOBC.manoFase(o.mob)]
+    : o.mob
+      ? (OBJ_NOMBRES[o.mob.tipo] ?? o.mob.tipo)
+      : o.rem.jug?.nombre || 'Jugador';
 const objVida = o => (o.mob ? [o.mob.vida, o.mob.vidaMax] : [o.rem.jug?.vida ?? VIDA_MAX, VIDA_MAX]);
 const objClave = o => (o.mob ? 'm' + (o.mob.rid ?? o.mob.id) : 'j' + o.rem.id);
 const objMismo = (a, b) => !!a && !!b && (a.mob ? a.mob === b.mob : a.rem === b.rem);
