@@ -115,6 +115,8 @@ ${geo0}
 ${geo1}
   v_color = vec4(min(color, 1.0), alpha * dofK);
   bool solidZ = v_color.a >= 1.0 && v_coverage != ${softMode} && v_gl < 0.5 && v_depth >= 0.0;
+  // 3: núcleos sólidos con profundidad. 4: bordes y transparencias, en orden.
+  if (u_zpass == 3 && !solidZ) { gl_Position = vec4(2.,2.,2.,1.); return; }
   if (u_zpass == 1 && !solidZ || u_zpass == 2 && solidZ) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // isla: lo blando y transparente que ocupa mucho (niebla, nubes) no va en la pasada de 2×2: no tiene borde fino que aportar
   if (u_softSkip > 0.0 && v_color.a < 1.0 && min(ext.x, ext.y) > u_softSkip) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -125,7 +127,7 @@ ${pos}
   if (fragment.split(cutAt).length !== 2 || mainFs < 0) throw new Error('prepass: fragment shader not as expected');
   const oaAt = '  oa = vec4(v_as * a, v_ast * 0.25 * a, v_islaHero * a, a);\n';
   let readFragment = (fragment.slice(0, mainFs) + 'uniform int u_zpass;\nflat in vec4 v_nrm;\nlayout(location=3) out vec4 onrm;\n' + fragment.slice(mainFs))
-    .replace(cutAt, cutAt + '  if (u_zpass == 1 && a < 0.5) discard;\n');
+    .replace(cutAt, cutAt + '  if (u_zpass == 1 && a < 0.5) discard;\n  if (u_zpass == 3) { if (a < .94) discard; a=1.; }\n  if (u_zpass == 4 && solid && v_gl < .5 && v_depth >= 0. && a >= .94) discard;\n');
   if (readFragment.includes(oaAt)) readFragment = readFragment.replace(oaAt, oaAt + `  { vec3 n = v_nrm.xyz / max(abs(v_nrm.x) + abs(v_nrm.y) + abs(v_nrm.z), 1e-6); vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
     onrm = vec4((e * 0.5 + 0.5) * a, v_nrm.w * a, a); }
 `);

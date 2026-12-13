@@ -404,10 +404,33 @@ function t3Hierba(on) {
   for (let r = G.grassStart >> 9; r <= (G.staticEnd - 1) >> 9; r++) G.stage.rows[r] = 1;
 }
 // cámara pixel-perfect: ajusta el objetivo a la rejilla de píxeles y devuelve cuánto hay que desplazar la imagen (en píxeles)
-const T3 = { dx: 0, dy: 0 };
+const T3 = { dx: 0, dy: 0, fase: null };
+// Acumular solo traslación en el plano de la cámara. Proyectar el origen global
+// en cada giro amplificaba el error según la distancia de la zona al (0,0,0).
+function faseDePixel(prev, c, px, zona) {
+  const x = c.tx,
+    y = c.ty,
+    z = c.tz;
+  const next = { x, y, z, px, zona, a: 0, b: 0 };
+  if (!prev || prev.zona !== zona || px <= 0 || Math.abs(prev.px / px - 1) > 0.1) return next;
+  const dx = x - prev.x,
+    dy = y - prev.y,
+    dz = z - prev.z;
+  if (dx * dx + dy * dy + dz * dz > 4) return next;
+  const cy = Math.cos(c.yaw),
+    sy = Math.sin(c.yaw),
+    sp = Math.sin(c.pitch);
+  next.a = (prev.a + (dx * cy - dz * sy) / px) % 4;
+  next.b = (prev.b + (dy * Math.cos(c.pitch) - sp * (dx * sy + dz * cy)) / px) % 4;
+  return next;
+}
 function t3Ajustar() {
   const E = ESTILO.t3;
   T3.dx = T3.dy = 0;
+  T3.fase =
+    GFX.rejillaLocal && !ED.on && MAP.e <= 0.01
+      ? faseDePixel(T3.fase, RC, (2 * RC.dist * Math.tan(0.31)) / AH, ZONA.actual)
+      : null;
   if (!E.on || !E.snap || MAP.e > 0.01) return;
   const px = (2 * RC.dist * Math.tan(0.31)) / AH,
     cy = Math.cos(RC.yaw),
@@ -416,8 +439,8 @@ function t3Ajustar() {
     cpp = Math.cos(RC.pitch),
     r = [cy, 0, -sy],
     u = [-sp * sy, cpp, -sp * cy],
-    a = RC.tx * r[0] + RC.tz * r[2],
-    b = RC.tx * u[0] + RC.ty * u[1] + RC.tz * u[2],
+    a = T3.fase ? T3.fase.a * px : RC.tx * r[0] + RC.tz * r[2],
+    b = T3.fase ? T3.fase.b * px : RC.tx * u[0] + RC.ty * u[1] + RC.tz * u[2],
     ea = Math.round(a / px) * px - a,
     eb = Math.round(b / px) * px - b;
   RC = { ...RC, tx: RC.tx + r[0] * ea + u[0] * eb, ty: RC.ty + u[1] * eb, tz: RC.tz + r[2] * ea + u[2] * eb };
@@ -612,6 +635,7 @@ function calmaLuzHeroe(p) {
 // el tramado se desplaza con la cámara: los píxeles enteros que se ha movido el objetivo en el plano de la imagen
 function calmaTramado() {
   if (!ESTILO.calma.on) return [0, 0];
+  if (T3.fase) return [Math.round(T3.fase.a) * CALMA_SIGNO[0], Math.round(T3.fase.b) * CALMA_SIGNO[1]];
   const px = (2 * RC.dist * Math.tan(0.31)) / AH,
     cy = Math.cos(RC.yaw),
     sy = Math.sin(RC.yaw),

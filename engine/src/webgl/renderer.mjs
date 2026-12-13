@@ -826,7 +826,14 @@ void main(){
           gl.enable(gl.BLEND);
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         }
-        if ((globalThis.__inkOpacos ?? options.opaqueDepth) === true) {
+        if (options.islaNucleos) {
+          buffer.ensureDepth(true);
+          gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.clearBufferfv(gl.DEPTH, 0, [1]);
+          pipeline.prepassDraw(16, 3);
+          gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+          pipeline.prepassDraw(16, 4);
+          gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
+        } else if ((globalThis.__inkOpacos ?? options.opaqueDepth) === true) {
           // isla: lo opaco de delante atrás con profundidad (lo que queda tapado no llega a pintarse) y después lo transparente
           buffer.ensureDepth(true);
           gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.clearBufferfv(gl.DEPTH, 0, [1]);
@@ -1813,7 +1820,7 @@ void main(){
       // transparente va ordenado
       const trama = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true && (globalThis.__inkTrama ?? frame.trama) === true;
       if (edgeFirst)
-        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, u_islaTrama: +trama, opaqueDepth: trama, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
+        drawGeometry(shader, contours, width, height, { u_idx: 0, u_snap: 1, u_hard: 0, u_islaTrama: +trama, islaNucleos: frame.islaNucleos && !trama, opaqueDepth: trama, prepass: 2, prepassWrite: true, background, tangent,proxy,surfaces,scaleSurfaces,spriteRows,surfaceFrame }, water, wet, env);
       globalThis.__inkPasos?.paso(colored ? 'muestras' : 'splats');   // isla: GPU por pasada (panel de rendimiento del juego)
       const nativeOnly = edgeFirst && (globalThis.__inkSolo ?? frame.nativeOnly) === true;   // isla: estilo nuevo, una sola pasada nativa
       drawGeometry(shader, geometry, rw, rh, { edgeMask: edgeFirst && contours.textures[1], edgeNone: nativeOnly, prepassWrite: edgeFirst ? false : undefined, u_idx: 0, u_snap: +(!raw && !colored), u_hard: 0,
