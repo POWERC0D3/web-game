@@ -14,6 +14,7 @@ function habPaso(t, dt) {
       q.p[1] += (q.v[1] -= 3 * dt) * dt;
       fx(q.p.slice(), [rr(0.3), rr(0.3), rr(0.3)], 0.25, [39, 32, 49], 0);
     } else {
+      q.p[1] += q.v[1] * dt; // (hacia la altura del objetivo, si lo había)
       fx(q.p.slice(), [rr(0.2), rr(0.2), rr(0.2)], 0.25, [39, 51, 36], 1);
       fx(q.p.slice(), [rr(0.5), rr(0.5), rr(0.5)], 0.35, [51, 62], 0);
     }
@@ -193,7 +194,7 @@ function habPaso(t, dt) {
   // fénix: alas de fuego mientras vuelas
   if (ABX.phoenix > 0) {
     ABX.phoenix -= dt;
-    const f = fwd(),
+    const f = [Math.sin(LZ.face), Math.cos(LZ.face)],
       sd = [f[1], -f[0]],
       fl = Math.sin(t * 9);
     for (const sx of [-1, 1])
@@ -290,6 +291,7 @@ function habPaso(t, dt) {
     const q = ABX.fball;
     q.t += dt;
     q.p[0] += q.v[0] * dt;
+    q.p[1] += q.v[1] * dt;
     q.p[2] += q.v[2] * dt;
     for (let k = 0; k < 3; k++)
       fx(

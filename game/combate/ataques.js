@@ -54,7 +54,7 @@ function ataqueCargar() {
 }
 function ataqueSoltar(fuerte) {
   ATK.lDown = false;
-  const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
+  const f = fwd();
   Snd.charge(false);
   if (fuerte) {
     ATK.lunge = 0.5;

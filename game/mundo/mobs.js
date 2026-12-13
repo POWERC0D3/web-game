@@ -196,11 +196,12 @@ function mobToca(p, r = 0.1) {
 // las habilidades que duran: se miran cada fotograma. Las de un solo golpe llaman a mobGolpe donde ocurren
 // (rayo, meteoro, bola de fuego, raíces, tormenta, singularidad, proyectiles)
 function mobFuentes() {
-  const f = [Math.sin(hero.face), Math.cos(hero.face)],
-    alto = hero.y + 0.35;
+  const f = ABX.hold ? fwd() : [Math.sin(hero.face), Math.cos(hero.face)],
+    alto = hero.y + 0.35,
+    ft = ATK.slashDir;
   // tajo (clic izquierdo): un arco delante, una vez por tajo
   if (G.now - ATK.slash < 0.2)
-    mobGolpe([hero.x + f[0] * 0.6, alto, hero.z + f[1] * 0.6], 0.65, 1, { empuje: 3, fuente: 'tajo', cada: 0.3 });
+    mobGolpe([hero.x + ft[0] * 0.6, alto, hero.z + ft[1] * 0.6], 0.65, 1, { empuje: 3, fuente: 'tajo', cada: 0.3 });
   if (ATK.lunge > 0) mobGolpe([hero.x, alto, hero.z], 0.5, 2, { empuje: 4, fuente: 'estocada', cada: 0.5 });
   if (ATK.vortex > 0.3 && ATK.vc)
     mobGolpe(ATK.vc, 1.1 * ATK.vortex, 1, { empuje: 1.5, fuente: 'torbellino', cada: 0.35 });

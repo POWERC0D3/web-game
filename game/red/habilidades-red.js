@@ -22,7 +22,26 @@ function habAviso(id, fase = 'ya', dir = null) {
     m = { h: id, x: hero.x - o[0], y: hero.y, z: hero.z - o[1], a: +hero.face.toFixed(3), t: ahoraComun() };
   if (fase !== 'ya') m.f = fase;
   if (dir) m.d = [+dir[0].toFixed(3), +dir[1].toFixed(3)];
+  if (OBJ.o && hero.obj) {
+    // (a quién apuntas: así los demás ven ir lo tuyo hacia el mismo, aunque se mueva)
+    m.o = objClave(OBJ.o);
+    m.p = [+(hero.obj[0] - o[0]).toFixed(2), +hero.obj[1].toFixed(2), +(hero.obj[2] - o[1]).toFixed(2)];
+  }
   redEnviar(PROTOCOLO.TXT.hab, m);
+}
+// mi id corto en la sala (el que ven los demás)
+const redMiId = () => RED.sala?.state?.jugadores?.get(RED.sala.sessionId)?.id;
+// el punto al que apunta otro con una clave suya ('m' + id del mob en el servidor, 'j' + id corto): null si no está
+function objDeClave(k) {
+  if (typeof k !== 'string') return null;
+  const n = Number(k.slice(1));
+  if (k[0] === 'm') {
+    const m = MOBR.porId.get(n);
+    return m && MOBS.has(m.id) && !m.muerto ? objPunto({ mob: m }) : null;
+  }
+  if (n === redMiId()) return [hero.x, hero.y + 0.4, hero.z];
+  const r = REMOTOS.get(n);
+  return r?.tit ? objPunto({ rem: r }) : null;
 }
 
 // cuánto se oye y deslumbra lo de alguien (1 cerca, 0 desde HAB_OIR)
@@ -68,6 +87,9 @@ redAlRecibir(PROTOCOLO.TXT.hab, m => {
     if (!c) HAB_LZ.set(m.id, (c = lzNuevo()));
     if (HAB_RESERVA.has(m.h)) lzReservar(c);
     Object.assign(c.lz, { x: p[0], y: p[1], z: p[2], face: m.a, ground: true }); // (si lo lanzó, podía: en el suelo)
+    c.oc = m.o ?? null;
+    c.op = Array.isArray(m.p) ? [m.p[0] + o[0], m.p[1], m.p[2] + o[1]] : null;
+    c.lz.obj = objDeClave(c.oc) ?? c.op;
     c.k = habCerca(c.lz);
     c.ult = performance.now();
     lzComo(c, () => habRemoto(m));
@@ -87,6 +109,7 @@ function habRemotosPaso(t, dt) {
       [L.vx, L.vy, L.vz] = tt.vel;
       L.ground = tt.suelo;
       L.gliding = tt.planea;
+      if (c.oc) L.obj = objDeClave(c.oc) ?? L.obj; // (su objetivo, donde esté ahora)
       c.k = habCerca(L);
       lzComo(c, () => {
         if (ahora - c.ult > HAB_SOLTAR * 1000) {

@@ -60,6 +60,7 @@
 //@include personajes/titeres.js
 //@include combate/particulas.js
 //@include combate/lanzador.js
+//@include combate/objetivo.js
 //@include fauna/fauna.js
 //@include combate/efectos.js
 //@include combate/lanzar-habilidades.js

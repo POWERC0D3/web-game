@@ -200,7 +200,28 @@ function fxUpdate(dt) {
   }
   for (let r = i0 >> 9; r <= (i0 + FXP.n - 1) >> 9; r++) G.stage.rows[r] = 1;
 }
-const fwd = () => [Math.sin(LZ.face), Math.cos(LZ.face)];
+// hacia dónde va lo que lanza: hacia su objetivo si lo tiene (LZ.obj; el tuyo, el de Tab: combate/objetivo.js), y
+// entonces se gira hacia él; si no, hacia donde mira
+function fwd() {
+  const o = LZ.obj;
+  if (o) {
+    const dx = o[0] - LZ.x,
+      dz = o[2] - LZ.z,
+      l = Math.hypot(dx, dz);
+    if (l > 0.05) {
+      LZ.face = Math.atan2(dx, dz);
+      return [dx / l, dz / l];
+    }
+  }
+  return [Math.sin(LZ.face), Math.cos(LZ.face)];
+}
+// la velocidad hacia arriba para que algo que sale de h a v m/s en horizontal llegue a la altura del objetivo (0 sin)
+function objSube(h, v) {
+  const o = LZ.obj;
+  if (!o) return 0;
+  const l = Math.hypot(o[0] - h[0], o[2] - h[2]);
+  return l > 0.3 ? clamp(((o[1] - h[1]) * v) / l, -v * 0.6, v * 0.6) : 0;
+}
 const rr = (a = 1) => (Math.random() - 0.5) * 2 * a;
 function cdOk(id, t, dir = null) {
   if (!lzYo()) return true; // (lo de otro jugador: su recarga ya la miró su juego)

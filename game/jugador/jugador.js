@@ -23,6 +23,7 @@ function flicker(t, dt) {
   return FL.v;
 }
 function updateAttacks(t, dt) {
+  objPaso(dt); // (tu objetivo, el de Tab: combate/objetivo.js)
   lanzadorPaso(t, dt);
   habRemotosPaso(t, dt); // (lo que tienen en marcha los demás del online: red/habilidades-red.js)
   persEstela(); // estela del personaje: la propia de cada uno (personajes/personalidad.js)
@@ -41,7 +42,7 @@ function ataquesPaso(t, dt) {
     ATK.lT += dt;
     if (ATK.lT > 0.12 && !Snd.ch) Snd.charge(true);
   }
-  const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
+  const f = ATK.rDown ? fwd() : [Math.sin(LZ.face), Math.cos(LZ.face)]; // (el torbellino, hacia tu objetivo)
   // tajo: ola de viento horizontal delante del mago
   const se = (G.now - ATK.slash) / 0.45,
     side = ATK.slashSide || 1,

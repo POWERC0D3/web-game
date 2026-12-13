@@ -51,6 +51,18 @@ export const LIMITES = {
   fichaMax: 200000 // letras de la ficha de una isla (sus entidades y trozos, en JSON)
 };
 
+// el combate entre jugadores y la vida (la lleva el servidor con online: servidor/salas/mundo.js)
+export const COMBATE = {
+  vida: 30, // la de cada jugador (en las mismas unidades que el daño a los mobs: un rayo quita 2)
+  curaEspera: 6, // s sin recibir daño antes de empezar a curarse
+  curaPorSeg: 3,
+  golpeLejos: 15, // m: un golpe a un jugador más lejos que esto de quien golpea no vale
+  danoMax: 8, // lo más que quita un golpe
+  golpesPorSeg: 30, // golpes a jugadores que puede mandar uno por segundo, como mucho
+  danoPropioMax: 12, // lo más que se puede quitar uno mismo de una vez (los mobs)
+  revivir: 10 // s: si alguien sigue en la sala con la vida a 0 (no se fue a su isla), vuelve con la vida llena
+};
+
 /**
  * El dueño de una isla: lo que ven los demás (16 letras hexadecimales), sacado de su secreto (que solo tiene él, en su
  * navegador). Quien entra en la sala de una isla como dueño tiene que traer el secreto.

@@ -97,10 +97,13 @@ export function vigilarHab(client, m, pose) {
   if (pose && Math.hypot(n[0] - pose.x, n[2] - pose.z) > 8) return null;
   L.push(ahora);
   habilidades.set(client, L);
-  /** @type {{ h: string, x: number, y: number, z: number, a: number, t: number, f?: string, d?: number[] }} */
+  /** @type {{ h: string, x: number, y: number, z: number, a: number, t: number, f?: string, d?: number[], o?: string, p?: number[] }} */
   const h = { h: m.h, x: n[0], y: n[1], z: n[2], a: n[3], t: n[4] };
   if (m.f) h.f = m.f;
   if (Array.isArray(m.d) && m.d.length === 2 && m.d.every(Number.isFinite)) h.d = [Number(m.d[0]), Number(m.d[1])];
+  // su objetivo (Tab): quién ('m' + id de mob, 'j' + id de jugador) y dónde estaba
+  if (typeof m.o === 'string' && /^[mj]\d{1,9}$/.test(m.o)) h.o = m.o;
+  if (Array.isArray(m.p) && m.p.length === 3 && m.p.every(Number.isFinite)) h.p = m.p.map(Number);
   return h;
 }
 

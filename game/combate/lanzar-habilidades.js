@@ -2,7 +2,7 @@
    repite igual en tu pantalla (red/habilidades-red.js). */
 /* --- Shift --- */
 function castDash(id, dir) {
-  const f = dir || fwd(),
+  const f = (id === 'grapple' && LZ.obj) || !dir ? fwd() : dir, // (la enredadera, a tu objetivo si lo tienes)
     l = Math.hypot(f[0], f[1]) || 1,
     d = [f[0] / l, f[1] / l];
   if (id === 'blink') {
@@ -130,7 +130,14 @@ function castBasic(id) {
         break;
       }
     }
-    const e = [LZ.x + f[0] * L, LZ.y + 0.4, LZ.z + f[1] * L];
+    const o = LZ.obj,
+      e = [LZ.x + f[0] * L, LZ.y + 0.4, LZ.z + f[1] * L];
+    if (o) {
+      // (hacia su altura; y si está más cerca que el alcance, acaba en él)
+      const lo = Math.hypot(o[0] - LZ.x, o[2] - LZ.z);
+      if (lo < L) e.splice(0, 3, o[0], o[1], o[2]);
+      else e[1] = lerp(h[1], o[1], L / lo);
+    }
     bolt(h, e);
     mobGolpeLinea(h, e, 0.3, 2, { empuje: 3 });
     setTimeout(() => bolt(h, e, [57, 39, 34], 20, 0.45), 60);
@@ -164,7 +171,12 @@ function castBasic(id) {
     if (!cdOk('arcane', 0.45)) return;
     for (const sp of [-0.28, 0, 0.28]) {
       const a = LZ.face + sp;
-      ABX.proj.push({ p: h.slice(), v: [Math.sin(a) * 7, 0, Math.cos(a) * 7], t: 0, ph: Math.random() * TAU });
+      ABX.proj.push({
+        p: h.slice(),
+        v: [Math.sin(a) * 7, objSube(h, 7), Math.cos(a) * 7],
+        t: 0,
+        ph: Math.random() * TAU
+      });
     }
     Snd.tone(700, 1400, 0.12, 0.04, 'triangle');
     Snd.tone(900, 1800, 0.12, 0.03, 'triangle');
@@ -189,8 +201,7 @@ function castMagic(id) {
   const f = fwd();
   if (id === 'meteor') {
     if (!cdOk('meteor', 2.2) || !stOk(20)) return;
-    const tx = LZ.x + f[0] * 4.5,
-      tz = LZ.z + f[1] * 4.5,
+    const [tx, tz] = objDestino(4.5, 12),
       ty = groundAt(tx, tz, LZ.y + 3) ?? LZ.y;
     ABX.meteors.push({ t: 0, a: [tx - f[0] * 3 - 2, ty + 10, tz - f[1] * 3 - 1.5], b: [tx, ty, tz] });
     Snd.tone(1200, 200, 0.8, 0.04, 'sawtooth');
@@ -198,7 +209,7 @@ function castMagic(id) {
   if (id === 'fireball') {
     if (!cdOk('fireball', 0.9) || !stOk(15)) return;
     const h = [LZ.x + f[0] * 0.4, LZ.y + 0.45, LZ.z + f[1] * 0.4];
-    ABX.fball = { p: h, v: [f[0] * 8, 0, f[1] * 8], t: 0 };
+    ABX.fball = { p: h, v: [f[0] * 8, objSube(h, 8), f[1] * 8], t: 0 };
     Snd.burst(500, 0.4, 0.2, 'lowpass');
     Snd.tone(200, 400, 0.3, 0.05, 'sawtooth');
   }
@@ -219,8 +230,7 @@ function castMagic(id) {
   }
   if (id === 'geyser') {
     if (!cdOk('geyser', 2.5) || !stOk(15)) return;
-    const gx = LZ.x + f[0] * 2.2,
-      gz = LZ.z + f[1] * 2.2;
+    const [gx, gz] = objDestino(2.2, 8);
     ABX.geys.push({ t: 0, p: [gx, groundAt(gx, gz, LZ.y + 3) ?? LZ.y, gz] });
     Snd.burst(900, 0.8, 0.2, 'bandpass');
     Snd.tone(150, 600, 0.6, 0.05, 'sine');
@@ -238,9 +248,7 @@ function castUlt(id) {
   }
   if (id === 'singularity') {
     if (!cdOk('singularity', 12)) return;
-    const f = fwd(),
-      x = LZ.x + f[0] * 4,
-      z = LZ.z + f[1] * 4;
+    const [x, z] = objDestino(4, 10);
     ABX.sing = { p: [x, (groundAt(x, z, LZ.y + 3) ?? LZ.y) + 1.1, z], t: 0 };
     flash(0.25, 60);
     Snd.tone(90, 40, 2.5, 0.12, 'sine', false);

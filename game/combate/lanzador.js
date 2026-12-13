@@ -27,7 +27,8 @@ function lzNuevo() {
       flip: 0,
       roll: 0,
       rollDir: [0, 1],
-      dashFx: 0
+      dashFx: 0,
+      obj: null // (a dónde apunta: su objetivo; combate/objetivo.js)
     },
     abx: abxNuevo(),
     atk: atkNuevo(),

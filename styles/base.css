@@ -17,6 +17,16 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 #ptag:after,#maptag:after{content:'';position:absolute;left:50%;top:100%;width:1px;height:14px;background:#c98a3a}
 #stam{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:160px;height:6px;border:1px solid rgba(255,220,150,.5);background:rgba(10,8,20,.6)}
 #stamv{height:100%;width:100%;background:#ffd166}
+/* el objetivo (Tab): nombre y vida, arriba en el centro (combate/objetivo.js) */
+#objetivo{display:none;position:fixed;left:50%;top:14px;transform:translateX(-50%);width:220px;z-index:5;pointer-events:none;font:500 13px "Pixelify Sans",monospace;color:#ffe3d6;text-align:center;text-shadow:0 2px 0 #1a0a10}
+#objetivo .on{margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#objetivo .ob{height:8px;background:#1a0a10;box-shadow:0 0 0 2px #3a1420,0 0 0 4px #c8503f,0 0 0 6px #12060a}
+#objetivo .ov{height:100%;width:100%;background:linear-gradient(90deg,#d8433a,#ff8a5c);box-shadow:inset 0 2px 0 rgba(255,255,255,.35);transition:width .12s}
+#objetivo .ox{margin-top:5px;font-size:11px;opacity:.8}
+#objetivo.jugador .ov{background:linear-gradient(90deg,#c43a8a,#ff6fae)}
+#objMarca{display:none;position:fixed;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:13px solid #ff5a4a;transform:translate(-50%,-100%);z-index:4;pointer-events:none;filter:drop-shadow(0 2px 0 #1a0a10);animation:objBota .8s ease-in-out infinite alternate}
+#objMarca.jugador{border-top-color:#ff6fae}
+@keyframes objBota{from{margin-top:-2px}to{margin-top:-8px}}
 #hud{position:fixed;left:12px;top:12px;padding:8px 11px;border-radius:9px;background:rgba(12,9,24,.72);border:1px solid rgba(180,160,255,.18);max-width:300px;pointer-events:none}
 #hud b{color:#ffd98a;font-weight:600}
 #hud small{display:block;color:#a9a0d8;margin-top:3px}
@@ -124,11 +134,11 @@ html,body{margin:0;height:100%;background:#05040a;overflow:hidden;color:#e8e2ff;
 #vbar span{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;font:500 13px "Pixelify Sans",monospace;color:#d8ecff;text-shadow:0 2px 0 #070b18,0 0 6px rgba(94,230,255,.5)}
 
 /* /ver hud off: sin interfaz, para capturas limpias (el chat se queda para poder volver a encenderla) */
-body.sinhud :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl, #perfPanel) {
+body.sinhud :is(#stam, #objetivo, #objMarca, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl, #perfPanel) {
   display: none !important;
 }
 /* en el mapa (zoom lejano) tampoco: solo el mapa y sus etiquetas */
-body.enmapa :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast) {
+body.enmapa :is(#stam, #objetivo, #objMarca, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast) {
   display: none !important;
 }
 /* panel de rendimiento (game/ui/panel-rendimiento.js) */
@@ -200,7 +210,7 @@ body.enmapa :is(#stam, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #
 #edHud .ed-capa span{flex:1;cursor:pointer}
 #edHud .ed-capa span:hover{color:#ffc94a}
 #edHud .ed-capa small{color:#8f86b0}
-body.editando :is(#stam, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #maptag, #maplbl){display:none !important}
+body.editando :is(#stam, #objetivo, #objMarca, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #maptag, #maplbl){display:none !important}
 /* viajar entre zonas (ui/viaje.js): la pantalla de viaje y el menú del portal */
 #viaje{position:fixed;inset:0;z-index:30;display:none;opacity:0;pointer-events:auto;background:#06060d}
 #viaje canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}

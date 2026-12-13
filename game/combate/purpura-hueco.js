@@ -49,7 +49,7 @@ function techKey(code, down) {
   if ((code === 'KeyQ' && EQUIP.Q !== 'red') || (code === 'KeyE' && EQUIP.E !== 'blue')) return;
   if (code === 'KeyX' && down && EQUIP.X) {
     if (purpleReady()) {
-      const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
+      const f = fwd();
       HOL.from = [handPt(-1, f), handPt(1, f)];
       purpleStart();
     }
@@ -93,7 +93,7 @@ function fireRed() {
     ST.wait = 0.5;
   }
   HOL.q = false;
-  const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
+  const f = fwd();
   HOL.red = { p: handPt(-1, f), d: f, t: 0, boom: -1 };
   habAviso('red');
   Snd.burst(700, 0.18, 0.12, 'bandpass');
@@ -108,8 +108,11 @@ function fireBlue() {
     ST.wait = 0.5;
   }
   HOL.e = false;
-  const f = [Math.sin(LZ.face), Math.cos(LZ.face)];
-  HOL.blue = { p: [LZ.x + f[0] * 2.3, LZ.y + 0.55, LZ.z + f[1] * 2.3], t: 0 };
+  fwd(); // (mirando al objetivo, si lo hay: aparece en él si está a menos de 7 m)
+  const [bx, bz] = objDestino(2.3, 7),
+    o = LZ.obj,
+    by = o && Math.hypot(o[0] - bx, o[2] - bz) < 0.1 ? o[1] : LZ.y + 0.55;
+  HOL.blue = { p: [bx, by, bz], t: 0 };
   habAviso('blue');
   Snd.tone(900, 180, 0.6, 0.04, 'sine');
   Snd.burst(300, 0.7, 0.12, 'lowpass');
@@ -129,7 +132,7 @@ function purpleStart() {
   HOL.on = true;
   HOL.t = 0;
   HOL.cd = G.now + HP_CH + HP_GO + 1.5;
-  HOL.dir = [Math.sin(LZ.face), Math.cos(LZ.face)];
+  HOL.dir = fwd();
   HOL.q = HOL.e = false;
   habAviso('purple');
   HOL.red = HOL.blue = null;
