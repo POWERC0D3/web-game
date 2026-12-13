@@ -8,7 +8,9 @@
    - Enemigos: los mobs vivos (no los animales: OBJ_PASIVOS) y, donde hay PvP (pvpAqui: en el mundo y las instancias
      con online, nunca en una isla), los demás jugadores.
    - Se pierde solo si muere o se va, si se aleja más de OBJ_PIERDE m o si deja de verse OBJ_OLVIDO s.
-   - Se ve con un anillo que gira a sus pies y una ficha arriba (nombre y vida). hero.obj lleva el punto al que apuntar
+   - Se ve (objAnillo, objMarcas) con cuatro marcas que giran a sus pies, cuatro esquinas que lo enmarcan en pantalla y,
+     encima, su nombre, su vida y una flecha; al elegirlo se cierran sobre él (OBJ_ENTRA s). Arriba del todo, su ficha
+     (objFicha). hero.obj lleva el punto al que apuntar
      (su centro): las habilidades lo usan con fwd() y objDestino() (combate/lanzador.js, lanzar-habilidades.js).
    - objClave() es cómo se dice en la red quién es ('m' + id del mob en el servidor, 'j' + id corto del jugador): así
      los demás ven tus habilidades ir hacia el mismo (red/habilidades-red.js: objDeClave). */
@@ -22,8 +24,16 @@ const OBJ = {
     barra: null,
     vidaTxt: null,
     ver: false,
-    anillo: 0
+    ponT: -99,
+    marca: null,
+    mira: null,
+    marcaVer: false,
+    marcaJug: null,
+    mNom: null,
+    mVida: null,
+    tag: null
   },
+  OBJ_ENTRA = 0.22,
   OBJ_LEJOS = 30,
   OBJ_PIERDE = 40,
   OBJ_OLVIDO = 3,
@@ -31,8 +41,8 @@ const OBJ = {
   OBJ_PASIVOS = new Set(['animal']),
   OBJ_NOMBRES = { slime: 'Slime', custodio: 'Custodio velado', mano: 'La Mano del Meridiano' },
   VIDA_MAX = PROTOCOLO.COMBATE.vida,
-  OBJ_COL = [31, 32],
-  OBJ_COL_JUG = [51, 62];
+  OBJ_COL = [30, 44], // (rojos: mobs; rosas: jugadores; como sus marcas en pantalla)
+  OBJ_COL_JUG = [37, 51];
 
 const pvpAqui = () => RED.estado === 'conectado' && !String(RED.mapa || '').startsWith('isla:');
 
@@ -99,6 +109,7 @@ function objPoner(o) {
   OBJ.o = o;
   OBJ.fueraT = 0;
   hero.obj = objPunto(o); // (ya: por si se lanza algo antes del siguiente fotograma)
+  OBJ.ponT = G.now;
   Snd.tone(880, 1320, 0.07, 0.025, 'triangle');
 }
 function objQuitar() {
@@ -118,38 +129,85 @@ function objPaso(dt) {
   hero.obj = OBJ.o ? objPunto(OBJ.o) : null;
   if (OBJ.o) objAnillo(OBJ.o);
   objFicha();
-  objFlecha();
+  objMarcas();
 }
-// el anillo a sus pies (chispas quietas y cortas que giran, dibujadas cada fotograma) y la flecha de encima (DOM)
+// cuánto le falta a la señal para cerrarse sobre él al elegirlo (1: recién elegido; 0: ya fijado)
+const objEntra = () => 1 - smooth01(clamp((G.now - OBJ.ponT) / OBJ_ENTRA, 0, 1));
+// a sus pies: cuatro marcas en arco que giran despacio (chispas quietas y cortas, dibujadas cada fotograma); al
+// elegirlo, se cierran sobre él desde lejos
 function objAnillo(o) {
   const p = o.mob ? o.mob.pos : o.rem.tit.pos,
-    r = objRadio(o) + 0.2,
-    a0 = G.now * 2.4,
+    r = (objRadio(o) + 0.22) * (1 + objEntra() * 1.6),
+    a0 = G.now * 1.3,
     col = o.rem ? OBJ_COL_JUG : OBJ_COL;
-  for (let k = 0; k < 12; k++) {
-    const a = a0 + (k / 12) * TAU;
-    fx([p[0] + Math.cos(a) * r, p[1] + 0.05, p[2] + Math.sin(a) * r], [0, 0, 0], 0.05, col, 1, 0, 0, 3);
-  }
-}
-// la flecha que señala al objetivo, sobre su cabeza
-function objFlecha() {
-  const el = (OBJ.marca ??= document.getElementById('objMarca'));
-  if (!el) return;
-  let ver = false;
-  if (OBJ.o && !MAP.on) {
-    const o = OBJ.o,
-      p = o.mob ? o.mob.pos : o.rem.tit.pos,
-      s = project([p[0], (o.mob ? p[1] + MOB_TIPOS[o.mob.tipo].alto(o.mob) : p[1] + 0.95) + 0.15, p[2]]);
-    ver = !!s[2];
-    if (ver) {
-      el.style.left = (s[0] * 100).toFixed(2) + '%';
-      el.style.top = (s[1] * 100).toFixed(2) + '%';
-      el.classList.toggle('jugador', !!o.rem);
+  for (let q = 0; q < 4; q++)
+    for (let k = 0; k < 6; k++) {
+      const a = a0 + (q / 4) * TAU + (k / 5 - 0.5) * 0.8;
+      fx([p[0] + Math.cos(a) * r, p[1] + 0.05, p[2] + Math.sin(a) * r], [0, 0, 0], 0.05, col, 1, 0, 0, 3, 0, 0.7);
     }
+}
+// en pantalla (DOM): cuatro esquinas que lo enmarcan (#objMira) y, encima, su cartel: nombre, vida y la flecha que lo
+// señala (#objMarca). Al elegirlo, se cierran sobre él (objEntra). Rojo los mobs, rosa los jugadores
+function objMarcas() {
+  const el = (OBJ.marca ??= document.getElementById('objMarca')),
+    mira = (OBJ.mira ??= document.getElementById('objMira'));
+  if (!el || !mira) return;
+  const o = OBJ.o;
+  let ver = false;
+  if (o && !MAP.on) {
+    const p = o.mob ? o.mob.pos : o.rem.tit.pos,
+      alto = o.mob ? MOB_TIPOS[o.mob.tipo].alto(o.mob) : 0.95,
+      sa = project([p[0], p[1] + alto, p[2]]),
+      sb = project(p);
+    ver = !!sa[2] && !!sb[2];
+    if (ver) {
+      const W = innerWidth,
+        H = innerHeight,
+        e = objEntra(),
+        // (lo que ocupa: de su cabeza a sus pies y su ancho; la cámara mira desde arriba, así que su base, un disco de
+        // su radio, asoma por debajo de los pies y un poco por encima de la cabeza)
+        inc = Math.abs(Math.sin(RC.pitch)),
+        pxm = Math.max(8, (sb[1] - sa[1]) * H) / (alto * Math.max(0.3, Math.cos(RC.pitch))),
+        rad = objRadio(o) * pxm,
+        w = Math.max(18, rad * 2.8),
+        y0 = sa[1] * H - rad * inc * 0.4,
+        y1 = Math.max(y0 + 18, sb[1] * H + rad * inc),
+        pad = 5 + e * 40 + Math.sin(G.now * 5) * 1.5,
+        cx = ((sa[0] + sb[0]) / 2) * W;
+      mira.style.left = (cx - w / 2 - pad).toFixed(1) + 'px';
+      mira.style.top = (y0 - pad).toFixed(1) + 'px';
+      mira.style.width = (w + pad * 2).toFixed(1) + 'px';
+      mira.style.height = (y1 - y0 + pad * 2).toFixed(1) + 'px';
+      mira.style.opacity = (1 - e * 0.6).toFixed(2);
+      el.style.left = cx.toFixed(1) + 'px';
+      el.style.top = Math.max(92, y0 - pad - 3).toFixed(1) + 'px'; // (sin taparse con la ficha de arriba)
+      el.style.transform = `translate(-50%,-100%) scale(${(1 + e * 0.5).toFixed(3)})`;
+      el.style.opacity = (1 - e).toFixed(2);
+      const jug = !!o.rem;
+      if (jug !== OBJ.marcaJug) {
+        OBJ.marcaJug = jug;
+        el.classList.toggle('jugador', jug);
+        mira.classList.toggle('jugador', jug);
+      }
+      const nombre = objNombre(o),
+        [v, max] = objVida(o),
+        ancho = (clamp(v / max, 0, 1) * 100).toFixed(1) + '%';
+      OBJ.mNom ??= el.querySelector('.om-n');
+      OBJ.mVida ??= el.querySelector('.om-b i');
+      if (OBJ.mNom.textContent !== nombre) OBJ.mNom.textContent = nombre; // (como texto: puede venir de otro jugador)
+      if (OBJ.mVida.style.width !== ancho) OBJ.mVida.style.width = ancho;
+    }
+  }
+  // (el nombre de su títere sobra mientras está su cartel)
+  const tag = ver && o.rem ? o.rem.tit.el : null;
+  if (tag !== OBJ.tag) {
+    if (OBJ.tag) OBJ.tag.style.visibility = '';
+    if (tag) tag.style.visibility = 'hidden';
+    OBJ.tag = tag;
   }
   if (ver !== OBJ.marcaVer) {
     OBJ.marcaVer = ver;
-    el.style.display = ver ? 'block' : 'none';
+    el.style.display = mira.style.display = ver ? 'block' : 'none';
   }
 }
 // la ficha de arriba: nombre y vida (solo se toca el DOM cuando cambia algo)

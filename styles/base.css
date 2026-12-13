@@ -36,9 +36,22 @@ body.caido #v,body.caido #herov{filter:grayscale(.85) brightness(.65);transition
 #objetivo .ov{height:100%;width:100%;background:linear-gradient(90deg,#d8433a,#ff8a5c);box-shadow:inset 0 2px 0 rgba(255,255,255,.35);transition:width .12s}
 #objetivo .ox{margin-top:5px;font-size:11px;opacity:.8}
 #objetivo.jugador .ov{background:linear-gradient(90deg,#c43a8a,#ff6fae)}
-#objMarca{display:none;position:fixed;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:13px solid #ff5a4a;transform:translate(-50%,-100%);z-index:4;pointer-events:none;filter:drop-shadow(0 2px 0 #1a0a10);animation:objBota .8s ease-in-out infinite alternate}
-#objMarca.jugador{border-top-color:#ff6fae}
-@keyframes objBota{from{margin-top:-2px}to{margin-top:-8px}}
+/* el objetivo en pantalla (combate/objetivo.js: objMarcas): esquinas que lo enmarcan y, encima, nombre, vida y flecha */
+#objMira,#objMarca{--c:#ff5a4a;--c2:#ffc4b3}
+#objMira.jugador,#objMarca.jugador{--c:#ff6fae;--c2:#ffd3e6}
+#objMira{display:none;position:fixed;z-index:4;pointer-events:none}
+#objMira i{position:absolute;width:10px;height:10px;border:0 solid var(--c);filter:drop-shadow(0 2px 0 #12060a) drop-shadow(0 -1px 0 #12060a)}
+#objMira .a{left:0;top:0;border-width:3px 0 0 3px}
+#objMira .b{right:0;top:0;border-width:3px 3px 0 0}
+#objMira .c{left:0;bottom:0;border-width:0 0 3px 3px}
+#objMira .d{right:0;bottom:0;border-width:0 3px 3px 0}
+#objMarca{display:none;position:fixed;z-index:4;pointer-events:none;transform:translate(-50%,-100%);transform-origin:50% 100%;text-align:center;font:600 11px "Pixelify Sans",monospace;color:#fff;text-shadow:0 1px 0 #12060a,1px 0 0 #12060a,-1px 0 0 #12060a,0 -1px 0 #12060a}
+#objMarca .om-n{max-width:150px;margin:0 auto 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#objMarca .om-b{width:54px;height:5px;margin:0 auto 4px;background:#1a0a10;box-shadow:0 0 0 1px #12060a,0 0 0 2px rgba(255,235,225,.28)}
+#objMarca .om-b i{display:block;width:100%;height:100%;background:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);transition:width .12s}
+#objMarca svg{display:block;width:16px;height:11px;margin:0 auto;animation:objBota .7s ease-in-out infinite alternate}
+#objMarca .o{fill:#12060a}#objMarca .i{fill:var(--c)}#objMarca .h{fill:var(--c2)}
+@keyframes objBota{from{transform:translateY(0)}to{transform:translateY(-4px)}}
 #hud{position:fixed;left:12px;top:12px;padding:8px 11px;border-radius:9px;background:rgba(12,9,24,.72);border:1px solid rgba(180,160,255,.18);max-width:300px;pointer-events:none}
 #hud b{color:#ffd98a;font-weight:600}
 #hud small{display:block;color:#a9a0d8;margin-top:3px}
@@ -146,11 +159,11 @@ body.caido #v,body.caido #herov{filter:grayscale(.85) brightness(.65);transition
 #vbar span{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;font:500 13px "Pixelify Sans",monospace;color:#d8ecff;text-shadow:0 2px 0 #070b18,0 0 6px rgba(94,230,255,.5)}
 
 /* /ver hud off: sin interfaz, para capturas limpias (el chat se queda para poder volver a encenderla) */
-body.sinhud :is(#stam, #vida, #danos, #objetivo, #objMarca, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl, #perfPanel) {
+body.sinhud :is(#stam, #vida, #danos, #objetivo, #objMarca, #objMira, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast, #maptag, #maplbl, #perfPanel) {
   display: none !important;
 }
 /* en el mapa (zoom lejano) tampoco: solo el mapa y sus etiquetas */
-body.enmapa :is(#stam, #vida, #danos, #objetivo, #objMarca, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast) {
+body.enmapa :is(#stam, #vida, #danos, #objetivo, #objMarca, #objMira, #stamv, #vbar, #vbarv, #stats, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #toast) {
   display: none !important;
 }
 /* panel de rendimiento (game/ui/panel-rendimiento.js) */
@@ -222,7 +235,7 @@ body.enmapa :is(#stam, #vida, #danos, #objetivo, #objMarca, #stamv, #vbar, #vbar
 #edHud .ed-capa span{flex:1;cursor:pointer}
 #edHud .ed-capa span:hover{color:#ffc94a}
 #edHud .ed-capa small{color:#8f86b0}
-body.editando :is(#stam, #vida, #danos, #objetivo, #objMarca, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #maptag, #maplbl){display:none !important}
+body.editando :is(#stam, #vida, #danos, #objetivo, #objMarca, #objMira, #stamv, #vbar, #vbarv, #hudclock, #speed, #joy, #btns, #zonep, #ptag, #phint, #maptag, #maplbl){display:none !important}
 /* viajar entre zonas (ui/viaje.js): la pantalla de viaje y el menú del portal */
 #viaje{position:fixed;inset:0;z-index:30;display:none;opacity:0;pointer-events:auto;background:#06060d}
 #viaje canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
