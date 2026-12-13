@@ -71,6 +71,8 @@ function lzActivo(c) {
     H = c.hol,
     L = c.lz;
   return !!(
+    A.conjuros?.length ||
+    A.relampago ||
     A.hold ||
     A.comet > 0 ||
     A.shadow > 0 ||

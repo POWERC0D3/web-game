@@ -89,7 +89,8 @@ redAlRecibir(PROTOCOLO.TXT.hab, m => {
     Object.assign(c.lz, { x: p[0], y: p[1], z: p[2], face: m.a, ground: true, rid: m.id }); // (si lo lanzó, podía: en el suelo)
     c.oc = m.o ?? null;
     c.op = Array.isArray(m.p) ? [m.p[0] + o[0], m.p[1], m.p[2] + o[1]] : null;
-    c.lz.obj = objDeClave(c.oc) ?? c.op;
+    // Las marcas fijas se dibujan donde se apuntó, aunque el rival ya se haya movido.
+    c.lz.obj = ABIL[m.h].tinte && c.op ? c.op : (objDeClave(c.oc) ?? c.op);
     c.k = habCerca(c.lz);
     c.ult = performance.now();
     lzComo(c, () => habRemoto(m));

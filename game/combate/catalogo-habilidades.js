@@ -23,6 +23,127 @@ const RAR = {
   leg: ['Legendario', '#ffb84a']
 };
 const ABIL = {
+  zenit: {
+    name: 'Cenit',
+    slot: 'X',
+    rar: 'leg',
+    desc: 'Un astrolabio fija el lugar y cae una columna de sol. 7 de daño en 2 m. Recarga de 12 s.',
+    cost: 0,
+    mana: 48,
+    recarga: 12,
+    tinte: 0xffac38,
+    nota: 294
+  },
+  cristal: {
+    name: 'Tres inviernos',
+    slot: 'X',
+    rar: 'leg',
+    desc: 'Tres tajos de cristal cruzan la marca. 3 de daño por corte. El centro recibe los tres. Recarga de 13 s.',
+    cost: 0,
+    mana: 48,
+    recarga: 13,
+    tinte: 0x58dfff,
+    nota: 440
+  },
+  ariete: {
+    name: 'Puerta del alba',
+    slot: 'X',
+    rar: 'leg',
+    desc: 'Proyecta un ariete de luz a 8 m. Inflige 6 de daño y aparta a quienes sigan en su camino. Recarga de 10 s.',
+    cost: 0,
+    mana: 40,
+    recarga: 10,
+    tinte: 0xff9137,
+    nota: 147
+  },
+  micelio: {
+    name: 'Bosque de bolsillo',
+    slot: 'X',
+    rar: 'leg',
+    desc: 'Tres sombreros brotan alrededor de la marca. Cada uno estalla por 3 de daño en 1,7 m. Recarga de 13 s.',
+    cost: 0,
+    mana: 46,
+    recarga: 13,
+    tinte: 0x96ed57,
+    nota: 330
+  },
+  ocaso: {
+    name: 'Eclipse de tinta',
+    slot: 'X',
+    rar: 'leg',
+    desc: 'Dos tirones de 1 de daño en 3 m. Al cerrarse, el eclipse inflige 6 en el centro. Recarga de 12 s.',
+    cost: 0,
+    mana: 46,
+    recarga: 12,
+    tinte: 0xb769ff,
+    nota: 165
+  },
+  charcos: {
+    name: 'Piedra saltarina',
+    slot: 'X',
+    rar: 'leg',
+    desc: 'Tres rebotes sobre el suelo, cada uno de 4 de daño en 1,65 m. El segundo apunta a la marca. Recarga de 10 s.',
+    cost: 0,
+    mana: 38,
+    recarga: 10,
+    tinte: 0x27e1bd,
+    nota: 392
+  },
+  falla: {
+    name: 'Falla de basalto',
+    slot: 'X',
+    rar: 'leg',
+    desc: 'Cuatro crestas de roca cada vez más anchas. 5 de daño por cresta. Un mismo enemigo solo recibe un golpe de la falla. Recarga de 10 s.',
+    cost: 0,
+    mana: 39,
+    recarga: 10,
+    tinte: 0xff4821,
+    nota: 98
+  },
+  aurora: {
+    name: 'Telar de aurora',
+    slot: 'X',
+    rar: 'leg',
+    desc: 'Las dos alas trazan haces convergentes. 4 de daño por ala. Coloca al rival en la unión para acertar ambas. Recarga de 12 s.',
+    cost: 0,
+    mana: 44,
+    recarga: 12,
+    tinte: 0xff8ace,
+    nota: 494
+  },
+  burbuja: {
+    name: 'Burbuja de río',
+    slot: 'Q',
+    rar: 'epico',
+    desc: 'Una burbuja crece bajo la marca y estalla. 3 de daño en 1,25 m y empuje. Recarga de 1,8 s.',
+    cost: 0,
+    mana: 14,
+    recarga: 1.8,
+    tinte: 0x3cdaf5,
+    nota: 523
+  },
+  ascua: {
+    name: 'Horno de piedra',
+    slot: 'E',
+    rar: 'epico',
+    desc: 'Alza una corona de roca incandescente a tus pies. 3 de daño en 2 m. Recarga de 2,7 s.',
+    cost: 0,
+    mana: 18,
+    recarga: 2.7,
+    tinte: 0xff6623,
+    nota: 123
+  },
+  seda: {
+    name: 'Hilo de seda',
+    slot: 'E',
+    rar: 'epico',
+    desc: 'Tensa una hebra hasta 6 m. Tira hacia ti de lo que toque e inflige 2 de daño. Recarga de 2,1 s.',
+    cost: 0,
+    mana: 14,
+    recarga: 2.1,
+    tinte: 0xffb3ee,
+    nota: 587
+  },
   red: {
     slot: 'Q',
     name: 'Rojo',
@@ -137,7 +258,7 @@ const ABIL = {
     slot: 'RMB',
     name: 'Barrera',
     rar: 'raro',
-    desc: 'Mantén: una esfera de energía te rodea. Te mueves más despacio.',
+    desc: 'Mantén: una esfera de energía reduce el daño y el empuje un 40 %. Te mueves más despacio.',
     cost: 0,
     manaS: 6
   },
@@ -161,7 +282,7 @@ const ABIL = {
     slot: 'E',
     name: 'Géiser arcano',
     rar: 'raro',
-    desc: 'Abre una columna de energía delante de ti. Si te metes dentro, te lanza hacia arriba.',
+    desc: 'Abre una columna de energía delante de ti. Al brotar inflige 2 de daño. Si te metes dentro, te lanza hacia arriba.',
     cost: 0,
     mana: 18
   },
@@ -255,7 +376,7 @@ const ABIL = {
   }
 };
 // cada personaje lleva su propio grimorio: de salida, uno a su estilo (esto); lo que cambies se guarda para ese personaje
-const PRESETS = {
+const PRESETS_ANTERIORES = {
   mago: { X: 'purple', Q: 'meteor', E: 'geyser', LMB: 'arcane', RMB: 'barrier', Shift: 'blink' },
   kitsune: { X: 'storm', Q: 'fireball', E: 'frostnova', LMB: 'stars', RMB: 'frost', Shift: 'shadow' },
   caballero: { X: 'purple', Q: 'red', E: 'blue', LMB: 'slash', RMB: 'barrier', Shift: 'dash' },
@@ -265,6 +386,19 @@ const PRESETS = {
   golem: { X: 'phoenix', Q: 'meteor', E: 'geyser', LMB: 'slash', RMB: 'dragon', Shift: 'comet' },
   polilla: { X: 'storm', Q: 'fireball', E: 'geyser', LMB: 'stars', RMB: 'barrier', Shift: 'ascend' }
 };
+const PRESETS = Object.fromEntries(Object.entries(PRESETS_ANTERIORES).map(([id, ficha]) => [id, { ...ficha }]));
+PRESETS.mago.X = 'zenit';
+PRESETS.kitsune.X = 'cristal';
+PRESETS.caballero.X = 'ariete';
+PRESETS.seta.X = 'micelio';
+PRESETS.bruja.X = 'ocaso';
+PRESETS.rana.X = 'charcos';
+PRESETS.golem.X = 'falla';
+PRESETS.polilla.X = 'aurora';
+PRESETS.rana.Q = 'burbuja';
+PRESETS.golem.E = 'ascua';
+PRESETS.polilla.E = 'seda';
+PRESETS.rana.E = 'geyser';
 const presetDe = id => PRESETS[id] || PRESETS.mago;
 // lo guardado, limpio: cada hueco con una habilidad de su tipo (o vacío); lo que falte, del preset del personaje
 function grimLimpio(sv, id) {
@@ -277,6 +411,10 @@ try {
   const s3 = JSON.parse(guardadoLeer('inv3') || 'null');
   if (s3) Object.assign(GRIM, s3);
 } catch (e) {}
+// Actualizar solo configuraciones idénticas a las de fábrica de la versión anterior.
+for (const [id, antiguo] of Object.entries(PRESETS_ANTERIORES)) {
+  if (GRIM[id] && Object.keys(antiguo).every(k => GRIM[id][k] === antiguo[k])) delete GRIM[id];
+}
 const EQUIP = grimLimpio(GRIM[CHARS[CHI].id], CHARS[CHI].id);
 // al cambiar de personaje, su grimorio
 function grimCargar(id) {

@@ -1,6 +1,9 @@
 /* lo que hace cada habilidad mientras dura (proyectiles, campos, estelas…), llamado cada fotograma para cada uno que
    lanza (combate/lanzador.js): tú y, en el online, los demás que tengan algo en marcha */
+//@include formas-magicas.js
 function habPaso(t, dt) {
+  magiaPaso(dt);
+  formasDeCombate(t, dt);
   const D = G.D;
   // proyectiles arcanos
   for (let k = ABX.proj.length - 1; k >= 0; k--) {
@@ -75,7 +78,7 @@ function habPaso(t, dt) {
     ABX.holdT += dt;
     const f = fwd();
     if (ABX.hold === 'barrier') {
-      for (let k = 0; k < 12; k++) {
+      for (let k = 0; k < 2; k++) {
         const y = Math.random() * 2 - 1,
           a = Math.random() * TAU,
           q = Math.sqrt(1 - y * y),
@@ -100,7 +103,7 @@ function habPaso(t, dt) {
       const L = 5.5,
         h = [LZ.x + f[0] * 0.3, LZ.y + 0.45, LZ.z + f[1] * 0.3],
         pe = objPend(h); // (inclinado hacia el objetivo)
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < 3; k++) {
         const u = Math.random();
         fx(
           [h[0] + f[0] * L * u + rr(0.12), h[1] + pe * L * u + rr(0.1), h[2] + f[1] * L * u + rr(0.12)],
@@ -124,7 +127,12 @@ function habPaso(t, dt) {
     m.t += dt;
     const u = Math.min(1, m.t / 0.75),
       p = [m.a[0] + (m.b[0] - m.a[0]) * u, m.a[1] + (m.b[1] - m.a[1]) * u * u, m.a[2] + (m.b[2] - m.a[2]) * u];
-    for (let s2 = 0; s2 < 5; s2++)
+    aroMagico(altoMagico(m.b, 0.15), 1.6, 0xff7831, 0.06);
+    aroMagico(altoMagico(m.b, 0.16), 1.6 * (1 - u), 0xffcf5a, 0.036);
+    trazo(p, p, 0.43, 0xff5221);
+    trazo(p, p, 0.25, 0xffcb45);
+    trazo(p, [p[0] - 0.55, p[1] + 1.54, p[2] - 0.29], 0.24, 0xff9524, 1.3);
+    for (let s2 = 0; s2 < 3; s2++)
       fx(
         [p[0] + rr(0.15), p[1] + rr(0.15), p[2] + rr(0.15)],
         [rr(0.4), 1 + rr(0.4), rr(0.4)],
@@ -153,6 +161,10 @@ function habPaso(t, dt) {
     const g = ABX.geys[k];
     g.t += dt;
     const p = g.p;
+    if (g.t >= 0.25 && !g.golpe) {
+      g.golpe = true;
+      mobGolpe(p, 0.9, 2, { empuje: 2 });
+    }
     for (let s2 = 0; s2 < 6; s2++) {
       const a = Math.random() * TAU,
         r = Math.random() * 0.45;
@@ -394,7 +406,7 @@ function habPaso(t, dt) {
     const f = fwd(),
       h = [LZ.x + f[0] * 0.3, LZ.y + 0.45, LZ.z + f[1] * 0.3],
       pe = objPend(h); // (inclinado hacia el objetivo)
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 4; k++) {
       const sp = rr(0.38),
         a = LZ.face + sp,
         v = 6 + Math.random() * 2;

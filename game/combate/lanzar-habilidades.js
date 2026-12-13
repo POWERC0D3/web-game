@@ -138,7 +138,7 @@ function castBasic(id) {
       if (lo < L) e.splice(0, 3, o[0], o[1], o[2]);
       else e[1] = lerp(h[1], o[1], L / lo);
     }
-    bolt(h, e);
+    ABX.relampago = { a: h, b: e, t: 0 };
     mobGolpeLinea(h, e, 0.3, 2, { empuje: 3 });
     setTimeout(() => bolt(h, e, [57, 39, 34], 20, 0.45), 60);
     burst(e, 18, 2.8, [39, 57, 34], 0, 0.35);
@@ -204,6 +204,7 @@ function holdEnd() {
 }
 /* --- Q / E --- */
 function castMagic(id) {
+  if (ABIL[id]?.tinte) return magiaLanzar(id);
   const f = fwd();
   if (id === 'meteor') {
     if (!cdOk('meteor', 2.2)) return;
@@ -244,6 +245,7 @@ function castMagic(id) {
 }
 /* --- X --- */
 function castUlt(id) {
+  if (ABIL[id]?.tinte) return magiaLanzar(id);
   if (id === 'storm') {
     if (!cdOk('storm', 10)) return;
     ABX.storm = 6.5;

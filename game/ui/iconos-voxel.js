@@ -400,6 +400,26 @@ const VOX = (() => {
       }
     }
   );
+  // Siluetas de las técnicas exclusivas, también visibles al rotar el icono.
+  const insignias = {
+    zenit: (x, y, r) => Math.abs(r - 3) < 0.66 || x < 0.8,
+    cristal: (x, y) => Math.abs(x - Math.abs(y)) < 0.7 || x < 0.8,
+    ariete: (x, y) => x < 0.8 || Math.abs(x + y - 3) < 0.8,
+    micelio: (x, y, r) => (y > 0 ? r < 4.6 : x < 1.6),
+    ocaso: (x, y, r) => r < 4 && r > 2.65,
+    charcos: (x, y, r) => (y < 0 ? Math.abs(r - 3.5) < 0.8 : r < 1.8),
+    falla: (x, y) => y < 3.8 - x * 0.65 && Math.abs(x - 2) < 1.9 && y > -3,
+    aurora: (x, y) => x > 0.7 && Math.abs(y - 0.4) < x * 0.91,
+    burbuja: (x, y, r) => Math.abs(r - 3.6) < 0.72,
+    ascua: (x, y) => Math.abs(y) < 3.8 - x * 0.7,
+    seda: (x, y) => Math.abs(x - Math.abs(y)) < 0.8
+  };
+  for (const [id, dibujo] of Object.entries(insignias))
+    M[id] = make((x, y, z) => {
+      const r = Math.hypot(x, y);
+      if (Math.abs(z) < 1.2 && dibujo(Math.abs(x), y, r))
+        return y > 2.2 ? '#fff5cf' : '#' + ABIL[id].tinte.toString(16).padStart(6, '0');
+    });
   return M;
 })();
 function drawVox(ctx, model, ang, tilt = -0.42) {

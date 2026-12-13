@@ -11,7 +11,8 @@
   const hp0 = B.count();
   reservaHp();
   /* reserva de partículas para las técnicas extra: pequeñas, medianas y grandes */
-  const fx0 = B.count();
+  for(let i=0;i<TRAZOS_MAX;i++)B.iso(0,-99,0,.03,P(39),0,{em:true,nd:true});
+ const fx0 = B.count();
   for (let n = 0; n < 640; n++)
     B.iso(0, -99, 0, n < 360 ? 0.028 : n < 560 ? 0.055 : 0.1, P(39), 3, { em: true, nd: true });
   /* las mismas reservas de ataques y técnicas para lo que lanzan los demás del online (red/habilidades-red.js), para

@@ -147,7 +147,7 @@ function mobSeparar() {
 
 /* ---------------- daño ---------------- */
 // golpea a los mobs que toquen una esfera (punto p, radio R). Devuelve a cuántos
-function mobGolpe(p, R, dano, { empuje = 2, fuente = '', cada = 0 } = {}) {
+function mobGolpe(p, R, dano, { empuje = 2, fuente = '', cada = 0, direccion = null } = {}) {
   if (!lzYo()) return 0; // (lo que lanza otro jugador del online se ve igual, pero sus golpes los cuenta su juego)
   let n = 0;
   for (const m of [...MOBS.values()]) {
@@ -162,17 +162,17 @@ function mobGolpe(p, R, dano, { empuje = 2, fuente = '', cada = 0 } = {}) {
       if (cada && G.now - (m.ult[fuente] ?? -99) < cada) continue;
       m.ult[fuente] = G.now;
     }
-    mobDano(m, dano, d > 1e-4 ? [dx / d, dz / d] : [Math.sin(hero.face), Math.cos(hero.face)], empuje);
+    mobDano(m, dano, direccion ?? (d > 1e-4 ? [dx / d, dz / d] : [Math.sin(hero.face), Math.cos(hero.face)]), empuje);
     danoNumero([m.pos[0], m.pos[1] + T.alto(m), m.pos[2]], dano, 'mob');
     n++;
   }
-  if (pvpAqui()) n += jugGolpe(p, R, dano, empuje, fuente, cada);
+  if (pvpAqui()) n += jugGolpe(p, R, dano, empuje, fuente, cada, direccion);
   return n;
 }
 // lo mismo con los demás jugadores, donde hay PvP (el servidor lleva su vida: red/pvp-red.js)
 const JUG_RADIO = 0.3,
   JUG_ALTO = 0.95;
-function jugGolpe(p, R, dano, empuje, fuente, cada) {
+function jugGolpe(p, R, dano, empuje, fuente, cada, direccion) {
   let n = 0;
   for (const r of REMOTOS.values()) {
     if (!r.tit || !r.jug?.conectado || !(r.jug.vida > 0)) continue;
@@ -187,7 +187,13 @@ function jugGolpe(p, R, dano, empuje, fuente, cada) {
       if (cada && G.now - (r.ult[fuente] ?? -99) < cada) continue;
       r.ult[fuente] = G.now;
     }
-    pvpGolpe(r, dano, d > 1e-4 ? [dx / d, dz / d] : [Math.sin(hero.face), Math.cos(hero.face)], empuje);
+    const defensa = HAB_LZ.get(r.id)?.abx.hold === 'barrier' ? 0.6 : 1;
+    pvpGolpe(
+      r,
+      dano * defensa,
+      direccion ?? (d > 1e-4 ? [dx / d, dz / d] : [Math.sin(hero.face), Math.cos(hero.face)]),
+      empuje * defensa
+    );
     n++;
   }
   return n;

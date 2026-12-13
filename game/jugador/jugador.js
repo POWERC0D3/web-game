@@ -29,6 +29,7 @@ function updateAttacks(t, dt) {
   habRemotosPaso(t, dt); // (lo que tienen en marcha los demás del online: red/habilidades-red.js)
   pvpPaso(); // (tu vida y tus golpes a otros jugadores en el online: red/pvp-red.js)
   persEstela(); // estela del personaje: la propia de cada uno (personajes/personalidad.js)
+  trazosFin();
   fxUpdate(dt);
   mobActualizar(t, dt);
 }

@@ -124,6 +124,7 @@ function hudActiva(slot, ab) {
   if (ab === 'red') return HOL.q;
   if (ab === 'blue') return HOL.e;
   if (ab === 'purple') return HOL.on;
+  if (ABX.conjuros?.some(c => c.id === ab)) return true;
   return false;
 }
 function hudHabilidades() {

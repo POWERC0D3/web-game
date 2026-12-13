@@ -12,6 +12,11 @@ const VIDA = { v: VIDA_MAX, golpeT: -99, muerto: false, muerteT: 0, herida: null
 // un golpe: dano, desde dónde (dir: hacia dónde te empuja) y quién (para el aviso); red: ya lo sabe el servidor
 function vidaQuitar(dano, { dir = null, empuje = 0, de = '', red = false } = {}) {
   if (VIDA.muerto || !(dano > 0)) return;
+  // En PvP el emisor ya descontó la barrera antes de enviar el golpe.
+  if (!red && ABX_YO.hold === 'barrier') {
+    dano *= 0.6;
+    empuje *= 0.6;
+  }
   VIDA.v = Math.max(0, VIDA.v - dano);
   VIDA.golpeT = G.now;
   if (dir && empuje) {
