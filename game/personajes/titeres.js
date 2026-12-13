@@ -169,7 +169,9 @@ function titPosar(t, time, dt) {
   const objetivo = t.faceObj ?? (sp > 0.15 ? Math.atan2(t.vel[0], t.vel[2]) : t.face);
   let dg = (((objetivo - t.face + Math.PI) % TAU) + TAU) % TAU;
   t.face += (dg - Math.PI) * Math.min(1, dt * 10);
-  t.fase += Math.min(sp, 4) * dt * 5.2;
+  // (andando hacia atrás, mirando a su objetivo: las piernas también hacia atrás)
+  const atras = t.vel[0] * Math.sin(t.face) + t.vel[2] * Math.cos(t.face) < -0.3 * sp ? -1 : 1;
+  t.fase += atras * Math.min(sp, 4) * dt * 5.2;
   t.flut += dt;
   const flut = Math.sin(time * 7.3 + t.flut * 0.5) * 0.06 + Math.sin(time * 11.1 + t.flut) * 0.03,
     s = Math.abs(Math.sin(t.fase));

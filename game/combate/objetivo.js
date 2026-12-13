@@ -1,6 +1,10 @@
 /* ---- el objetivo (Tab): a quién apuntan tus habilidades ----
-   - Tab elige el enemigo más cercano de los que se ven (en pantalla y a menos de OBJ_LEJOS m); otro Tab, el siguiente
-     por distancia (después del último, otra vez el primero). Esc lo quita, y Tab sin nadie a la vista también.
+   - Tab, como en un MMO: el primero, el enemigo más cercano de los que se ven (en pantalla y a menos de OBJ_LEJOS m);
+     los siguientes, el más cercano de los que aún no has elegido en esta vuelta (OBJ.ciclo), así que van por distancia
+     aunque te muevas y nunca rebota entre dos. La vuelta empieza de nuevo al pasar por todos o tras OBJ_VUELTA s sin
+     pulsar Tab. Esc lo quita, y Tab sin nadie a la vista también.
+   - Con objetivo, tu personaje lo mira siempre, ande hacia donde ande (objMirar, desde stepHero), como en un Zelda:
+     solo cambia hacia dónde mira el cuerpo, no cómo te mueves.
    - Enemigos: los mobs vivos (no los animales: OBJ_PASIVOS) y, donde hay PvP (pvpAqui: en el mundo y las instancias
      con online, nunca en una isla), los demás jugadores.
    - Se pierde solo si muere o se va, si se aleja más de OBJ_PIERDE m o si deja de verse OBJ_OLVIDO s.
@@ -8,10 +12,11 @@
      (su centro): las habilidades lo usan con fwd() y objDestino() (combate/lanzador.js, lanzar-habilidades.js).
    - objClave() es cómo se dice en la red quién es ('m' + id del mob en el servidor, 'j' + id corto del jugador): así
      los demás ven tus habilidades ir hacia el mismo (red/habilidades-red.js: objDeClave). */
-const OBJ = { o: null, fueraT: 0, el: null, nom: null, barra: null, vidaTxt: null, ver: false, anillo: 0 },
+const OBJ = { o: null, ciclo: new Set(), tabT: -99, fueraT: 0, el: null, nom: null, barra: null, vidaTxt: null, ver: false, anillo: 0 },
   OBJ_LEJOS = 30,
   OBJ_PIERDE = 40,
   OBJ_OLVIDO = 3,
+  OBJ_VUELTA = 3,
   OBJ_PASIVOS = new Set(['animal']),
   OBJ_NOMBRES = { slime: 'Slime', custodio: 'Custodio velado', mano: 'La Mano del Meridiano' },
   VIDA_MAX = PROTOCOLO.COMBATE.vida,
@@ -63,12 +68,21 @@ function objCandidatos() {
     .sort((a, b) => a.d - b.d)
     .map(x => x.o);
 }
-// Tab: el siguiente (o el más cercano)
+// Tab: el más cercano de los que no has elegido en esta vuelta (ver arriba)
 function objTab() {
   const L = objCandidatos();
   if (!L.length) return objQuitar();
-  const i = L.findIndex(o => objMismo(o, OBJ.o));
-  objPoner(L[(i + 1) % L.length]);
+  if (G.now - OBJ.tabT > OBJ_VUELTA) OBJ.ciclo.clear();
+  OBJ.tabT = G.now;
+  if (OBJ.o) OBJ.ciclo.add(objClave(OBJ.o));
+  let o = L.find(x => !OBJ.ciclo.has(objClave(x)));
+  if (!o) {
+    // (ya has pasado por todos: otra vuelta, desde el más cercano que no sea el de ahora)
+    OBJ.ciclo.clear();
+    if (OBJ.o) OBJ.ciclo.add(objClave(OBJ.o));
+    o = L.find(x => !objMismo(x, OBJ.o)) ?? L[0];
+  }
+  objPoner(o);
 }
 function objPoner(o) {
   OBJ.o = o;
@@ -151,6 +165,15 @@ function objFicha() {
     OBJ.barra.style.width = (clamp(v / max, 0, 1) * 100).toFixed(1) + '%';
   }
   OBJ.el.classList.toggle('jugador', !!OBJ.o.rem);
+}
+// hacia dónde tiene que mirar tu cuerpo: hacia el objetivo (o null: hacia donde vas, como siempre). Al planear, al
+// rodar, con el cometa o la enredadera, caído o volviendo a base, como siempre
+function objMirar() {
+  const o = hero.obj;
+  if (!o || hero.gliding || hero.roll > 0 || ABX.comet > 0 || ABX.grap || VIDA.muerto || VB.fase) return null;
+  const dx = o[0] - hero.x,
+    dz = o[2] - hero.z;
+  return Math.hypot(dx, dz) > 0.3 ? Math.atan2(dx, dz) : null;
 }
 // el destino de una habilidad que cae en un sitio (meteoro, géiser…): en el objetivo si está a menos de alcance; si
 // no, a d metros hacia donde mira (como siempre)

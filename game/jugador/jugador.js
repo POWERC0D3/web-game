@@ -525,14 +525,17 @@ function stepHero(dt, t, O = ordenDeTeclas()) {
     }
     if (hero.y < -14 && !bajadaActiva()) respawn();
   } else hero.y = lerp(hero.y, fy, 1 - Math.exp(-20 * dt));
-  const sp = Math.hypot(hero.vx, hero.vz);
-  if (sp > 0.25) {
-    let tf = Math.atan2(hero.vx, hero.vz),
+  const sp = Math.hypot(hero.vx, hero.vz),
+    mira = objMirar(); // (con objetivo, el cuerpo hacia él, ande hacia donde ande: combate/objetivo.js)
+  if (mira !== null || sp > 0.25) {
+    let tf = mira ?? Math.atan2(hero.vx, hero.vz),
       d = tf - hero.face;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    hero.face += d * (1 - Math.exp(-(hero.ground ? 12 : 5) * dt));
+    hero.face += d * (1 - Math.exp(-(mira !== null ? 14 : hero.ground ? 12 : 5) * dt));
   }
-  hero.phase += Math.min(sp, 4) * dt * 5.2;
+  // andando hacia atrás (mirando al objetivo), las piernas también van hacia atrás
+  const atras = hero.vx * Math.sin(hero.face) + hero.vz * Math.cos(hero.face) < -0.3 * sp ? -1 : 1;
+  hero.phase += atras * Math.min(sp, 4) * dt * 5.2;
   if (hero.ground && sp > 0.4) {
     const ph = Math.floor(hero.phase / Math.PI);
     if (ph !== hero.lastStep) {
