@@ -12,7 +12,18 @@
      (su centro): las habilidades lo usan con fwd() y objDestino() (combate/lanzador.js, lanzar-habilidades.js).
    - objClave() es cómo se dice en la red quién es ('m' + id del mob en el servidor, 'j' + id corto del jugador): así
      los demás ven tus habilidades ir hacia el mismo (red/habilidades-red.js: objDeClave). */
-const OBJ = { o: null, ciclo: new Set(), tabT: -99, fueraT: 0, el: null, nom: null, barra: null, vidaTxt: null, ver: false, anillo: 0 },
+const OBJ = {
+    o: null,
+    ciclo: new Set(),
+    tabT: -99,
+    fueraT: 0,
+    el: null,
+    nom: null,
+    barra: null,
+    vidaTxt: null,
+    ver: false,
+    anillo: 0
+  },
   OBJ_LEJOS = 30,
   OBJ_PIERDE = 40,
   OBJ_OLVIDO = 3,

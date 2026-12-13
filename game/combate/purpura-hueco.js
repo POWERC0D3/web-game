@@ -94,7 +94,7 @@ function fireRed() {
   }
   HOL.q = false;
   const f = fwd();
-  HOL.red = { p: handPt(-1, f), d: f, t: 0, boom: -1 };
+  HOL.red = { p: handPt(-1, f), d: f, t: 0, boom: -1, apunta: !!LZ.obj };
   habAviso('red');
   Snd.burst(700, 0.18, 0.12, 'bandpass');
   Snd.tone(500, 900, 0.15, 0.03, 'square');
@@ -133,6 +133,7 @@ function purpleStart() {
   HOL.t = 0;
   HOL.cd = G.now + HP_CH + HP_GO + 1.5;
   HOL.dir = fwd();
+  HOL.pend = clamp(objPend([LZ.x, LZ.y + 0.55, LZ.z]), -0.6, 0.6); // (inclinado hacia el objetivo, poco: es enorme)
   HOL.q = HOL.e = false;
   habAviso('purple');
   HOL.red = HOL.blue = null;
@@ -205,6 +206,7 @@ function updateHollow(t, dt) {
     if (R) {
       R.t += dt;
       if (R.boom < 0) {
+        if (R.apunta) R.p[1] += objSube(R.p, 9) * dt; // (a la altura del objetivo)
         R.p[0] += R.d[0] * 9 * dt;
         R.p[2] += R.d[1] * 9 * dt;
         orbAt(D, i0 + 60, 60, R.p, 0.13, t, 12, 2.8);
@@ -286,6 +288,7 @@ function updateHollow(t, dt) {
       const grow = smooth01(g / 0.25);
       if (g < HP_GO) {
         head[0] = HOL.a[0] + d[0] * HP_SPEED * g;
+        head[1] = HOL.a[1] + (HOL.pend || 0) * HP_SPEED * g;
         head[2] = HOL.a[2] + d[1] * HP_SPEED * g;
         vis = 1;
         HOL.shake = Math.max(HOL.shake, 0.18);

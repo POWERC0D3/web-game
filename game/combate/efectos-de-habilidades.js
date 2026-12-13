@@ -14,7 +14,8 @@ function habPaso(t, dt) {
       q.p[1] += (q.v[1] -= 3 * dt) * dt;
       fx(q.p.slice(), [rr(0.3), rr(0.3), rr(0.3)], 0.25, [39, 32, 49], 0);
     } else {
-      q.p[1] += q.v[1] * dt; // (hacia la altura del objetivo, si lo había)
+      if (q.apunta) q.v[1] = objSube(q.p, 7); // (hacia la altura del objetivo, donde esté ahora)
+      q.p[1] += q.v[1] * dt;
       fx(q.p.slice(), [rr(0.2), rr(0.2), rr(0.2)], 0.25, [39, 51, 36], 1);
       fx(q.p.slice(), [rr(0.5), rr(0.5), rr(0.5)], 0.35, [51, 62], 0);
     }
@@ -97,12 +98,13 @@ function habPaso(t, dt) {
     }
     if (ABX.hold === 'frost') {
       const L = 5.5,
-        h = [LZ.x + f[0] * 0.3, LZ.y + 0.45, LZ.z + f[1] * 0.3];
+        h = [LZ.x + f[0] * 0.3, LZ.y + 0.45, LZ.z + f[1] * 0.3],
+        pe = objPend(h); // (inclinado hacia el objetivo)
       for (let k = 0; k < 9; k++) {
         const u = Math.random();
         fx(
-          [h[0] + f[0] * L * u + rr(0.12), h[1] + rr(0.1), h[2] + f[1] * L * u + rr(0.12)],
-          [f[0] * 1.2 + rr(0.3), rr(0.3), f[1] * 1.2 + rr(0.3)],
+          [h[0] + f[0] * L * u + rr(0.12), h[1] + pe * L * u + rr(0.1), h[2] + f[1] * L * u + rr(0.12)],
+          [f[0] * 1.2 + rr(0.3), pe * 1.2 + rr(0.3), f[1] * 1.2 + rr(0.3)],
           0.3,
           [39, 57, 34, 55],
           k % 4 ? 0 : 1,
@@ -268,6 +270,7 @@ function habPaso(t, dt) {
     const out = b.t < 0.42,
       hp = [LZ.x, LZ.y + 0.45, LZ.z];
     if (out) {
+      if (b.apunta) b.p[1] += objSube(b.p, 11) * dt; // (a la altura del objetivo)
       b.p[0] += b.d[0] * 11 * dt;
       b.p[2] += b.d[1] * 11 * dt;
     } else {
@@ -290,6 +293,7 @@ function habPaso(t, dt) {
   if (ABX.fball) {
     const q = ABX.fball;
     q.t += dt;
+    if (q.apunta) q.v[1] = objSube(q.p, 8); // (a la altura del objetivo, donde esté ahora)
     q.p[0] += q.v[0] * dt;
     q.p[1] += q.v[1] * dt;
     q.p[2] += q.v[2] * dt;
@@ -388,14 +392,15 @@ function habPaso(t, dt) {
   // aliento de dragón (mantener clic derecho)
   if (ABX.hold === 'dragon') {
     const f = fwd(),
-      h = [LZ.x + f[0] * 0.3, LZ.y + 0.45, LZ.z + f[1] * 0.3];
+      h = [LZ.x + f[0] * 0.3, LZ.y + 0.45, LZ.z + f[1] * 0.3],
+      pe = objPend(h); // (inclinado hacia el objetivo)
     for (let k = 0; k < 10; k++) {
       const sp = rr(0.38),
         a = LZ.face + sp,
         v = 6 + Math.random() * 2;
       fx(
         h.slice(),
-        [Math.sin(a) * v, rr(0.6) + 0.3, Math.cos(a) * v],
+        [Math.sin(a) * v, rr(0.6) + 0.3 + pe * v, Math.cos(a) * v],
         0.45,
         [39, 32, 31, 46, 30, 1],
         k % 3 ? 0 : 1,

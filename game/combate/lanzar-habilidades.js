@@ -149,16 +149,20 @@ function castBasic(id) {
   }
   if (id === 'boomerang') {
     if (ABX.boom || !cdOk('boomerang', 0.3)) return;
-    ABX.boom = { p: h.slice(), d: f, t: 0 };
+    ABX.boom = { p: h.slice(), d: f, t: 0, apunta: !!LZ.obj };
     Snd.tone(600, 1200, 0.25, 0.04, 'triangle');
   }
   if (id === 'stars') {
     if (!cdOk('stars', 0.5)) return;
+    // (en arco: con objetivo, el arco que cae en él)
+    const o = LZ.obj,
+      tv = o ? clamp(Math.hypot(o[0] - h[0], o[2] - h[2]) / 9, 0.08, 0.8) : 0,
+      vy = o ? clamp((o[1] - h[1] + 1.5 * tv * tv) / tv, -6, 6) : 0.6;
     for (const sp of [-0.36, -0.18, 0, 0.18, 0.36]) {
       const a = LZ.face + sp;
       ABX.proj.push({
         p: h.slice(),
-        v: [Math.sin(a) * 9, 0.6, Math.cos(a) * 9],
+        v: [Math.sin(a) * 9, vy, Math.cos(a) * 9],
         t: 0,
         ph: Math.random() * TAU,
         star: true
@@ -175,7 +179,8 @@ function castBasic(id) {
         p: h.slice(),
         v: [Math.sin(a) * 7, objSube(h, 7), Math.cos(a) * 7],
         t: 0,
-        ph: Math.random() * TAU
+        ph: Math.random() * TAU,
+        apunta: !!LZ.obj
       });
     }
     Snd.tone(700, 1400, 0.12, 0.04, 'triangle');
@@ -209,7 +214,7 @@ function castMagic(id) {
   if (id === 'fireball') {
     if (!cdOk('fireball', 0.9) || !stOk(15)) return;
     const h = [LZ.x + f[0] * 0.4, LZ.y + 0.45, LZ.z + f[1] * 0.4];
-    ABX.fball = { p: h, v: [f[0] * 8, objSube(h, 8), f[1] * 8], t: 0 };
+    ABX.fball = { p: h, v: [f[0] * 8, objSube(h, 8), f[1] * 8], t: 0, apunta: !!LZ.obj };
     Snd.burst(500, 0.4, 0.2, 'lowpass');
     Snd.tone(200, 400, 0.3, 0.05, 'sawtooth');
   }

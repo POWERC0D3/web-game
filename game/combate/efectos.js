@@ -215,13 +215,19 @@ function fwd() {
   }
   return [Math.sin(LZ.face), Math.cos(LZ.face)];
 }
-// la velocidad hacia arriba para que algo que sale de h a v m/s en horizontal llegue a la altura del objetivo (0 sin)
-function objSube(h, v) {
+// apuntar en altura: lo que sale hacia delante va también a la altura del objetivo (su centro: LZ.obj).
+// objPend(p): cuánto tiene que subir (o bajar) por cada metro en horizontal para llegar desde p (0 sin objetivo; como
+// mucho OBJ_PEND, unos 50°). objSube(p, v): la velocidad hacia arriba de algo que va a v m/s en horizontal. Los
+// proyectiles la recalculan cada fotograma (si se lanzaron con objetivo: apunta), así que aciertan aunque salte, esté
+// en una cuesta o sea más alto o más bajo que tú
+const OBJ_PEND = 1.2;
+function objPend(p) {
   const o = LZ.obj;
   if (!o) return 0;
-  const l = Math.hypot(o[0] - h[0], o[2] - h[2]);
-  return l > 0.3 ? clamp(((o[1] - h[1]) * v) / l, -v * 0.6, v * 0.6) : 0;
+  const l = Math.hypot(o[0] - p[0], o[2] - p[2]);
+  return l > 0.25 ? clamp((o[1] - p[1]) / l, -OBJ_PEND, OBJ_PEND) : 0;
 }
+const objSube = (p, v) => objPend(p) * v;
 const rr = (a = 1) => (Math.random() - 0.5) * 2 * a;
 function cdOk(id, t, dir = null) {
   if (!lzYo()) return true; // (lo de otro jugador: su recarga ya la miró su juego)

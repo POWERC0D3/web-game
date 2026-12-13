@@ -251,11 +251,15 @@ function jugToca(p, r) {
 function mobFuentes() {
   const f = ABX.hold ? fwd() : [Math.sin(hero.face), Math.cos(hero.face)],
     alto = hero.y + 0.35,
+    pe = objPend([hero.x, alto, hero.z]), // (con objetivo: los chorros, inclinados hacia él)
+    o = hero.obj,
+    // (cuerpo a cuerpo, a su altura si está a mano: más alto o más bajo que tú, hasta 0,6 m)
+    altoC = o && Math.hypot(o[0] - hero.x, o[2] - hero.z) < 2.5 ? alto + clamp(o[1] - alto, -0.6, 0.6) : alto,
     ft = ATK.slashDir;
   // tajo (clic izquierdo): un arco delante, una vez por tajo
   if (G.now - ATK.slash < 0.2)
-    mobGolpe([hero.x + ft[0] * 0.6, alto, hero.z + ft[1] * 0.6], 0.65, 1, { empuje: 3, fuente: 'tajo', cada: 0.3 });
-  if (ATK.lunge > 0) mobGolpe([hero.x, alto, hero.z], 0.5, 2, { empuje: 4, fuente: 'estocada', cada: 0.5 });
+    mobGolpe([hero.x + ft[0] * 0.6, altoC, hero.z + ft[1] * 0.6], 0.65, 1, { empuje: 3, fuente: 'tajo', cada: 0.3 });
+  if (ATK.lunge > 0) mobGolpe([hero.x, altoC, hero.z], 0.5, 2, { empuje: 4, fuente: 'estocada', cada: 0.5 });
   if (ATK.vortex > 0.3 && ATK.vc)
     mobGolpe(ATK.vc, 1.1 * ATK.vortex, 1, { empuje: 1.5, fuente: 'torbellino', cada: 0.35 });
   if (ABX.boom) mobGolpe(ABX.boom.p, 0.3, 1, { empuje: 2, fuente: 'bumeran', cada: 0.3 });
@@ -268,7 +272,11 @@ function mobFuentes() {
     const fuente = ABX.hold === 'dragon' ? 'dragon' : 'escarcha',
       L = ABX.hold === 'dragon' ? 3.4 : 5.5;
     for (let s = 0.6; s <= L; s += 0.6)
-      mobGolpe([hero.x + f[0] * s, alto, hero.z + f[1] * s], 0.3 + s * 0.08, 1, { empuje: 1, fuente, cada: 0.3 });
+      mobGolpe([hero.x + f[0] * s, alto + pe * s, hero.z + f[1] * s], 0.3 + s * 0.08, 1, {
+        empuje: 1,
+        fuente,
+        cada: 0.3
+      });
   }
   if (ABX.sing) mobGolpe(ABX.sing.p, 2.5, 1, { empuje: -1.5, fuente: 'singularidad', cada: 0.5 });
   if (HOL.on && HOL.head) mobGolpe(HOL.head, HOL.R, 3, { empuje: 4, fuente: 'purpura', cada: 0.25 });
