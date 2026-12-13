@@ -141,10 +141,37 @@ function ordenDeTeclas() {
   jumpQ = dashQ = rollQ = false;
   return O;
 }
+// aturdido: un corro de estrellas que gira sobre la cabeza (se encoge al acabarse) y un pitido de vez en cuando
+const ATURDIDO = { pio: 0 };
+function heroAturdido(dt) {
+  const k = Math.min(1, hero.aturdido / 0.3),
+    r = 0.12 + 0.12 * k,
+    a0 = G.now * 5;
+  for (let j = 0; j < 4; j++) {
+    const a = a0 + (j / 4) * TAU;
+    fx(
+      [hero.x + Math.cos(a) * r, hero.y + 0.78 + 0.04 * Math.sin(a * 2 + a0), hero.z + Math.sin(a) * r],
+      [0, 0, 0],
+      0.2,
+      [47, 48, 49],
+      j % 2,
+      0,
+      0,
+      2.8,
+      0,
+      1.4
+    );
+  }
+  if ((ATURDIDO.pio -= dt) <= 0) {
+    ATURDIDO.pio = 0.42;
+    Snd.tone(1500 + Math.random() * 300, 1900 + Math.random() * 300, 0.12, 0.022 * k, 'sine');
+  }
+}
 function stepHero(dt, t, O = ordenDeTeclas()) {
   // aturdido (un golpe fuerte de un mob): sin moverse, saltar ni esquivar un momento
   if (hero.aturdido > 0) {
     hero.aturdido -= dt;
+    heroAturdido(dt);
     O = { ...O, ix: 0, iz: 0, salto: false, saltoYa: false, dash: false, voltereta: false };
   }
   let ix = O.ix,

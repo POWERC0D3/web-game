@@ -38,7 +38,7 @@ export const CUS_ESTADOS = [
   'muere'
 ];
 export const CUS_ATAQUE_N = Object.keys(CUS_ATAQUES);
-export const CUS_DURA = { despierta: 3.4, arrodilla: 2.6, tambalea: 2.3, muere: 5.4 };
+export const CUS_DURA = { despierta: 3.4, arrodilla: 2.6, tambalea: 2.8, muere: 5.4 };
 
 const TAU = Math.PI * 2,
   difAng = (/** @type {number} */ a, /** @type {number} */ b) => {

@@ -1361,6 +1361,19 @@ function persPaso(dt, sp) {
       if (PERS.at > G0.saludo.dur) persParar();
     } else G0.aburre(PERS.at, PT);
   }
+  // aturdido (un golpe fuerte de un mob): se ladea, se balancea y cabecea, encogido y con los ojos cerrados; se le va
+  // pasando al final (la pose se suaviza sola, ver más abajo)
+  if (hero.aturdido > 0) {
+    const k = Math.min(1, hero.aturdido / 0.35),
+      t = G.now;
+    PT.roll += (0.2 * Math.sin(t * 6.5) + 0.06 * Math.sin(t * 11)) * k;
+    PT.pitch += (-0.1 + 0.07 * Math.sin(t * 4.3)) * k;
+    PT.yaw += 0.22 * Math.sin(t * 3.7) * k;
+    PT.hood += (0.35 + 0.2 * Math.sin(t * 6.5 + 1)) * k;
+    PT.sy *= 1 - 0.07 * k;
+    PT.dy -= 0.02 * k;
+    PERS.ojo = 1;
+  }
   // parpadeo de vez en cuando (si nadie le pide otra cosa a los ojos)
   PERS.parpadeo -= dt;
   if (PERS.parpadeo < 0) {

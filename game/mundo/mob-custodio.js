@@ -968,36 +968,96 @@ const CUS_CLIPS = {
     [2.1, cusP({ '=espada': [-0.2, 1.5, 0.5, 2.6, 0, 0], '=manoI': [-0.1, 0.3] }), 'in'],
     [2.5, CUS_G, 'io']
   ],
+  // aturdido (se le acabó el aguante): el golpe lo echa atrás, da un traspié, cae sobre una rodilla con la espada
+  // clavada, se queda grogui (la cabeza le da vueltas: ver cusPoseDe) y se levanta apoyándose en ella
   tambalea: [
     [0, CUS_G],
-    [0.2, CUS_JOLT, 'out'],
+    [0.14, CUS_JOLT, 'out'],
     [
-      0.85,
+      0.38,
       cusP({
-        '@cadera': [0, -0.38, 0],
-        torso: [0.4, 0, -0.1],
-        pecho: [0.2, 0, 0],
-        cabeza: [0.45, 0, 0],
-        '#pieD': [-0.17, 0.07, -0.45],
-        '#pieI': [0.18, 0.1, 0.35],
-        '=espada': [-0.4, 1.0, 0.6, 2.95, 0, 0]
+        '@cadera': [0, -0.14, -0.1],
+        torso: [-0.15, 0.1, 0.12],
+        pecho: [-0.05, 0, 0],
+        cabeza: [-0.1, 0, 0.18],
+        brazoI: [0.2, 0, 0.6],
+        '=espada': [-0.7, 1.1, 0.15, 2.6, -0.6, 0],
+        '#pieD': [-0.2, 0.1, -0.15],
+        '#pieI': [0.2, 0.1, 0.05]
       }),
       'io'
     ],
     [
-      1.7,
+      0.64,
+      cusP({
+        '@cadera': [0.05, -0.2, -0.12],
+        torso: [0.12, -0.15, -0.12],
+        pecho: [0.08, 0, 0],
+        cabeza: [0.3, 0, -0.2],
+        brazoI: [-0.3, 0, 0.5],
+        '=espada': [-0.55, 1.0, 0.35, 2.8, -0.3, 0],
+        '#pieD': [-0.22, 0.1, -0.35],
+        '#pieI': [0.2, 0.1, 0.12]
+      }),
+      'io'
+    ],
+    [
+      1.05,
+      cusP({
+        '@cadera': [0, -0.42, 0],
+        torso: [0.42, 0, -0.1],
+        pecho: [0.22, 0, 0],
+        cabeza: [0.5, 0, 0],
+        '#pieD': [-0.17, 0.07, -0.45],
+        '#pieI': [0.18, 0.1, 0.35],
+        '=espada': [-0.4, 1.0, 0.6, 2.95, 0, 0],
+        '=manoI': [-0.11, 0.6]
+      }),
+      'in'
+    ],
+    [
+      1.2,
+      cusP({
+        '@cadera': [0, -0.38, 0],
+        torso: [0.38, 0, -0.08],
+        pecho: [0.2, 0, 0],
+        cabeza: [0.42, 0, 0],
+        '#pieD': [-0.17, 0.07, -0.45],
+        '#pieI': [0.18, 0.1, 0.35],
+        '=espada': [-0.4, 1.0, 0.6, 2.95, 0, 0],
+        '=manoI': [-0.11, 0.8]
+      }),
+      'out'
+    ],
+    [
+      2.05,
       cusP({
         '@cadera': [0, -0.36, 0],
-        torso: [0.36, 0, -0.06],
+        torso: [0.34, 0, -0.05],
         pecho: [0.18, 0, 0],
         cabeza: [0.35, 0, 0],
         '#pieD': [-0.17, 0.07, -0.45],
         '#pieI': [0.18, 0.1, 0.35],
-        '=espada': [-0.4, 1.0, 0.6, 2.95, 0, 0]
+        '=espada': [-0.4, 1.0, 0.6, 2.95, 0, 0],
+        '=manoI': [-0.11, 0.8]
       }),
       'io'
     ],
-    [2.3, CUS_G, 'io']
+    [
+      2.4,
+      cusP({
+        '@cadera': [0, -0.2, 0.02],
+        torso: [0.28, 0, 0],
+        pecho: [0.12, 0, 0],
+        cabeza: [0.05, 0, 0],
+        '#pieD': [-0.18, 0.09, -0.2],
+        '#pieI': [0.18, 0.1, 0.2],
+        '=espada': [-0.38, 1.05, 0.55, 2.9, 0, 0],
+        '=manoI': [-0.11, 0.5]
+      }),
+      'io'
+    ],
+    [2.8, CUS_G, 'io']
   ],
   muere: [
     [0, CUS_G],
@@ -1236,9 +1296,24 @@ function cusPoseDe(m, dt) {
     case 'ataque':
       P = cusClip(C[m.ataque] || C.tajo, m.t);
       break;
-    case 'tambalea':
+    case 'tambalea': {
+      // grogui: encima de la pose, la cabeza y el tronco se mecen (más en medio, nada al principio ni al final)
       P = cusClip(C.tambalea, m.t);
+      const w = smooth(0.5, 1.0, m.t) * (1 - smooth(2.1, 2.5, m.t)),
+        t = m.t;
+      P = {
+        ...P,
+        cabeza: [
+          P.cabeza[0] + 0.06 * Math.sin(t * 2.3) * w,
+          P.cabeza[1] + 0.14 * Math.sin(t * 2.1) * w,
+          P.cabeza[2] + 0.18 * Math.sin(t * 3.2) * w
+        ],
+        cuello: [P.cuello[0], P.cuello[1], P.cuello[2] + 0.08 * Math.sin(t * 3.2 + 0.6) * w],
+        torso: [P.torso[0], P.torso[1], P.torso[2] + 0.06 * Math.sin(t * 1.6) * w],
+        pecho: [P.pecho[0] + 0.04 * Math.sin(t * 3.2) * w, P.pecho[1], P.pecho[2]]
+      };
       break;
+    }
     case 'muere':
       P = cusClip(C.muere, m.t);
       break;
@@ -1307,6 +1382,10 @@ function cusDar(m, dir, fuerza, aturde, sube = 4.5) {
   hero.vy = sube;
   hero.ground = false;
   hero.aturdido = Math.max(hero.aturdido || 0, aturde);
+  // (que se vea claro: estrellas que saltan de la cabeza y una campanada)
+  burst([hero.x, hero.y + 0.7, hero.z], 12, 1.6, [48, 49, 39], 1, 0.5, 3, 1.2);
+  Snd.tone(1320, 1280, 0.9, 0.05, 'triangle');
+  ATURDIDO.pio = 0.25;
   HOL.shake = Math.max(HOL.shake, 0.8);
   flash(0.28, 90);
   Snd.burst(160, 0.35, 0.4, 'lowpass');
@@ -1434,6 +1513,64 @@ function cusAtaque(m, t0, t1) {
       break;
   }
 }
+// un corro de estrellas que gira (aturdido): c, el centro; r, el radio. Cada estrella deja una estela corta
+const CUS_ESTRELLA = [48, 49, 39];
+function cusEstrellas(c, r, n, k = 1) {
+  const t = G.now * 3.6;
+  for (let j = 0; j < n; j++) {
+    const a = t + (j / n) * TAU;
+    fx(
+      [c[0] + Math.cos(a) * r, c[1] + 0.07 * Math.sin(a * 2 + t), c[2] + Math.sin(a) * r],
+      [0, 0, 0],
+      0.14 * k,
+      CUS_ESTRELLA,
+      j % 2,
+      0,
+      0,
+      2.8
+    );
+  }
+}
+// aturdido: el golpe que lo rompe (destello, chispas, ropa al aire, clang), la rodilla al suelo, las estrellas y el
+// pitido mientras está grogui, y el gruñido al levantarse. t0: el tiempo de antes en este estado (-1 si acaba de entrar)
+function cusAturdido(m, t0, t) {
+  const R = m.R,
+    cruza = x => t0 < x && t >= x,
+    f = [Math.sin(m.giro), Math.cos(m.giro)];
+  if (t0 < 0) {
+    m.destello = 0.18;
+    burst(rigHueso(R, 'pecho', [0, 1.9, 0.25]), 26, 3.4, [39, 49, 62], 1, 0.45, 4, 0.8);
+    R.empuje[0] -= f[0] * 6;
+    R.empuje[1] += 4;
+    R.empuje[2] -= f[1] * 6;
+    cusSacudir(m, 0.6, 16);
+    cusSon(m, k => {
+      Snd.burst(2300, 0.3, 0.28 * k, 'bandpass'); // clang
+      Snd.tone(940, 900, 1.4, 0.05 * k, 'triangle'); // y queda vibrando
+      Snd.tone(170, 55, 1.0, 0.1 * k, 'sawtooth'); // el quejido
+    });
+  }
+  if (cruza(1.05)) {
+    const q = rigHueso(R, 'rodillaD', CUS_ART.rodillaD);
+    cusPolvo([q[0], m.pos[1], q[2]], 22, 1.8);
+    cusSacudir(m, 0.45, 14);
+    cusSon(m, k => {
+      Snd.burst(110, 0.45, 0.4 * k, 'lowpass');
+      Snd.tone(60, 35, 0.4, 0.14 * k, 'sine');
+    });
+  }
+  // grogui: estrellas sobre la capucha y un pitido que sube y baja
+  if (t > 0.45 && t < 2.3) {
+    cusEstrellas(rigHueso(R, 'cabeza', [0, 2.78, 0.02]), 0.42, 5, t > 2.05 ? 0.6 : 1);
+    for (const x of [0.6, 1.15, 1.7])
+      if (cruza(x)) cusSon(m, k => Snd.tone(1250 + x * 120, 1650 + x * 120, 0.16, 0.025 * k, 'sine'));
+  }
+  if (cruza(2.3)) {
+    cusPolvo(rigHueso(R, 'espada', CUS_PUNTA), 14, 1.2);
+    cusSon(m, k => Snd.tone(70, 140, 0.7, 0.1 * k, 'sawtooth'));
+    R.empuje[1] += 2;
+  }
+}
 // la onda verde: un anillo que crece por el suelo; te tira si estás en el suelo cuando pasa
 function cusOnda(m, dt) {
   const O = m.anim.onda,
@@ -1533,10 +1670,7 @@ mobTipo('custodio', {
       );
       A.ojos = 2.5;
     }
-    if (m.est === 'tambalea' && est0 !== 'tambalea') {
-      cusSon(m, k => Snd.tone(160, 60, 0.9, 0.1 * k, 'sawtooth'));
-      m.R.empuje[1] += 3;
-    }
+    if (m.est === 'tambalea') cusAturdido(m, est0 === 'tambalea' ? t0 : -1, m.t);
     // el ataque en curso (si no acaba de empezar otro, sigue el tiempo de antes)
     if (m.est === 'ataque') cusAtaque(m, est0 === 'ataque' ? t0 : 0, m.t);
     cusOnda(m, dt);
@@ -1561,7 +1695,9 @@ mobTipo('custodio', {
         ? 0.12
         : m.est === 'muere'
           ? Math.max(0, 0.45 - m.t / 5.8)
-          : 0.4 + A.ojos * 0.25 + 0.05 * Math.sin(G.now * 3);
+          : m.est === 'tambalea'
+            ? 0.12 + 0.3 * Math.abs(Math.sin(m.t * 9)) // (parpadean: está grogui)
+            : 0.4 + A.ojos * 0.25 + 0.05 * Math.sin(G.now * 3);
     // se deshace al final de la muerte
     const corte = m.est === 'muere' ? clamp((m.t - 2.6) / 2.4, 0, 1) * 1.1 : 0;
     if (corte > 0 && Math.random() < 0.6)
