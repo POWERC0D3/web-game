@@ -565,6 +565,25 @@ proto('huer_mata', 'decoración', ({ S, B, P, azar }) => {
     );
   }
 });
+// Flores pintadas sobre el mismo estrato que las hojas.
+proto('huer_mata_radial', 'decoración', ({ B, P }) => {
+  function mata(x, y, z) {
+    const r = 1 + 0.1 * Math.sin(5 * x + 2 * z) * Math.cos(5 * z - 2 * y) + 0.055 * Math.cos(7 * y + 3 * x);
+    return [x * r, 0.38 + 0.65 * y * r, 0.92 * z * r];
+  }
+  const flores = Array.from({ length: 24 }, (_, i) => {
+    const y = 0.04 + (0.94 * (i + 0.5)) / 24,
+      a = 2.4 * i,
+      r = Math.sqrt(1 - y * y);
+    return [r * Math.cos(a), y, r * Math.sin(a)];
+  });
+  superficieRadial(3000, mata, (p, n, t, [x, y, z]) => {
+    const luz = 3.1 + 1.6 * y + 1.7 * n[1] - 0.65 * n[0] + 0.55 * Math.sin(16 * x + 9 * y) * Math.cos(13 * z);
+    const flor = flores.findIndex(([u, v, w]) => x * u + y * v + z * w > 0.9978);
+    const k = flor < 0 ? HUE_COPA.r[Math.max(0, Math.min(7, Math.round(luz)))] : flor % 4 ? PA.florBlanca : PA.florRosa;
+    B.disc(...p, n, t, t * 0.26, P(k), 2.6, {});
+  });
+});
 // una losa de la senda y un trozo de piedra caído (un dedo roto, medio hundido, con musgo)
 // (piedra gastada y más oscura que la mano, con el canto claro: así se lee cada losa y no una mancha)
 const HUE_LOSA = {
@@ -658,7 +677,13 @@ function huePiezas(M, c, x0, z0) {
     [-4, 15, 2.8, 0.8],
     [13, 7.5, 0.7, 0.85]
   ])
-    pon(u, v, 'huer_mata', g, e);
+    pon(
+      u,
+      v,
+      u === -4.5 && new URLSearchParams(location.search).get('radial') === '1' ? 'huer_mata_radial' : 'huer_mata',
+      g,
+      e
+    );
   pon(7, 3.5, 'huer_ruina', 0.6, 1, 0.05);
 }
 function hueEntidades(M) {
