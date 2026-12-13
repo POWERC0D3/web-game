@@ -155,14 +155,15 @@
    // make the solids added so far walkable (heightAt) without drawing any of them
 --- a/src/webgl/renderer.mjs
 +++ b/src/webgl/renderer.mjs
-@@ -1,4 +1,6 @@
+@@ -1,4 +1,7 @@
  import { gaussianFilter } from './gaussian-filter.mjs';
++import { createSplatPairs } from './isla-pairs.mjs';
 +import { createFlicker } from './isla-flicker.mjs';
 +import { createIslaHistory } from './isla-history.mjs';
  import { surfaceHistory, createSurfaceHistory } from './surface-history.mjs';
  import { createLivePixelBoundaries } from './live-pixel-boundaries.mjs';
  import { createCoverageVote } from './coverage-vote.mjs';
-@@ -33,6 +35,16 @@ import { createTargets } from './targets.mjs';
+@@ -33,6 +36,16 @@ import { createTargets } from './targets.mjs';
  import { createSplatPipeline } from './pipeline.mjs';
  import { pixelShaderSources, scenePaletteSize } from './shaders.mjs';
  import { createDepthSorter, makeCamera, cameraPose, withCameraPose, captureStreamingCamera } from './view.mjs';
@@ -179,7 +180,7 @@
  import { waterBackgroundShader } from './water-optics.mjs';
  import { createEnvironment } from './environment.mjs';
  import { environmentBackgroundShader } from './environment-shaders.mjs';
-@@ -133,6 +145,23 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -133,6 +146,23 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
      const program = source => resources.program(sources.POST_VS, source);
      let simple = simpleOnly ? program(simpleResolve(sources.POST_FS)) : undefined;
      let simpleGaps;
@@ -203,7 +204,7 @@
      const clean = program(sources.CLEAN_FS);
      // Rebirth hosts can opt into geometry specialization through the lower
      // level pipeline. The canvas path specializes its own fullscreen resolve.
-@@ -166,11 +195,11 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -166,11 +196,11 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
      let drawNativeCels, probeNativeDepth;
      const materialControls=createMaterialControls(gl,resources,targets,maxSize,toolkit);
      const skyPrograms = new Map();
@@ -217,7 +218,7 @@
      const portalPrograms = new Map();
      const portalTargets = { destinations: [] }, reflectedPortalTargets = { destinations: [] };
      const portalApertures = [];
-@@ -179,7 +208,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -179,7 +209,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
      let opticsDefinition, opticsWorld, opticsPlan, opticsTime;
      const cleaned = target(), finished = target();
      const holdSettings = surfaceHistory.prepare(true);
@@ -226,16 +227,25 @@
      const detailAPI = toolkit.DetailBudgets ?? toolkit.KIT?.detailBudgets;
      const detailResolveUnit = 26; // Unit 7 can hold a palette constraint or layered glass during resolve.
      const qualityAPI = toolkit.KIT?.passQuality;
-@@ -210,6 +239,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -210,6 +240,9 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
      const rasterKeys = new WeakMap(), warnedPalettes = new WeakSet();
      let rasterKey = 0;
      const sort = createDepthSorter(), transparencyAPI = toolkit.KIT?.procedural?.splatOrder;
 +    // isla: ordenación repartida entre núcleos (parallel-sort.mjs); se crea la primera vez que el mundo la admite
++    let pairOrder, pairColors, pairTracker, pairSource, pairRows = [];
 +    let parSort = null, parTried = false, parHeld = 0, parShown = false, parPredicted = false;
      const afterimagesAPI = toolkit.KIT?.afterimages;
      const previewPipelines = [];
      const surfacePipelines = [], brickPipelines=new Map();
-@@ -260,8 +291,44 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -235,6 +268,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+       const far = spriteMask?.hasFar ? spriteMask : null;
+       const keep = i => !curveRows?.[i] && (!quality || quality.keep[i]) && !spriteLOD?.hidden(far?.codes[i]);
+       function submitted(indices, references) {
++        if (frame.islaPares && !references && !quality && !far && !curveRows) pairOrder = indices;
+         if (!quality && !far && !curveRows) return indices;
+         if (!references) return indices.filter(keep);
+         let count=0;
+@@ -260,8 +294,44 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
        }
        const moving = world.moving ?? [], back = world.back ?? [];
        const canReuse = reuseOrder && !world.anim?.bones?.length;
@@ -280,7 +290,7 @@
        if (canReuse && !isNew && (frame.changedRows?.length === 0 || plan && !world.count && !frame.changedRows) &&
            !frame.resetTransparency && !seeking && sorted?.tolerance === tolerance && sameValues(sorted.clock,clock) &&
            (!tolerance || sorted.histories === histories) &&
-@@ -279,8 +346,13 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -279,8 +349,13 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          data: source.data, layout: frame.instances, view: camera.view, time: sceneTime, tolerance, depthAt: i => depths[i],
          transparentAt: i => transparencyAPI.isTransparent(data, i, data[i * 16 + 3], opticalSplats?.[i * 12 + 3], backRows)
        }) : undefined;
@@ -294,7 +304,7 @@
        pipeline.setOrder(submitted(order,!!plan), !!plan);
        sorted = canReuse ? { view: camera.view, moving: Int32Array.from(moving), back: Int32Array.from(back),
          clock, tolerance, sceneTime, source, histories, revision:plan?.orderRevision, viewport, quality, far, curveRows, rasterRows } : null;
-@@ -617,6 +689,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -617,6 +692,8 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            } else {
              gl.clearBufferfv(gl.COLOR, 0, options.background);
              gl.clearBufferfv(gl.COLOR, 1, [1, 0, 0, 1]);
@@ -303,7 +313,7 @@
            }
            if (options.layeredGlass && !water) {
              const at = buffer.textures.length-2;
-@@ -713,7 +787,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -713,7 +790,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          u_historyOwner:!!options.historyOwner,
          u_gaussianMaterialPass: !!options.u_gaussianMaterialPass, u_surfacePeel: false,
          u_gaussianNormalCutoff: options.u_gaussianNormalCutoff ?? 0,
@@ -312,7 +322,7 @@
          u_materialGridScale: options.u_materialGridScale ?? 1,
          u_facingGridScale: options.u_materialGridScale ?? 1,
          u_spriteLodGrid: options.spriteGrid ?? [1,1],
-@@ -743,6 +817,48 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -743,6 +820,48 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            shader.set({ u_contourStage: 2, u_snap: options.u_snap });
          }
          pipeline.drawProjectedContours();
@@ -361,7 +371,7 @@
        } else pipeline.draw();
        if (meshDepth) textureUnit(meshDepthUnit,previousMeshBinding);
        gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
-@@ -1129,7 +1245,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1129,7 +1248,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          else dryGlassGeometry ??= target(4);
        }
        let geometry = waterScene ? (layeredGlass ? wetGlassGeometry : wetGeometry) :
@@ -370,7 +380,57 @@
        const worldIdentity = viewPoses?.source(world) ?? world;
        const isNew = worldIdentity !== lastWorld || world.data !== lastData || world.count !== lastCount || group !== lastInstances;
        const materialStyles = !!(world.materialPixelStyles || group && instancePlan(group).hasMaterialPixelStyles);
-@@ -1607,6 +1723,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1344,8 +1463,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+         lastWorld.data === lastData && world.count === lastCount && !group && !lastInstances &&
+         !paint && !lastWorld.paintCorrections && !world.anim && !lastWorld.anim;
+       const dirty = !isNew || incremental ? frame.changedRows : undefined;
+-      const geometryDirty = portableStages || lastStaged || diffuseRamps || lastDiffuseRamps ? undefined : dirty && paint ?
++      let geometryDirty = portableStages || lastStaged || diffuseRamps || lastDiffuseRamps ? undefined : dirty && paint ?
+         [...new Set([...dirty, ...paint.dirtyRows.filter(row => row * 512 < world.count)])] : dirty;
++      if (pairRows.length && geometryDirty) geometryDirty = [...new Set([...geometryDirty, ...pairRows])];
++      pairRows = [];
+       let plan;
+       if (group) {
+         instanceDraw ??= createInstanceDraw(table,data,maxSize);
+@@ -1511,8 +1632,37 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+         visible:sampleCoverage && (flags=>sampleCoverage.visible(flags,withdrawal))
+       };
+       const curvePlan = curveSettings && prepareFiniteCurves(toolkit.KIT,world,geometryData,camera,width,height,curveSettings);
++      pairOrder = null;
+       orderFor(world, frame, camera, time, isNew, plan, width, height, scale, tolerance, histories, source, rainClocks, rainWind,
+         selection, spriteMask, curvePlan?.rows, !plan && !engraved && !localOrder && geometryData === world.data ? geometryData : undefined);
++      // Sólo se modifica el texel de color de la copia GPU. Las filas se restauran en la próxima subida.
++      if (primary && frame.islaPares && !plan && !engraved && geometryData === world.data) {
++        if (isNew || pairSource !== geometryData || !pairTracker) {
++          pairColors = null;
++          pairTracker = createSplatPairs();
++          pairSource = geometryData;
++        }
++        if (pairOrder) {
++          const start = performance.now();
++          pairColors = pairTracker(geometryData, world.count, pairOrder, camera, width, height);
++          world.pairMs = performance.now() - start;
++          world.pairCount = pairColors.size / 2;
++        }
++        if (pairColors?.size) {
++          data.bind();
++          const texel = new Float32Array(4);
++          for (const [id, rgb] of pairColors) {
++            const k = id * 16 + 4;
++            texel.set(geometryData.subarray(k,k+3));
++            texel[3] = rgb;
++            gl.texSubImage2D(gl.TEXTURE_2D,0,(id & 511)*4+1,id >> 9,1,1,gl.RGBA,gl.FLOAT,texel);
++            pairRows.push(id >> 9);
++          }
++        }
++      } else if (primary) {
++        if (pairTracker) world.pairMs = world.pairCount = 0;
++        pairTracker = pairColors = pairSource = null;
++      }
+       if (patterned) {
+         const pixelRows=()=>{
+           const source=diffuseRamps?.pixels ?? world.pix;
+@@ -1607,6 +1757,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            layers: ordering?.layers ?? 0, passes: ordering ? (ordering.layers + Number(ordering.overflow)) * (colored ? 2 : 1) : 0 };
        }
        const shader = pipeline.programFor({
@@ -381,7 +441,7 @@
          sharedContours: frame.sharedContourProjection === true && colored && !gaussianProfile?.pixelArea && !gaussianProfile?.automatic && !ordering && !hasFine && !waterScene &&
            !env && !surfaces && !preview && !proxy && !depthProxy && !spriteRows?.length && !emitterFrame?.display &&
            detailGeometry[1] <= detailGeometry[0],
-@@ -1624,6 +1744,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1624,6 +1778,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
        shader.pbr = !!pbr;
        gl.useProgram(shader.p);
        const growth = world.grow ?? {};
@@ -389,7 +449,7 @@
        shader.set({
          ...(pbr&&{...pbrUniforms,u_pbrRowCount:world.count,u_pbrView:camera.view,u_pbrReach:camera.radius}),
          u_data: 0, u_bones: 4, u_fine: 7, u_filterRows:filterUnit,
-@@ -1633,8 +1754,13 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1633,8 +1788,13 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          ...(ordering && surfaceOrdering.uniforms),
          ...(facing && { u_facingRows: facingUnit, u_facingCount: facing.count, u_disabledViewColors: disabledViewColors, u_facingPattern: patterned }), ...(spriteMask && {u_spriteLod:spriteLodUnit,u_spriteLodCount:spriteMask.codes.length}), ...(plan && { u_instances: 15 }), u_fineOn: +hasFine, u_fpal: pal, u_view: camera.view,
          ...(materialStyles && { u_materialStyles: 16, u_materialPatterned: patterned, u_materialStylesOn: !raw }),
@@ -405,7 +465,7 @@
          u_motionWind: !!useWind && (direction?.cadence.foliage !== undefined || direction?.cadence.cloth !== undefined),
          ...(hasCadence && { u_effectTimes:[motion.foliage,motion.cloth,rainClocks[0],motion.emissive],
            u_waterAndRainTime:[motion.water,rainClocks[1]] }),
-@@ -1662,7 +1788,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1662,7 +1822,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          u_fogp: [fog.start ?? 1, fog.max ?? 0, ...camera.depthRange], ...water, ...env?.uniforms, ...section
        });
        const captureSplatCoverage = world.gaussianHarmonics && frame[gaussianCoverageFrame];
@@ -414,7 +474,7 @@
        const previewAPI = toolkit.KIT?.procedural?.lod?.preview;
        if (preview && !previewAPI) throw new TypeError('Scale previews need the Ink Studio KIT');
        const scaleSurfaces = preview ? previewAPI.surfaces(preview, {
-@@ -1688,11 +1814,22 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1688,11 +1848,22 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            indices, surfaceFrame: { ...surfaceFrame, lighting: undefined } });
          textureUnit(13,glassBoundary.textures[0]);
        }
@@ -441,7 +501,7 @@
        if (ordering) {
          function sortedGeometry(center, index, snap, scale) {
            const rect = surfaceOrderRegion(ordering.region, center.width, center.height);
-@@ -1712,6 +1849,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1712,6 +1883,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          geometry = sortedGeometry(geometry, 0, +(!raw && !colored), samples);
          if (colored) contours = sortedGeometry(contours, 1, 1, 1);
        }
@@ -449,7 +509,7 @@
        if (orderReport) frame.surfaceOrderReport?.(orderReport);
        if (captureSplatCoverage) captureSplatCoverage((colored ? contours : geometry).framebuffer);
        if (captureNormals) {
-@@ -1854,11 +1992,17 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1854,11 +2026,17 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          sceneTexture=result.texture;
          if(result.report)frame.surfaceHistoryFrame(result.report);
        }
@@ -468,7 +528,7 @@
        const pixelOutline = look.outline === true ? {} : look.outline;
        const mat = materials?.gpu;
        const patternedUniforms = patterned ? {
-@@ -1900,7 +2044,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1900,7 +2078,10 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          artPixelFinish.buffer.resize(width, height);
        }
        const presentation = finishArt ? artPixelFinish.buffer.framebuffer : output;
@@ -480,7 +540,7 @@
        if (scopedCleanup) {
          if (uploadedDetailFlags !== detail.flags) {
            detailTable.upload(detail.flags);
-@@ -1908,6 +2055,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1908,6 +2089,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
          } else detailTable.bind();
          if (protectResolve) detailTable.bind(detailResolveUnit);
        }
@@ -488,7 +548,7 @@
        let resolve;
        const styledPattern = patterned && materialStyles, facingPattern = patterned && facing;
        const relitPattern = patterned && relighting;
-@@ -1935,6 +2083,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1935,6 +2117,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
        } else resolve = wet ? (wet.post ??= program(wet.sources.POST_FS)) :
          resolveProgram(patterned || glass || world.ao || frameTone || grade);
        if (water) textureUnit(11, (colored ? contours : geometry).textures[2]);
@@ -496,7 +556,7 @@
        if (layeredGlass) {
          const at = geometry.textures.length - 2;
          textureUnit(4, geometry.textures[at]);
-@@ -1966,8 +2115,15 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1966,8 +2149,15 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            u_relightFogRange: [fog.start ?? 1, fog.max ?? 0] }),
          u_idxTex: 9,
          ...(protectResolve && { u_detailFlags: detailResolveUnit }),
@@ -513,7 +573,7 @@
          u_line: rgb(world.pal[lineIndex] ?? 0),
          u_remapLine: colorGrade && Number.isInteger(lineIndex) && lineIndex >= 0 && lineIndex < palCount ? lineIndex + 1 : 0,
          u_edge: outline ? (world.outline?.edge ?? 0) / (2 * camera.radius) : 0,
-@@ -1996,6 +2152,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -1996,6 +2186,7 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
            u_lineClean: +(frame.lineClean !== false && !!look.pixel)
          });
        }
@@ -521,7 +581,7 @@
        if(damping){
          copy ??= program(sources.COPY_FS);
          const activePalette=(grade??pal).subarray(0,palCount*3);
-@@ -2303,6 +2460,55 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
+@@ -2303,6 +2494,55 @@ function createBackend(gl, toolkit, { specialize, reuseOrder, simpleOnly }) {
    }
  }
  
@@ -1943,5 +2003,140 @@
 +      textureUnit(6, mask);
 +      fullscreen(shader, output, w, h, { nowTex: 1, prev1: 2, prev2: 3, prev3: 4, prev4: 5, maskTex: 6, samples });
 +    }
++  };
++}
+--- /dev/null
++++ b/src/webgl/isla-pairs.mjs
+@@ -0,0 +1,132 @@
++﻿// El orden recibido es de atrás hacia delante. Una celda sólo propone
++// candidatos: la memoria pertenece a dos índices de splat, nunca a la celda.
++function color(a, b, t) {
++  let rgb = 0;
++  for (let s = 0; s < 24; s += 8) rgb |= Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s;
++  return rgb;
++}
++export function createSplatPairs() {
++  let grid = new Int32Array(0),
++    prior = new Int32Array(0),
++    base = 0,
++    end = 0,
++    ranks = new Int32Array(0),
++    tick = 0;
++  const pairs = new Map(),
++    tint = new Map();
++  return function update(d, count, order, camera, w, h) {
++    if (ranks.length !== count) {
++      ranks = new Int32Array(count);
++      base = end = 0;
++      pairs.clear();
++    }
++    tick++;
++    tint.clear();
++    const cols = Math.ceil(w / 3),
++      rows = Math.ceil(h / 3),
++      v = camera.view,
++      f = (camera.projection[5] * h) / 2;
++    if (grid.length < cols * rows) {
++      grid = new Int32Array(cols * rows);
++      prior = new Int32Array(cols * rows);
++    }
++    grid.fill(0);
++    // Cada orden ocupa un intervalo distinto. No barrer millones de índices ocultos.
++    if (end + order.length >= 2147483647) {
++      ranks.fill(0);
++      base = end = 0;
++      pairs.clear();
++    }
++    const start = end;
++    end += order.length;
++    const ortho = camera.ortho;
++    for (let i = order.length - 1; i >= 0; i--) {
++      const id = order[i],
++        k = id * 16;
++      if (d[k + 3] < 1 || (d[k + 11] & 0xf000f) !== 0 || d[k + 12] === -72) continue;
++      const old = ranks[id];
++      ranks[id] = start + i + 1;
++      const x = d[k],
++        y = d[k + 1],
++        z = d[k + 2],
++        depth = -(v[2] * x + v[6] * y + v[10] * z + v[14]);
++      if (depth <= 0) continue;
++      const scale = ortho ? f : f / depth;
++      const u = Math.floor((w / 2 + scale * (v[0] * x + v[4] * y + v[8] * z + v[12])) / 3);
++      const b = Math.floor((h / 2 + scale * (v[1] * x + v[5] * y + v[9] * z + v[13])) / 3);
++      if (u < 0 || u >= cols || b < 0 || b >= rows) continue;
++      const cell = b * cols + u,
++        front = grid[cell] - 1;
++      if (front < 0) {
++        grid[cell] = id + 1;
++        prior[cell] = old;
++        continue;
++      }
++      if (prior[cell] <= base || old <= prior[cell]) continue;
++      const j = front * 16;
++      if (d[j + 7] === d[k + 7]) continue;
++      // Sólo centros próximos dentro de la escala de ambos elipsoides.
++      const dist = (x - d[j]) ** 2 + (y - d[j + 1]) ** 2 + (z - d[j + 2]) ** 2;
++      if (dist > d[k + 4] + d[k + 8] + d[k + 10] + d[j + 4] + d[j + 8] + d[j + 10]) continue;
++      const a = Math.min(front, id),
++        c = Math.max(front, id),
++        key = a * count + c;
++      if (!pairs.has(key) && pairs.size < 8192)
++        pairs.set(key, {
++          a,
++          c,
++          ax: d[a * 16],
++          ay: d[a * 16 + 1],
++          az: d[a * 16 + 2],
++          cx: d[c * 16],
++          cy: d[c * 16 + 1],
++          cz: d[c * 16 + 2],
++          front: id,
++          time: tick,
++          flips: 0,
++          ca: d[a * 16 + 7],
++          cc: d[c * 16 + 7]
++        });
++    }
++    for (const [key, p] of pairs) {
++      const { a, c, ca, cc } = p;
++      if (
++        ranks[a] <= start ||
++        ranks[c] <= start ||
++        p.ax !== d[a * 16] ||
++        p.ay !== d[a * 16 + 1] ||
++        p.az !== d[a * 16 + 2] ||
++        p.cx !== d[c * 16] ||
++        p.cy !== d[c * 16 + 1] ||
++        p.cz !== d[c * 16 + 2] ||
++        ca !== d[a * 16 + 7] ||
++        cc !== d[c * 16 + 7] ||
++        tick - p.time > 8
++      ) {
++        pairs.delete(key);
++        continue;
++      }
++      const front = ranks[a] > ranks[c] ? a : c;
++      if (front !== p.front) {
++        if (!p.active && tick - p.time > 4) p.flips = 0;
++        if (++p.flips >= 3 && !p.active) {
++          p.active = true;
++          p.t = +(p.front === c);
++        }
++        p.front = front;
++        p.time = tick;
++      }
++      if (!p.active || tint.has(a) || tint.has(c) || tint.size >= 512) continue;
++      // Ambos reciben el mismo tono durante el cruce. Una vez estable
++      // el de delante llega a su color y el de atrás recupera el suyo.
++      const age = tick - p.time,
++        target = age < 2 ? 0.5 : +(front === c);
++      p.t += Math.max(-0.2, Math.min(0.2, target - p.t));
++      const restore = Math.max(0, (age - 4) / 4);
++      tint.set(a, color(ca, cc, p.t * (front === a ? 1 : 1 - restore)));
++      tint.set(c, color(ca, cc, 1 - (1 - p.t) * (front === c ? 1 : 1 - restore)));
++    }
++    base = start;
++    return tint;
 +  };
 +}

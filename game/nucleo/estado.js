@@ -100,6 +100,7 @@ const GFX = {
   rejillaLocal: true,
   destellos: true,
   nucleos: false,
+  pares: false,
   colorEstable: false,
   prof: false
 };

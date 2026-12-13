@@ -1,4 +1,5 @@
 import { gaussianFilter } from './gaussian-filter.mjs';
+import { createSplatPairs } from './isla-pairs.mjs';
 import { createFlicker } from './isla-flicker.mjs';
 import { createIslaHistory } from './isla-history.mjs';
 import { surfaceHistory, createSurfaceHistory } from './surface-history.mjs';
@@ -240,6 +241,7 @@ void main(){
     let rasterKey = 0;
     const sort = createDepthSorter(), transparencyAPI = toolkit.KIT?.procedural?.splatOrder;
     // isla: ordenación repartida entre núcleos (parallel-sort.mjs); se crea la primera vez que el mundo la admite
+    let pairOrder, pairColors, pairTracker, pairSource, pairRows = [];
     let parSort = null, parTried = false, parHeld = 0, parShown = false, parPredicted = false;
     const afterimagesAPI = toolkit.KIT?.afterimages;
     const previewPipelines = [];
@@ -266,6 +268,7 @@ void main(){
       const far = spriteMask?.hasFar ? spriteMask : null;
       const keep = i => !curveRows?.[i] && (!quality || quality.keep[i]) && !spriteLOD?.hidden(far?.codes[i]);
       function submitted(indices, references) {
+        if (frame.islaPares && !references && !quality && !far && !curveRows) pairOrder = indices;
         if (!quality && !far && !curveRows) return indices;
         if (!references) return indices.filter(keep);
         let count=0;
@@ -1460,8 +1463,10 @@ void main(){
         lastWorld.data === lastData && world.count === lastCount && !group && !lastInstances &&
         !paint && !lastWorld.paintCorrections && !world.anim && !lastWorld.anim;
       const dirty = !isNew || incremental ? frame.changedRows : undefined;
-      const geometryDirty = portableStages || lastStaged || diffuseRamps || lastDiffuseRamps ? undefined : dirty && paint ?
+      let geometryDirty = portableStages || lastStaged || diffuseRamps || lastDiffuseRamps ? undefined : dirty && paint ?
         [...new Set([...dirty, ...paint.dirtyRows.filter(row => row * 512 < world.count)])] : dirty;
+      if (pairRows.length && geometryDirty) geometryDirty = [...new Set([...geometryDirty, ...pairRows])];
+      pairRows = [];
       let plan;
       if (group) {
         instanceDraw ??= createInstanceDraw(table,data,maxSize);
@@ -1627,8 +1632,37 @@ void main(){
         visible:sampleCoverage && (flags=>sampleCoverage.visible(flags,withdrawal))
       };
       const curvePlan = curveSettings && prepareFiniteCurves(toolkit.KIT,world,geometryData,camera,width,height,curveSettings);
+      pairOrder = null;
       orderFor(world, frame, camera, time, isNew, plan, width, height, scale, tolerance, histories, source, rainClocks, rainWind,
         selection, spriteMask, curvePlan?.rows, !plan && !engraved && !localOrder && geometryData === world.data ? geometryData : undefined);
+      // Sólo se modifica el texel de color de la copia GPU. Las filas se restauran en la próxima subida.
+      if (primary && frame.islaPares && !plan && !engraved && geometryData === world.data) {
+        if (isNew || pairSource !== geometryData || !pairTracker) {
+          pairColors = null;
+          pairTracker = createSplatPairs();
+          pairSource = geometryData;
+        }
+        if (pairOrder) {
+          const start = performance.now();
+          pairColors = pairTracker(geometryData, world.count, pairOrder, camera, width, height);
+          world.pairMs = performance.now() - start;
+          world.pairCount = pairColors.size / 2;
+        }
+        if (pairColors?.size) {
+          data.bind();
+          const texel = new Float32Array(4);
+          for (const [id, rgb] of pairColors) {
+            const k = id * 16 + 4;
+            texel.set(geometryData.subarray(k,k+3));
+            texel[3] = rgb;
+            gl.texSubImage2D(gl.TEXTURE_2D,0,(id & 511)*4+1,id >> 9,1,1,gl.RGBA,gl.FLOAT,texel);
+            pairRows.push(id >> 9);
+          }
+        }
+      } else if (primary) {
+        if (pairTracker) world.pairMs = world.pairCount = 0;
+        pairTracker = pairColors = pairSource = null;
+      }
       if (patterned) {
         const pixelRows=()=>{
           const source=diffuseRamps?.pixels ?? world.pix;

@@ -49,3 +49,18 @@ En la mata original de (−4,5, 4), a 0,001 rad/fotograma, el plano auxiliar por
 | Peral (−6,5, 10) +2,45 | 0,003 | 368 | 14 |
 
 Una pasada por combinación forzando cada modo. Repitiendo con el interruptor normal en el peral se obtuvieron 239 → 25 y 431 → 19. El filtro se desactivó al detener el giro. Los resultados dependen del encuadre y no miden el coste en FPS ni los errores persistentes de ordenación.
+
+## Degradado de splats (experimental)
+
+O → Imagen → Subpíxel → Degradado de splats. Se activa por separado de Antidestellos. Funciona con el estilo base y el orden normal o paralelo de la escena. El detector de CPU recorre cada nuevo orden enviado al motor. Agrupa centros proyectados en celdas de 3 × 3 y compara contra el splat delantero de cada celda. La distancia 3D y las covarianzas descartan centros lejanos. Es una aproximación al solapamiento, sin comprobar la cobertura exacta. Puede omitir parejas en celdas contiguas o incluir parejas tapadas.
+
+El historial pertenece a dos identificadores estáticos con posición y color constantes. Tres inversiones separadas por cuatro órdenes o menos activan la interpolación RGB. El avance máximo por orden es un quinto de la diferencia entre tonos. Durante la alternancia los dos convergen al punto medio. Si se estabilizan, el delantero recupera su tono y después el trasero. El cambio afecta al splat entero. Sólo se modifica la copia de presentación de los colores. La siguiente subida restaura las filas. Hay un límite de 8192 candidatas y 256 parejas teñidas simultáneamente.
+
+Chrome, mismo peral y encuadre del ensayo anterior, Antidestellos apagado, una pasada por ajuste. Retornos de un fotograma sin y con degradado.
+
+| rad/fotograma | Centro | Franja inferior de 100 píxeles | Resto | Pico de parejas activas |
+| --- | --- | --- | --- | --- |
+| 0,001 | 226 → 238 | 1770 → 1173 | 9030 → 9031 | 82 |
+| 0,003 | 372 → 372 | 1399 → 1401 | 42268 → 42388 | 89 |
+
+El detector registró alrededor de 11 ms de CPU en esa prueba con unos 96 000 splats enviados. La medición toma el último tiempo de detección de cada fotograma y excluye la subida de colores. Se deja apagado por defecto por el coste y la falta de una mejora general. Los saltos sin inversión de orden no activan esta técnica.

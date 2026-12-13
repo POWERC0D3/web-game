@@ -51,7 +51,7 @@ for (const b of gfxEl.querySelectorAll('[data-aspecto]'))
     const on = b.dataset.aspecto === '1',
       cambiar = GFX.perales !== on;
     for (const k of aspectoOpciones) GFX[k] = on;
-    GFX.colorEstable = GFX.nucleos = false;
+    GFX.colorEstable = GFX.nucleos = GFX.pares = false;
     if (cambiar) aspectoReconstruir();
     gfxUI();
     try {
@@ -84,6 +84,7 @@ document.getElementById('mReset').onclick = () => {
     rejillaLocal: true,
     destellos: true,
     nucleos: false,
+    pares: false,
     colorEstable: false,
     res: 0,
     radius: 35,
